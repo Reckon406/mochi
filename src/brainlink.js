@@ -56,7 +56,7 @@ export function createBrainLink({ params, initial, getInv, onState = () => {}, o
 }
 
 // ── 💬 chat sheet ──
-export function buildChat({ link, say, onOpen = () => {} }) {
+export function buildChat({ link, say, voice, onOpen = () => {} }) {
   const tools = document.getElementById('tools'); if (!tools) return null;
   const btn = document.createElement('button'); btn.id = 'chatBtn'; btn.type = 'button'; btn.title = 'chat with mochi'; btn.innerHTML = '💬<span class="lbl"> chat</span>'; btn.setAttribute('aria-label', 'chat with mochi');
   const walk = document.getElementById('walkBtn'); tools.insertBefore(btn, walk || tools.firstChild);
@@ -76,9 +76,11 @@ export function buildChat({ link, say, onOpen = () => {} }) {
   sheet.addEventListener('pointerdown', (e) => e.stopPropagation()); sheet.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') open(false); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); const q = input.value.trim(); if (!q || send.disabled) return; input.value = ''; add('me', q); hist.push({ w: 'me', t: q }); save();
+    try { voice?.stop?.(); voice?.prepare?.(); } catch {}
     send.disabled = true; const typing = add('mochi', '…', 'typing');
     const r = await link.chat(q); typing.remove(); send.disabled = false;
     add('mochi', r.reply, r.offline ? 'off' : ''); hist.push({ w: 'mochi', t: r.reply }); save(); say(r.reply, Math.min(9, 3 + r.reply.length / 22));
+    try { voice?.speak?.(r.reply); } catch {}
     if (r.action?.text) add('sys', `🐾 ${r.action.text}`);
   });
   return { open, el: sheet, btn };

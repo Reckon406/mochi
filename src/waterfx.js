@@ -8,7 +8,7 @@ import { addRipple } from './water.js';
 export function createWaterFx(scene, { lights = [], mobile = false, music }) {
   const group = new THREE.Group(); group.name = 'water-fx'; scene.add(group); const TAU = Math.PI * 2;
   // ── shore foam ribbon: find the waterline at each angle, lay a strip from just inside to ~1m outside ──
-  const N = mobile ? 140 : 220; const pos = [], uv = [], idx = [];
+  const N = mobile ? 180 : 280; const pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++) { const th = (i / N) * TAU; const R = islandRadius(th), D = skirtD(th); let rw = R + D * 0.5;
     for (let r = R - 1; r < R + D; r += 0.12) { if (islandSurfH(Math.cos(th) * r, Math.sin(th) * r) < WATER_Y + 0.02) { rw = r; break; } }
     for (const [o, v] of [[-0.12, 0], [0.5, 1]]) { pos.push(Math.cos(th) * (rw + o), WATER_Y + 0.025, Math.sin(th) * (rw + o)); uv.push(i / N * 60, v); }

@@ -116,7 +116,7 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
   const near = terrainMesh(NEAR * 2, mobile ? 170 : 260, 0, 0, snowy, terrainH); near.receiveShadow = true; near.material.userData.pbrGround = true; group.add(near);
 
   // ── river: one big water plane, shaded with flow + foam (bed/island depth comes from a baked height map) ──
-  const RECT = { x0: -64, z0: -64, size: 128 }; const RES = mobile ? 256 : 420;
+  const RECT = { x0: -80, z0: -80, size: 160 }; const RES = mobile ? 256 : 420;
   const data = new Uint8Array(RES * RES * 4);
   for (let j = 0; j < RES; j++) for (let i = 0; i < RES; i++) {
     const x = RECT.x0 + ((i + 0.5) / RES) * RECT.size, z = RECT.z0 + ((j + 0.5) / RES) * RECT.size;
@@ -167,18 +167,18 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
   placeBank(asp, NA, aspenC, 4, 90, 1.7, 650, 90);
   placeBank(wl, NWl, willowC, -0.5, 14, 1.35, 500, 62);
   // cottonwood gallery: a near-continuous strip of big cottonwoods right on the water's edge, both banks, up and down the valley
-  const NG = sparse ? (L ? 60 : 280) : 900; const gal = new THREE.InstancedMesh(cwGeo, canopyM, NG); placeBank(gal, NG, golds, 0.5, 14, 1.95, 950, 42);
+  const NG = sparse ? (L ? 60 : 280) : 900; const gal = new THREE.InstancedMesh(cwGeo, canopyM, NG); placeBank(gal, NG, golds, 0.5, 14, 1.95, 950, 54);
   cw.castShadow = asp.castShadow = gal.castShadow = !sparse; cw.userData.realLand = gal.userData.realLand = 'cotton'; asp.userData.realLand = 'aspen'; wl.userData.realLand = 'willow'; group.add(cw, asp, wl, gal);
   /* near-home band: the gallery is spread over ±950 m, so the reach seen from the dock/shore gets its own denser strip */
-  if (!L) { const NN = sparse ? 110 : 260; const galN = new THREE.InstancedMesh(cwGeo, canopyM, NN); placeBank(galN, NN, golds.concat(willowC), 0.3, 22, 1.8, 150, 40);
+  if (!L) { const NN = sparse ? 110 : 260; const galN = new THREE.InstancedMesh(cwGeo, canopyM, NN); placeBank(galN, NN, golds.concat(willowC), 0.3, 22, 1.8, 150, 54);
     galN.castShadow = !sparse; galN.userData.realLand = 'cotton'; group.add(galN); }
 
   // ── shoreline rocks: scattered along the waterline of both banks + the island (procedural stand-ins; the real pass swaps in scanned rocks) ──
   if (!L) { const NR = sparse ? 220 : 640; const rg = new THREE.DodecahedronGeometry(0.5, 0); rg.translate(0, 0.25, 0);
     const rocks = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.95, flatShading: true }), NR); let k = 0, tr = 0;
     while (k < NR && tr < NR * 60) { tr++; let x, z, h;
-      if (r() < 0.3) { const th = r() * 6.283, rr = 20 + r() * 26; x = Math.cos(th) * rr; z = Math.sin(th) * rr; h = islandSurfH(x, z); }
-      else { z = (r() < 0.5 ? -1 : 1) * Math.pow(r(), 1.8) * 420; const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverW(z) + (r() - 0.6) * 6); h = terrainH(x, z); if (Math.hypot(x, z) < 34) continue; }
+      if (r() < 0.3) { const th = r() * 6.283, rr = 24 + r() * 32; x = Math.cos(th) * rr; z = Math.sin(th) * rr; h = islandSurfH(x, z); }
+      else { z = (r() < 0.5 ? -1 : 1) * Math.pow(r(), 1.8) * 420; const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverW(z) + (r() - 0.6) * 6); h = terrainH(x, z); if (Math.hypot(x, z) < 52) continue; }
       if (!isFinite(h) || h < WATER_Y - 0.3 || h > WATER_Y + 0.55) continue;
       const sc = 0.35 + Math.pow(r(), 2.2) * 1.4; p.set(x, h - 0.12 * sc, z); q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.4, r() * 6.28, (r() - 0.5) * 0.4)); s.set(sc * (1 + r() * 0.5), sc * (0.6 + r() * 0.4), sc);
       m4.compose(p, q, s); rocks.setMatrixAt(k++, m4); }
@@ -188,7 +188,7 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
     const drift = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ color: 0x8a7c68, roughness: 0.95 }), ND); let k = 0, tr = 0;
     while (k < ND && tr < ND * 80) { tr++; let x, z, h;
       if (r() < 0.25) { const th = r() * 6.283, rr = 22 + r() * 24; x = Math.cos(th) * rr; z = Math.sin(th) * rr; h = islandSurfH(x, z); }
-      else { z = (r() < 0.5 ? -1 : 1) * (r() < 0.45 ? 34 + r() * 40 : Math.pow(r(), 2.2) * 260); const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverW(z) + 0.2 + r() * 3.5); h = terrainH(x, z); if (Math.hypot(x, z) < 34) continue; }
+      else { z = (r() < 0.5 ? -1 : 1) * (r() < 0.45 ? 34 + r() * 40 : Math.pow(r(), 2.2) * 260); const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverW(z) + 0.2 + r() * 3.5); h = terrainH(x, z); if (Math.hypot(x, z) < 52) continue; }
       if (!isFinite(h) || h < WATER_Y - 0.1 || h > WATER_Y + 0.7) continue;
       const sc = 0.8 + r() * 0.9; p.set(x, h + 0.12, z); q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.12, r() * 6.28, (r() - 0.5) * 0.12)); s.set(sc, 0.8 + r() * 0.4, 0.8 + r() * 0.4);
       m4.compose(p, q, s); drift.setMatrixAt(k++, m4); }

@@ -1,6 +1,6 @@
 // STATE.world: things Mochi placed/changed himself. { props: [{ id, kind, x?, z?, at?, dx?, dz?, note?, color? }], marks: [{ text, at | x,z }] }
 import * as THREE from 'three';
-import { ZONES, groundY, ISLAND_R, islandRadius } from './layout.js';
+import { ZONES, groundY, ISLAND_R, islandRadius, SP } from './layout.js';
 import { signTex, stripes } from './textures.js';
 import { plank, noticeBoard, CROSS } from './signs.js';
 
@@ -10,7 +10,7 @@ const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 
 // where does a prop/mark go? explicit x,z (island coords: centre 0,0, +x east, -z north, radius ~24) or a zone id/keyword + optional dx,dz
 export function resolveSpot(o, i = 0) {
-  if (Number.isFinite(+o.x) && Number.isFinite(+o.z) && o.x !== '' && o.z !== '') return [+o.x, +o.z];
+  if (Number.isFinite(+o.x) && Number.isFinite(+o.z) && o.x !== '' && o.z !== '') return [+o.x * SP, +o.z * SP]; // pre-v5 world coords follow the building spread
   const at = String(o.at || '').toLowerCase(); const z = ZONES.find((q) => q.id === at) || ZONES.find((q) => q.keys.some((k) => at.includes(k)));
   if (!z) return null;
   const a = 0.9 + i * 2.39996; const r = 1.6 + (i % 3) * 0.45; // golden-angle spiral so several things at one place don't stack

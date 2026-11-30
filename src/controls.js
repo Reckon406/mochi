@@ -1,9 +1,9 @@
 // Walk mode: WASD + mouse look (pointer lock, or click-drag if lock is refused). Orbit stays in main.js.
 import * as THREE from 'three';
-import { islandSurfH, isletSurfH, rockH, bridgeParam, bridgeYt, OBSTACLES, WALLS, WATER_Y, onDock, DOCK } from './layout.js';
+import { islandSurfH, isletSurfH, rockH, bridgeParam, bridgeYt, OBSTACLES, WALLS, WATER_Y, onDock, DOCK, onFish2, FISH2 } from './layout.js';
 import { crossingH, farWalkH } from './landscape.js';
 
-const EYE = 1.75, SPEED = 4.2, SPRINT = 2.0, BODY_R = 0.35, MAP_R = 72, PITCH_MAX = 1.45, SENS = 0.0022;
+const EYE = 1.75, SPEED = 4.2, SPRINT = 2.0, BODY_R = 0.35, MAP_R = 96, PITCH_MAX = 1.45, SENS = 0.0022;
 const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
 
 // standing height incl. bridge, islet, gravel bars and river boulders; null = water
@@ -14,6 +14,7 @@ export function walkH(x, z) {
   const bp = bridgeParam(x, z);
   if (bp.t > 0 && bp.t < 1 && Math.abs(bp.lat) < 1.0) return bridgeYt(bp.t);
   if (onDock(x, z)) return Math.max(DOCK.y, islandSurfH(x, z));
+  if (onFish2(x, z)) return Math.max(FISH2.y, islandSurfH(x, z));
   const surf = Math.max(islandSurfH(x, z), isletSurfH(x, z), rockH(x, z));
   if (surf < WATER_Y + 0.08) return null; // river: wade in up to the ankles, no further (the ford to her bank is handled above)
   return surf;

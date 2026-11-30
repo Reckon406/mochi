@@ -170,7 +170,7 @@ export function createWildlife(scene, { state, mochi, life, features, say, music
         if (sp.erratic) { a.c = new THREE.Vector3(rnd(-30, 30), rnd(6, 14), rnd(-30, 30)); a.r = rnd(6, 14); a.ang = rnd(0, 6.28); a.angV = (Math.random() < 0.5 ? -1 : 1) * rnd(0.9, 2.2); a.turnT = rnd(0.4, 1.2); }
         else { a.c = new THREE.Vector3(rnd(-40, 40), rnd(16, 28), rnd(-40, 40)); a.r = rnd(14, 26); a.ang = rnd(0, 6.28); }
       }
-      else if (hab === 'island') { const zs = ZONES.filter((q) => ['garden', 'picnic', 'hut', 'campfire', 'meadow', 'squirrel'].includes(q.id)); const q = pick(zs); const x = q.pos[0] + rnd(-2.5, 2.5), z = q.pos[1] + rnd(-2.5, 2.5); m.position.set(x, groundY(x, z) + 9, z); a.land = new THREE.Vector3(x, groundY(x, z), z); a.phase = 'fly-in'; }
+      else if (hab === 'island') { const zs = ZONES.filter((q) => ['garden', 'picnic', 'hut', 'campfire', 'meadow', 'squirrel', 'outmeadow', 'grove', 'knoll', 'southdock'].includes(q.id)); const q = pick(zs); const x = q.pos[0] + rnd(-2.5, 2.5), z = q.pos[1] + rnd(-2.5, 2.5); m.position.set(x, groundY(x, z) + 9, z); a.land = new THREE.Vector3(x, groundY(x, z), z); a.phase = 'fly-in'; }
       m.userData.a = a; live.push(a); made.push(a);
     }
     return made;

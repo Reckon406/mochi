@@ -8,10 +8,11 @@ export function normGame(name) {
   return t.slice(0, 40);
 }
 import * as THREE from 'three';
-import { GAMING, topH, groundY } from './layout.js';
+import { GAMING, topH, groundY, SP } from './layout.js';
 
 // where the disc can be hiding (behind the hut, under the big tree, by the pond, ...). world.gaming.discSpot = one of these ids or [x, z]
 export const DISC_SPOTS = { hut: [-8.7, -15.7], tree: [6.0, -14.4], pond: [2.7, 1.4], museum: [-12.0, -3.6], picnic: [-3.8, 4.8], meadow: [0.5, -5.3], campfire: [10.4, 3.6], hottub: [-8.0, -15.9] };
+for (const k of Object.keys(DISC_SPOTS)) DISC_SPOTS[k] = [DISC_SPOTS[k][0] * SP, DISC_SPOTS[k][1] * SP];
 
 const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 const F = '"Trebuchet MS", "Arial Black", sans-serif';
@@ -68,7 +69,7 @@ export function createGaming(scene, { state, glow, tier = 2 }) {
 
   // ── the lost disc: a game case lying in the grass with a slow sparkle over it until Mochi finds it ──
   const spotKeys = Object.keys(DISC_SPOTS); const day = Math.floor(Date.now() / 864e5);
-  const ds = cfg.discSpot; const discXZ = Array.isArray(ds) && ds.length >= 2 && isFinite(ds[0]) && isFinite(ds[1]) ? [+ds[0], +ds[1]] : DISC_SPOTS[ds] || DISC_SPOTS[spotKeys[day % spotKeys.length]];
+  const ds = cfg.discSpot; const discXZ = Array.isArray(ds) && ds.length >= 2 && isFinite(ds[0]) && isFinite(ds[1]) ? [+ds[0] * SP, +ds[1] * SP] : DISC_SPOTS[ds] || DISC_SPOTS[spotKeys[day % spotKeys.length]];
   const discSpotName = Array.isArray(ds) ? 'custom' : DISC_SPOTS[ds] ? ds : spotKeys[day % spotKeys.length];
   const coverCv = document.createElement('canvas'); coverCv.width = 192; coverCv.height = 256;
   { const q = coverCv.getContext('2d'); const gr = q.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#163a1c'); gr.addColorStop(0.45, '#2f7a32'); gr.addColorStop(0.78, '#c6e36a'); gr.addColorStop(1, '#e8c85a'); q.fillStyle = gr; q.fillRect(0, 0, 192, 256);

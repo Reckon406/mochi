@@ -61,3 +61,13 @@ All of these are from Poly Haven: https://polyhaven.com/textures
 ## Licences
 - Poly Haven assets: CC0. See https://polyhaven.com/license
 - Quaternius Stylized Nature MegaKit: CC0. See `License_Standard.txt` in the pack.
+
+## Mochi's voice (in-browser TTS)
+
+When **Mochi's voice** is on in Settings, he speaks his *chat replies* out loud in the browser. Nothing is sent to a paid API. Ambient / wandering speech bubbles stay silent.
+
+- Engine: [Piper](https://github.com/rhasspy/piper) (MIT)
+- Voice: `en_US-ryan-medium` from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices) (v1.0.0), finetuned from the U.S. English lessac voice
+- Training data: [RyanSpeech](https://www.kaggle.com/datasets/roholazandie/ryanspeech) (CC BY-NC-SA 4.0 — non-commercial; this world stays free)
+- Phonemizer: piper-phonemize compiled to WASM by [@diffusionstudio/piper-wasm](https://github.com/diffusion-studio/piper-wasm) (MIT), using [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0)
+- Inference: [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT)

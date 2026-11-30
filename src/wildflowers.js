@@ -91,7 +91,7 @@ export function buildWildflowers(scene, { season = 'summer', snowy = false, tier
   // the worn dirt paths from the hut (details.js) aren't in pathD: keep flowers off those too
   const hut = ZONES.find((z) => z.id === 'hut'); const from = hut ? (hut.spot || hut.pos) : [0, 0];
   // follow the same wobbly centre-lines details.js draws (0.95 wide), so flowers can sit right up to the trodden edge
-  const SEG = ['tree', 'pond', 'market', 'campfire', 'dock', 'shop', 'garden', 'music', 'meadow'].map((id) => ZONES.find((z) => z.id === id)).filter(Boolean).map((z) => z.spot || z.pos);
+  const SEG = ['tree', 'pond', 'market', 'campfire', 'dock', 'shop', 'garden', 'music', 'meadow', 'outmeadow', 'grove', 'knoll'].map((id) => ZONES.find((z) => z.id === id)).filter(Boolean).map((z) => z.spot || z.pos);
   SEG.push([BRIDGE.ax, BRIDGE.az]); const PTS = [];
   for (const d of SEG) { const L = Math.hypot(d[0] - from[0], d[1] - from[1]) || 1; const n = Math.ceil(L / 0.4); const ux = (d[0] - from[0]) / L, uz = (d[1] - from[1]) / L;
     for (let i = 0; i <= n; i++) { const t = i / n; const wob = Math.sin(t * 9 + d[0]) * 0.35; PTS.push([from[0] + ux * L * t - uz * wob, from[1] + uz * L * t + ux * wob]); } }
@@ -99,7 +99,7 @@ export function buildWildflowers(scene, { season = 'summer', snowy = false, tier
   const why = (x, z) => { if (segD(x, z) < 0.5) return 'seg'; const th = Math.atan2(z, x); if (Math.hypot(x, z) > islandRadius(th) - 1.2) return 'edge'; if (topH(x, z) > 1.3 || topH(x, z) < -0.3) return 'h';
     if (pathD(x, z) < 0.95) return 'path'; if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.7) return 'pond';
     for (const o of OBSTACLES) if (Math.hypot(x - o.x, z - o.z) < o.r + 0.35) return 'obs';
-    for (const zn of ZONES) { const sp = zn.spot || zn.pos; if (Math.hypot(x - sp[0], z - sp[1]) < 1.3) return 'spot:' + zn.id; if (zn.id !== 'meadow' && Math.hypot(x - zn.pos[0], z - zn.pos[1]) < 1.7) return 'zone:' + zn.id; }
+    for (const zn of ZONES) { const sp = zn.spot || zn.pos; if (Math.hypot(x - sp[0], z - sp[1]) < 1.3) return 'spot:' + zn.id; if (zn.id !== 'meadow' && zn.id !== 'outmeadow' && Math.hypot(x - zn.pos[0], z - zn.pos[1]) < 1.7) return 'zone:' + zn.id; }
     const sl = Math.hypot(topH(x + 0.2, z) - topH(x - 0.2, z), topH(x, z + 0.2) - topH(x, z - 0.2)) / 0.4; return sl < 0.6 ? '' : 'slope'; };
   const ok = (x, z) => !why(x, z);
   // variants: a few geometries per species, instanced
@@ -108,12 +108,14 @@ export function buildWildflowers(scene, { season = 'summer', snowy = false, tier
     const pk = mat.customProgramCacheKey; mat.customProgramCacheKey = () => pk() + 'flowers'; }
   const VAR = {}; for (const k of kinds) VAR[k] = [0, 1, 2].map((i) => { const rr = rng(100 + i * 7 + k.length * 31); return plant(k, rr, dry); });
   const spots = {}; for (const k of kinds) spots[k] = [];
-  const patches = Math.round([22, 32, 42, 46][tier] ?? 32) * (dry ? 0.8 : 1); const meadow = ZONES.find((z) => z.id === 'meadow');
+  const patches = Math.round([30, 43, 57, 62][tier] ?? 43) * (dry ? 0.8 : 1); const meadow = ZONES.find((z) => z.id === 'meadow'); const outmeadow = ZONES.find((z) => z.id === 'outmeadow');
   for (let p = 0, tries = 0; p < patches && tries < patches * 30; tries++) {
-    let cx, cz; const inMeadow = meadow && p < 14; if (inMeadow) { const a = R() * 6.28, rr = 1.3 + R() * 2.9; cx = meadow.pos[0] + Math.cos(a) * rr; cz = meadow.pos[1] + Math.sin(a) * rr; }
+    let cx, cz; const inMeadow = meadow && p < 14; const inOut = !inMeadow && outmeadow && p < 28;
+    if (inMeadow) { const a = R() * 6.28, rr = 1.3 + R() * 2.9; cx = meadow.pos[0] + Math.cos(a) * rr; cz = meadow.pos[1] + Math.sin(a) * rr; }
+    else if (inOut) { const a = R() * 6.28, rr = 1.6 + R() * 6.4; cx = outmeadow.pos[0] + Math.cos(a) * rr; cz = outmeadow.pos[1] + Math.sin(a) * rr; }
     else { const th = R() * 6.28, r = Math.sqrt(R()) * islandRadius(th) * 0.9; cx = Math.cos(th) * r; cz = Math.sin(th) * r; }
     if (!ok(cx, cz)) continue; p++;
-    const main = pickKind(); const N = (inMeadow ? 8 : 5) + Math.floor(R() * 8 * (0.6 + 0.4 * noise(cx * 0.3, cz * 0.3) + 0.4)); const sig = 0.45 + R() * 0.45;
+    const main = pickKind(); const N = ((inMeadow || inOut) ? 8 : 5) + Math.floor(R() * 8 * (0.6 + 0.4 * noise(cx * 0.3, cz * 0.3) + 0.4)); const sig = 0.45 + R() * (inOut ? 0.7 : 0.45);
     for (let i = 0; i < N; i++) { const k = R() < 0.8 ? main : pickKind(); const a = R() * 6.28, d = sig * Math.sqrt(-2 * Math.log(Math.max(1e-4, R()))) * 0.7; const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (!ok(x, z)) continue;
       spots[k].push([x, topH(x, z) - 0.01, z, R() * 6.28, 1.05 + R() * 0.5]); }
   }

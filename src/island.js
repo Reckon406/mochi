@@ -1,7 +1,7 @@
 // The river island: ground, gravel skirt, islet, bridge, grass + every zone's props
 import * as THREE from 'three';
 import { noise, fbm, smoothstep, rng, clamp } from './noise.js';
-import { ISLAND_R, islandRadius, topH, isletH, CLIFF, POND, POND_Y, ISLET, LAGOON_Y, WATER_Y, ISLET_D, skirtD as islandSkirtD, skirtY as islandSkirtY, RIVER_ROCKS, BRIDGE, bridgeYt, bridgePoint, ZONES, BIGTREE, groundY, K, mv, SHOP, MUSIC, DOCK, OBSTACLES } from './layout.js';
+import { ISLAND_R, islandRadius, topH, isletH, CLIFF, POND, POND_Y, ISLET, LAGOON_Y, WATER_Y, ISLET_D, skirtD as islandSkirtD, skirtY as islandSkirtY, RIVER_ROCKS, BRIDGE, bridgeYt, bridgePoint, ZONES, BIGTREE, groundY, K, SP, mv, SHOP, MUSIC, DOCK, FISH2, OBSTACLES, KNOLL, GROVE, MEADOW2 } from './layout.js';
 import { planHangs, framed } from './hang.js';
 import { canopy as seasonCanopy } from './season.js';
 import { makeBigCottonwood, makePonderosa, makeFir, makeCottonwood, makeAspen, makeWillow, bindSway } from './trees.js';
@@ -67,7 +67,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   const R0 = rng(21);
   const zs = (id) => ZONES.find((q) => q.id === id).spot;
   const PATHS = [['hut', 'meadow'], ['meadow', 'pond'], ['pond', 'shop'], ['shop', 'market'], ['shop', 'garden'], ['pond', 'campfire'], ['campfire', 'ramp'], ['campfire', 'squirrel'], ['squirrel', 'music'], ['music', 'tree'], ['tree', 'meadow'],
-    ['pond', 'picnic'], ['picnic', 'museum'], ['museum', 'cliff'], ['picnic', 'pumpkins'], ['pumpkins', 'dock'], ['museum', 'hut'], ['market', 'pumpkins']].map(([a, b]) => [zs(a), zs(b)]);
+    ['pond', 'picnic'], ['picnic', 'museum'], ['museum', 'cliff'], ['picnic', 'pumpkins'], ['pumpkins', 'dock'], ['museum', 'hut'], ['market', 'pumpkins'], ['garden', 'knoll'], ['campfire', 'outmeadow'], ['outmeadow', 'knoll'], ['music', 'grove'], ['cliff', 'grove'], ['outmeadow', 'southdock'], ['garden', 'southdock']].map(([a, b]) => [zs(a), zs(b)]);
   PATHS.push([zs('tree'), [BRIDGE.ax - BRIDGE.dx, BRIDGE.az - BRIDGE.dz]]);
   const clickables = []; const hangs = planHangs(state.art || []); const hangAt = (loc, k) => hangs[loc] && hangs[loc][k];
   const snowC = new THREE.Color(0xf3f6ff);
@@ -85,7 +85,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     if (snowy && y > WATER_Y + 0.05) c.lerp(snowC, 0.7);
   };
   const g = landmass({
-    R: islandRadius, H: topH, skirtD: islandSkirtD, skirtY: islandSkirtY, rings: mobile ? 56 : 80, under: 22, seg: mobile ? 180 : 260,
+    R: islandRadius, H: topH, skirtD: islandSkirtD, skirtY: islandSkirtY, rings: mobile ? 68 : 96, under: 22, seg: mobile ? 200 : 280,
     topColor: (x, y, z, f, c) => {
       const n = fbm(x * 0.15, z * 0.15, 3);
       const n2 = noise(x * 0.22 + 3, z * 0.22), n3 = noise(x * 0.08 - 2, z * 0.08);
@@ -209,7 +209,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   // island conifers: mix of ponderosa + Douglas fir
   [[-9.5, -7.5, 1.15, 'fir'], [-11, -4.5, 0.95, 'pine'], [-7.8, -10.3, 1.05, 'fir'], [12.4, -1.5, 0.85, 'pine'], [-12.5, 7.5, 0.9, 'fir'], [-9.2, 9.6, 1.05, 'pine'], [11.8, 9.0, 0.85, 'fir'], [1.5, 12.8, 0.85, 'pine'], [-13.8, 0.5, 0.8, 'fir'], [-10, 0.8, 0.75, 'pine'],
     [-4, -12.5, 0.95, 'fir'], [7.5, -11.5, 1.1, 'pine'], [13, -6.5, 0.9, 'fir'], [-6.5, 12.5, 0.95, 'pine'], [12.6, 4.2, 0.85, 'fir'], [-12.6, -1.5, 0.95, 'pine'], [0.5, -13.3, 0.85, 'fir'], [-2, 4.5, 0.8, 'pine'], [7.5, 2.0, 0.85, 'fir'], [-6.0, -4.0, 0.9, 'pine']]
-    .map(([x, z, s, kind], i) => [x * K, z * K, s, kind, i]).filter(([x, z]) => clear(x, z, 2.6))
+    .map(([x, z, s, kind], i) => [x * K * SP, z * K * SP, s, kind, i]).filter(([x, z]) => clear(x, z, 2.6))
     .forEach(([x, z, s, kind, i]) => plantTree(kind === 'fir' ? makeFir : makePonderosa, x, z, { scale: s, seed: 10 + i }));
 
   // ── pumpkins (glowing jack-o-lanterns) + witch hat grave ──
@@ -397,7 +397,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   // ── wind-swaying meadow grass (instanced tufts, cheap; density follows quality + Grass slider) ──
   const grass = (() => {
     // Low/phone stays lean; Medium+ gets a denser Bitterroot meadow. Each instance is two crossed blades.
-    const N = Math.round((mobile || lite ? 2800 : 15500 * (tier >= 3 ? 2.05 : tier >= 2 ? 1.5 : tier >= 1 ? 1.12 : 0.72)) * detail);
+    const N = Math.round((mobile || lite ? 3400 : 15500 * 1.35 * (tier >= 3 ? 2.05 : tier >= 2 ? 1.5 : tier >= 1 ? 1.12 : 0.72)) * detail);
     const makeBlade = (w, h) => {
       const segs = 4; const pos = [], nor = [], uv = [];
       const pushStrip = (yaw, outPos, outNor, outUv) => {
@@ -454,7 +454,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   })();
   function blocked(x, z) {
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.5) return true;
-    for (const zn of ZONES) { if (zn.id === 'pond' || zn.id === 'cliff' || zn.id === 'beach') continue; const pad = zn.id === 'shop' ? 3.2 : zn.id === 'dock' ? 4 : zn.id === 'meadow' ? 0.7 : zn.id === 'picnic' ? 1.15 : 1.8; if (Math.hypot(x - zn.pos[0], z - zn.pos[1]) < pad) return true; }
+    for (const zn of ZONES) { if (zn.id === 'pond' || zn.id === 'cliff' || zn.id === 'beach' || zn.id === 'outmeadow' || zn.id === 'grove') continue; const pad = zn.id === 'shop' ? 3.2 : zn.id === 'dock' || zn.id === 'southdock' ? 3.2 : zn.id === 'meadow' ? 0.7 : zn.id === 'knoll' ? 1.2 : zn.id === 'picnic' ? 1.15 : 1.8; if (Math.hypot(x - zn.pos[0], z - zn.pos[1]) < pad) return true; }
     return false;
   }
 
@@ -473,13 +473,57 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     const y = groundOrShore(x, z); const g = maker({ ...opts, season, snowy, lite: treeLite }); g.position.set(x, y - 0.05, z); world.add(g); bindSway(sways, g); TREE_SPOTS.push({ maker, g }); return g;
   }
   // willows / alders along the water
-  [[-6.5, -13.2, 1.0], [-10.5, -11.5, 0.85], [12.6, 4.6, 0.9], [-2, 14.2, 0.95], [9.5, 11.6, 0.8], [-13.8, -6.8, 0.75], [4, -13.6, 0.9], [13.4, -3, 0.8], [-12, 10, 0.85]].map(([x, z, s]) => [x * K, z * K, s]).filter(([x, z]) => clear(x, z, 3)).forEach(([x, z, s], i) => plantShore(makeWillow, x, z, { scale: s, seed: 50 + i }));
+  [[-6.5, -13.2, 1.0], [-10.5, -11.5, 0.85], [12.6, 4.6, 0.9], [-2, 14.2, 0.95], [9.5, 11.6, 0.8], [-13.8, -6.8, 0.75], [4, -13.6, 0.9], [13.4, -3, 0.8], [-12, 10, 0.85]].map(([x, z, s]) => [x * K * SP, z * K * SP, s]).filter(([x, z]) => clear(x, z, 3)).forEach(([x, z, s], i) => plantShore(makeWillow, x, z, { scale: s, seed: 50 + i }));
   // island cottonwoods + a couple of aspens
-  plantTree(makeCottonwood, -1.5 * K, -11.8 * K, { scale: 1.05, seed: 17, h: 3.4 });
-  plantTree(makeAspen, 8.2 * K, -8.5 * K, { scale: 0.95, seed: 21 });
-  [[-8.5, 3.2, 0.8], [5.5, 8.5, 0.75]].map(([x, z, s]) => [x * K, z * K, s]).filter(([x, z]) => clear(x, z, 2.2)).forEach(([x, z, s], i) => plantTree(makeAspen, x, z, { scale: s, seed: 30 + i }));
+  plantTree(makeCottonwood, -1.5 * K * SP, -11.8 * K * SP, { scale: 1.05, seed: 17, h: 3.4 });
+  plantTree(makeAspen, 8.2 * K * SP, -8.5 * K * SP, { scale: 0.95, seed: 21 });
+  [[-8.5, 3.2, 0.8], [5.5, 8.5, 0.75]].map(([x, z, s]) => [x * K * SP, z * K * SP, s]).filter(([x, z]) => clear(x, z, 2.2)).forEach(([x, z, s], i) => plantTree(makeAspen, x, z, { scale: s, seed: 30 + i }));
 
-  buildShop(); buildCampfire(); buildMeadow(); buildDock(); const music = buildMusic();
+  // v4 outer ring: a mixed ponderosa / aspen / cottonwood grove (count follows Quality; Low stays lean)
+  {
+    const spots = [
+      ['pine', -25.0, -26.5, 1.15], ['fir', -18.0, -32.7, 1.05], ['pine', -23.3, -32.0, 0.95],
+      ['cotton', -17.3, -25.9, 1.08], ['aspen', -19.7, -23.1, 0.88], ['fir', -26.3, -23.3, 1.0],
+      ['aspen', -15.1, -30.3, 0.82], ['pine', -21.3, -21.0, 0.9], ['cotton', -27.5, -28.9, 1.12],
+      ['aspen', -23.7, -34.5, 0.78], ['fir', -15.9, -23.7, 0.92], ['pine', -19.1, -36.0, 1.02],
+    ];
+    const nG = (mobile || lite) ? 5 : tier >= 2 ? 12 : 8;
+    spots.slice(0, nG).forEach(([kind, x, z, sc], i) => {
+      if (!clear(x, z, 2.4)) return;
+      const maker = kind === 'fir' ? makeFir : kind === 'pine' ? makePonderosa : kind === 'aspen' ? makeAspen : makeCottonwood;
+      plantTree(maker, x, z, { scale: sc, seed: 80 + i, h: kind === 'cotton' ? 3.5 : undefined });
+    });
+  }
+  // a few more willows on the new south / east banks
+  [[8.5, 38.0, 0.9], [24.0, 32.0, 0.8], [-4.0, 37.5, 0.85], [26.0, 20.5, 0.78], [-24.5, -36.5, 0.82]].forEach(([x, z, sc], i) => {
+    if (clear(x, z, 2.8)) plantShore(makeWillow, x, z, { scale: sc, seed: 90 + i });
+  });
+
+  // a quiet log bench in the ponderosa grove, looking out toward the river
+  {
+    const bx = GROVE.x + 2.2, bz = GROVE.z + 3.4, yaw = Math.atan2(GROVE.x, GROVE.z);
+    const bench = new THREE.Group(); bench.position.set(bx, topH(bx, bz), bz); bench.rotation.y = yaw; world.add(bench);
+    add(bench, new THREE.CylinderGeometry(0.2, 0.22, 1.7, 10), mat(0x7a5232), [0, 0.22, 0], [0, 0, Math.PI / 2]).userData.real = 'log';
+    add(bench, new THREE.DodecahedronGeometry(0.16, 0), mat(0x9a9088), [-0.6, 0.08, 0], [0.4, 0.2, 0.1], [1, 0.7, 1]).userData.real = 'rock';
+    add(bench, new THREE.DodecahedronGeometry(0.16, 0), mat(0x8e8a84), [0.6, 0.08, 0], [0.2, 0.5, 0.3], [1, 0.7, 1]).userData.real = 'rock';
+  }
+
+  // quiet overlook on the new knoll: log bench facing the river, a small cairn
+  {
+    const cx = KNOLL.x, cz = KNOLL.z;
+    const yaw = Math.atan2(14, 12); // face the south-east river
+    const bx = cx - 0.6, bz = cz - 0.2;
+    const bench = new THREE.Group(); bench.position.set(bx, topH(bx, bz), bz); bench.rotation.y = yaw; world.add(bench);
+    add(bench, new THREE.CylinderGeometry(0.2, 0.22, 1.55, 10), mat(0x7a5232), [0, 0.22, 0], [0, 0, Math.PI / 2]).userData.real = 'log';
+    add(bench, new THREE.DodecahedronGeometry(0.16, 0), mat(0x9a9088), [-0.55, 0.08, 0], [0.4, 0.2, 0.1], [1, 0.7, 1]).userData.real = 'rock';
+    add(bench, new THREE.DodecahedronGeometry(0.16, 0), mat(0x8e8a84), [0.55, 0.08, 0], [0.2, 0.5, 0.3], [1, 0.7, 1]).userData.real = 'rock';
+    const crx = cx + 1.4, crz = cz + 1.4;
+    let cy2 = 0; const cairn = new THREE.Group(); cairn.position.set(crx, topH(crx, crz), crz); world.add(cairn);
+    for (const rr of [0.22, 0.18, 0.14]) { add(cairn, new THREE.DodecahedronGeometry(rr, 1), mat(0x9a948e), [0, cy2 + rr * 0.55, 0], [rr, rr * 2, 0], [1, 0.65, 1]).userData.real = 'rock'; cy2 += rr * 1.15; }
+    const sx = cx + 1.1, sz = cz + 2.6; sign(world, ['THE RIVER →'], [sx, topH(sx, sz), sz], yaw + 0.15, 0.65);
+  }
+
+  buildShop(); buildCampfire(); buildMeadow(); buildDock(); buildFish2(); const music = buildMusic();
 
   // ── Art Shop: open-front gallery shack, his pictures inside + two outside by the door ──
   function buildShop() {
@@ -564,6 +608,20 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     const it = hangAt('dock', 0); if (it) { const sb = new THREE.Group(); sb.position.set(-DOCK.w / 2 - 0.05, 0, 0.6); sb.rotation.y = -Math.PI / 2; dk.add(sb); add(sb, new THREE.BoxGeometry(0.7, 0.85, 0.05), mat(0x8a5a32), [0, 1.0, -0.03]); add(sb, new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6), mat(0x6b4a33), [0, 0.6, -0.08]); framed(sb, it, { w: 0.48, h: 0.6, pos: [0, 1.0, 0.0], style: 2, clickables }); }
   }
 
+  function buildFish2() {
+    const dk = new THREE.Group(); dk.position.set(FISH2.x0, FISH2.y, FISH2.z0); dk.rotation.y = Math.atan2(FISH2.dx, FISH2.dz); world.add(dk);
+    const pm = aiTex(new THREE.MeshStandardMaterial({ map: woodTex('#a47a50', 3, true), roughness: 0.9 }), 'fence', { rot: true, tint: 0xd0c0a8 });
+    const n = Math.round(FISH2.len / 0.32);
+    for (let i = 0; i < n; i++) add(dk, new THREE.BoxGeometry(FISH2.w, 0.07, 0.28), pm, [0, -0.04, 0.16 + i * 0.32], [0, 0, (R0() - 0.5) * 0.03]);
+    for (let i = 0; i <= 2; i++) for (const sx of [-1, 1]) add(dk, new THREE.CylinderGeometry(0.07, 0.08, 2.2, 8), mat(0x6b4a33), [sx * (FISH2.w / 2 - 0.04), -0.95, 0.25 + i * (FISH2.len - 0.5) / 2]);
+    add(dk, new THREE.CylinderGeometry(0.13, 0.1, 0.22, 10), mat(0x5aa0c8, { metalness: 0.5, roughness: 0.4 }), [-0.38, 0.11, FISH2.len - 0.55]);
+    add(dk, new THREE.CylinderGeometry(0.012, 0.018, 1.8, 4), mat(0x3a2a1a), [-0.4, 0.55, FISH2.len - 0.2], [0.95, 0, 0.08], null, false);
+    add(dk, new THREE.DodecahedronGeometry(0.22, 1), mat(0x9a948e), [0.55, 0.05, 0.15], [0.3, 0.5, 0.2], [1, 0.65, 1]).userData.real = 'rock';
+    add(dk, new THREE.DodecahedronGeometry(0.16, 0), mat(0x8e8a84), [0.72, 0.02, 0.45], [0.2, 0.8, 0.1], [1, 0.7, 1]).userData.real = 'rock';
+    const sx = FISH2.x0 - FISH2.dz * 1.1, sz = FISH2.z0 + FISH2.dx * 1.1;
+    sign(world, ['FISHING'], [sx, topH(sx, sz), sz], Math.atan2(FISH2.dx, FISH2.dz) + 0.2, 0.6);
+  }
+
   // ── music corner: stage, drum, uke, keys, mic ──
   function buildMusic() {
     const [x, y, z] = at(MUSIC.x, MUSIC.z); const mc = new THREE.Group(); mc.position.set(x, y - 0.04, z); mc.rotation.y = Math.atan2(-MUSIC.x, -MUSIC.z); world.add(mc);
@@ -595,7 +653,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
 
   // gravel paths linking the places (used by the ground colouring above)
   function pathD(x, z) { let d = 9; for (const [a, b] of PATHS) { const abx = b[0] - a[0], abz = b[1] - a[1]; const L2 = abx * abx + abz * abz || 1; const t = clamp(((x - a[0]) * abx + (z - a[1]) * abz) / L2, 0, 1); d = Math.min(d, Math.hypot(x - a[0] - abx * t, z - a[1] - abz * t)); } return d; }
-  function clear(x, z, r) { for (const zn of ZONES) { if (zn.id === 'beach') continue; if (Math.hypot(x - zn.pos[0], z - zn.pos[1]) < r + 1.6 || Math.hypot(x - zn.spot[0], z - zn.spot[1]) < r) return false; } for (const o of OBSTACLES) if (Math.hypot(x - o.x, z - o.z) < o.r + r * 0.6) return false; if (pathD(x, z) < 1.2) return false; return true; }
+  function clear(x, z, r) { for (const zn of ZONES) { if (zn.id === 'beach' || zn.id === 'grove' || zn.id === 'outmeadow') continue; if (Math.hypot(x - zn.pos[0], z - zn.pos[1]) < r + 1.6 || Math.hypot(x - zn.spot[0], z - zn.spot[1]) < r) return false; } for (const o of OBSTACLES) if (Math.hypot(x - o.x, z - o.z) < o.r + r * 0.6) return false; if (pathD(x, z) < 1.2) return false; return true; }
 
   let nightNow = 0;
   function update(t, dt, night) { nightNow = night;
@@ -606,7 +664,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   return { world, update, grass, ground, pondMat, clickables, music, hangs, lights, pathD };
 }
 
-const SIGN_ICON = { OCEAN: '🌊', 'RIP HAT': '🎩', 'NO KIWIS': '🚫', 'TRAPPER PEAK →': '🏔️', BEES: '🐝', 'MUSIC CORNER': '🎵' };
+const SIGN_ICON = { OCEAN: '🌊', 'RIP HAT': '🎩', 'NO KIWIS': '🚫', 'TRAPPER PEAK →': '🏔️', 'THE RIVER →': '🌅', FISHING: '🎣', BEES: '🐝', 'MUSIC CORNER': '🎵' };
 function sign(parent, lines, [x, y, z], yaw = 0, s = 1) {
   return signpost(parent, lines, [x, y, z], yaw, s, { icon: SIGN_ICON[lines[0]] || '', tone: lines[0] === 'RIP HAT' ? 'walnut' : 'oak' });
 }

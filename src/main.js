@@ -55,6 +55,7 @@ import { buildWorldState } from './worldstate.js';
 import { createMusic } from './music.js';
 import { createSettings, buildSettingsPanel, QUALITY } from './settings.js';
 import { brainEnabled, fetchBrainState, createBrainLink, buildChat } from './brainlink.js';
+import { createVoice } from './voice.js';
 
 const params = new URLSearchParams(location.search);
 const FALLBACK = {
@@ -214,7 +215,7 @@ async function init() {
   controls.addEventListener('end', () => { lastInteract = performance.now(); });
 
   // keep the pan target near the island
-  const clampTarget = () => { const t = controls.target; const fly = !!(features.plane && features.plane.piloting); const r = fly ? 900 : 48; t.x = THREE.MathUtils.clamp(t.x, -r, r); t.z = THREE.MathUtils.clamp(t.z, -r, r); t.y = THREE.MathUtils.clamp(t.y, -3, fly ? 220 : 6); };
+  const clampTarget = () => { const t = controls.target; const fly = !!(features.plane && features.plane.piloting); const r = fly ? 900 : 72; t.x = THREE.MathUtils.clamp(t.x, -r, r); t.z = THREE.MathUtils.clamp(t.z, -r, r); t.y = THREE.MathUtils.clamp(t.y, -3, fly ? 220 : 6); };
 
   // ── Mochi brain ──
   const favored = matchZone(state.location) || ZONES[0];
@@ -347,7 +348,8 @@ async function init() {
       if (from === 'tick' && text) say(text.length > 90 ? text.slice(0, 88) + '…' : text, 5);
       if (!id || !life.A[id] || walk.on || params.get('stay') === '1') return; const z = ZONES.find((q) => q.id === life.A[id].zone); if (!z) return;
       planTo(z); life.queue(id); } });
-  let chat = null; if (params.get('ui') !== '0') try { chat = buildChat({ link: brainLink, say: (s, d) => say(s, d) }); } catch (e) { console.warn('chat failed', e); }
+  const voice = createVoice(settings);
+  let chat = null; if (params.get('ui') !== '0') try { chat = buildChat({ link: brainLink, say: (s, d) => say(s, d), voice }); } catch (e) { console.warn('chat failed', e); }
   try { features.mailNotes = createMailNotes(scene, { state, mailbox: features.mailbox, say: (s, d) => say(s, d) });
     const mb = document.getElementById('mailBtn'); if (mb) { if (features.mailNotes.unseen) mb.classList.add('new'); mb.addEventListener('click', () => { features.mailNotes.open(); mb.classList.remove('new'); }); }
     if (features.mailNotes.unseen) { if (features.mailbox?.flag) features.mailbox.flag.rotation.z = 0; setTimeout(() => features.mailNotes.greet(), 7000); }
@@ -592,7 +594,7 @@ async function init() {
   }
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { walkH, terrainH, girlHome, crossingH, brainLink, chat, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {

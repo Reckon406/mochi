@@ -6,6 +6,7 @@ export const DEFAULTS = {
   quality: 'auto', // auto | low | medium | high | ultra : pixel ratio, MSAA, shadow map size, AO
   shadows: true, bloom: true, particles: 1, detail: isCoarse ? 0.6 : 1, // particles/detail apply on reload
   master: 0.7, music: 0.6, sfx: 0.7, river: 0.3, mute: false, musicOn: true,
+  voiceOn: true, voice: 0.8, // Mochi's chat-reply voice (lazy-loaded Piper WASM)
   mochiStyle: 'new', // new (scanned 3D model) | classic (the original procedural Mochi)
   squirrelStyle: 'new', // new (scanned 3D squirrel) | classic (the original procedural one)
   wildlifeStyle: 'new', // new (TRELLIS wildlife) | classic (procedural stand-ins)
@@ -37,7 +38,7 @@ export function buildSettingsPanel(root, settings, { music }) {
     <h4>Graphics</h4>${sel('quality', 'Quality', [['auto', 'Auto (' + autoQuality() + ')'], ['low', 'Low (fast)'], ['medium', 'Medium'], ['high', 'High (pretty)'], ['ultra', 'Ultra (AO, heavy)']])}${chk('shadows', 'Shadows')}${chk('bloom', 'Glow / bloom')}${sel('wildlife', 'Wildlife', [['off', 'Off'], ['few', 'A few'], ['normal', 'Normal'], ['lots', 'Lots']])}
     ${rng('particles', 'Rain / snow amount', 0, 1.5, 0.1)}${rng('detail', 'Grass & flowers', 0.2, 1.5, 0.1)}<p class="snote" data-note hidden>grass + weather amount change after a <a href="#" data-reload>reload</a></p>
     <h4>Mochi</h4>${sel('mochiStyle', 'Mochi style', [['new', 'New'], ['classic', 'Classic']])}${sel('squirrelStyle', 'Squirrel style', [['new', 'New'], ['classic', 'Classic']])}${sel('wildlifeStyle', 'Wildlife style', [['new', 'New'], ['classic', 'Classic']])}
-    <h4>Sound</h4>${rng('master', 'Master', 0, 1, 0.05)}${rng('music', 'Music', 0, 1, 0.05)}${rng('sfx', 'Effects', 0, 1, 0.05)}${rng('river', 'River', 0, 1, 0.05)}${chk('mute', 'Mute everything')}${chk('musicOn', "Play Mochi's songs")}
+    <h4>Sound</h4>${rng('master', 'Master', 0, 1, 0.05)}${rng('music', 'Music', 0, 1, 0.05)}${rng('sfx', 'Effects', 0, 1, 0.05)}${rng('river', 'River', 0, 1, 0.05)}${chk('mute', 'Mute everything')}${chk('musicOn', "Play Mochi's songs")}${chk('voiceOn', "Mochi's voice")}${rng('voice', 'Voice', 0, 1, 0.05)}<p class="snote">chat replies only · first use downloads a voice (~90 MB), then it's cached</p>
     <div class="songs">${songs.length ? songs.map((x, i) => `<button data-song="${i}">🎵 ${x.title.replace(/[<>&]/g, '')}<em>${String(x.mood || '').replace(/[<>&]/g, '')}</em></button>`).join('') : '<p class="muted">no songs yet. he is warming up his beak.</p>'}</div>
     <h4>Camera</h4>${chk('autoRotate', 'Auto-rotate when idle')}${chk('walkHint', 'Show walk-mode hint')}${sel('startCam', 'Start in', [['orbit', 'Orbit'], ['follow', 'Follow Mochi'], ['walk', 'Walk (desktop)']])}${rng('lookSens', 'Mouse look speed', 0.3, 2.5, 0.1)}
     <footer><button class="sreset">reset to defaults</button></footer>`;

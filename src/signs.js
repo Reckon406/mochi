@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { rng } from './noise.js';
 import { barkBump } from './gfx.js';
+import { SP } from './layout.js';
 
 export async function loadSignFonts() {
   const base = import.meta.env.BASE_URL || './';
@@ -147,7 +148,7 @@ export function signpost(parent, lines, [x, y, z], yaw = 0, s = 1, { icon = '', 
 }
 
 // crossroads: one carved post in the middle of the island with arrow planks pointing at each place (replaces 13 separate zone signposts)
-export const CROSS = { x: 0.2, z: 2.8 };
+export const CROSS = { x: 0.2 * SP, z: 2.8 * SP };
 const ARROWS = [['hut', 'NEST', '🏠'], ['tree', 'BIG TREE', '🌳'], ['cliff', 'LOOKOUT', '⛰️'], ['dock', 'DOCK', '🎣'], ['beach', 'BEACH', '🏖️'], ['hottub', 'HOT TUB', '♨️'], ['burrow', 'BURROW', '🐦']];
 export function zoneSigns(parent, ZONES, { groundY, BRIDGE }) {
   const g = new THREE.Group(); const y0 = groundY(CROSS.x, CROSS.z); g.position.set(CROSS.x, y0, CROSS.z); parent.add(g);

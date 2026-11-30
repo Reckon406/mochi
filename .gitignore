@@ -10,3 +10,7 @@ public/_test/
 # AI texture sources stay on the box (outputs live in public/tex/ai/); rebuild with tools/aitex.py
 ai-tex-src/*.jpg
 ai-tex-src/*.png
+ai-3d-src/*.jpg
+
+# Piper ONNX voice (61 MB) — lazy-fetched from Hugging Face / Cache API in production; keep local copies out of git
+public/voices/*.onnx

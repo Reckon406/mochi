@@ -162,7 +162,7 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(m
 ${SKYREFL_GLSL}
 float riverX(float z){ return 30.0*sin(z/240.0) + 12.0*sin(z/83.0); }
 float riverXd(float z){ return 30.0/240.0*cos(z/240.0) + 12.0/83.0*cos(z/83.0); }
-float riverW(float z){ return 8.0 + 50.0*exp(-pow(z/108.0, 2.0)); }
+float riverW(float z){ return 8.0 + 58.0*exp(-pow(z/118.0, 2.0)); }
 float bedH(vec2 p){
   float w = riverW(p.y); float adx = abs(p.x - riverX(p.y));
   float h = mix(uFloorY, uBedY, smoothstep(w + 5.0, w - 3.0, adx));
