@@ -667,17 +667,23 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     for (let i = 0; i <= 3; i++) for (const sx of [-1, 1]) add(dk, new THREE.CylinderGeometry(0.08, 0.09, 2.6, 8), mat(0x6b4a33), [sx * (DOCK.w / 2 - 0.05), -1.1 + (i === 3 ? 0.35 : 0), 0.3 + i * (DOCK.len - 0.6) / 3]);
     // lantern post at the end, bucket + rod
     add(dk, new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), mat(0x6b4a33), [0.7, 0.62, DOCK.len - 0.3]);
-    const lm = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffb04a, emissiveIntensity: 0.3 }); glow.push({ m: lm, day: 0.3, night: 5 });
-    add(dk, new THREE.BoxGeometry(0.18, 0.24, 0.18), lm, [0.7, 1.35, DOCK.len - 0.3]); const L = new THREE.PointLight(0xffb060, 0, 6, 1.6); L.position.set(0.7, 1.4, DOCK.len - 0.3); dk.add(L); lights.push({ l: L, night: 3 });
+    const lm = new THREE.MeshStandardMaterial({ color: 0xffd486, emissive: 0xffb04a, emissiveIntensity: 0.3 }); glow.push({ m: lm, day: 0.25, night: 1.25 }); /* night used to be 5 and bloomed into a huge glare */
+    /* a proper little lantern (it used to be a plain cream cube that read as a blank board): amber glass, dark cap + base, corner bars */
+    { const lz = DOCK.len - 0.3, ly = 1.35, dm = mat(0x3a2a1a);
+      add(dk, new THREE.BoxGeometry(0.15, 0.2, 0.15), lm, [0.7, ly, lz]);
+      add(dk, new THREE.BoxGeometry(0.22, 0.035, 0.22), dm, [0.7, ly - 0.115, lz]);
+      add(dk, new THREE.ConeGeometry(0.17, 0.12, 4), dm, [0.7, ly + 0.16, lz], [0, Math.PI / 4, 0]);
+      add(dk, new THREE.SphereGeometry(0.025, 6, 5), dm, [0.7, ly + 0.23, lz]);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(dk, new THREE.BoxGeometry(0.018, 0.2, 0.018), dm, [0.7 + sx * 0.078, ly, lz + sz * 0.078]); } const L = new THREE.PointLight(0xffb060, 0, 4.2, 1.8); L.position.set(0.7, 1.4, DOCK.len - 0.3); dk.add(L); lights.push({ l: L, night: 0.8 });
     add(dk, new THREE.CylinderGeometry(0.14, 0.11, 0.24, 10), mat(0x5aa0c8, { metalness: 0.5, roughness: 0.4 }), [-0.5, 0.12, DOCK.len - 0.8]);
-    add(dk, new THREE.CylinderGeometry(0.012, 0.018, 2.2, 4), mat(0x3a2a1a), [-0.55, 0.6, DOCK.len - 0.2], [0.9, 0, 0.1], null, false);
+    add(dk, new THREE.CylinderGeometry(0.012, 0.018, 2.2, 4), mat(0x3a2a1a), [-0.7, 0.95, DOCK.len - 1.8], [0, 0, -0.75], null, false); /* leans out over the water, clear of the walkway and the plank underside */
     // rowboat tied alongside
     const bt = new THREE.Group(); bt.position.set(DOCK.w / 2 + 0.8, WATER_Y - DOCK.y + 0.05, DOCK.len * 0.6); dk.add(bt);
     add(bt, new THREE.SphereGeometry(0.6, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0x3f7fb5, { side: THREE.DoubleSide }), [0, 0.25, 0], [0, 0, 0], [0.75, 0.55, 1.9]);
     add(bt, new THREE.BoxGeometry(1.0, 0.05, 0.22), mat(0x8a5a32), [0, 0.32, 0]); add(bt, new THREE.TorusGeometry(1, 0.04, 6, 32), mat(0x2f5f8a), [0, 0.3, 0], [Math.PI / 2, 0, 0], [0.45, 1.14, 1]);
     anim.push((t) => { bt.position.y = WATER_Y - DOCK.y + 0.05 + Math.sin(t * 1.3) * 0.03; bt.rotation.z = Math.sin(t * 0.9) * 0.04; });
     // a picture on a board at the land end
-    const it = hangAt('dock', 0); if (it) { const sb = new THREE.Group(); sb.position.set(-DOCK.w / 2 - 0.05, 0, 0.6); sb.rotation.y = -Math.PI / 2; dk.add(sb); add(sb, new THREE.BoxGeometry(0.7, 0.85, 0.05), mat(0x8a5a32), [0, 1.0, -0.03]); add(sb, new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6), mat(0x6b4a33), [0, 0.6, -0.08]); framed(sb, it, { w: 0.48, h: 0.6, pos: [0, 1.0, 0.0], style: 2, clickables }); }
+    const it = hangAt('dock', 0); if (it) { const sb = new THREE.Group(); sb.position.set(-DOCK.w / 2 - 0.05, 0, 0.6); sb.rotation.y = Math.PI / 2; /* picture faces the walkway (it used to face the water, so walkers saw its blank cream back) */ dk.add(sb); add(sb, new THREE.BoxGeometry(0.7, 0.85, 0.05), mat(0x8a5a32), [0, 1.0, -0.03]); add(sb, new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6), mat(0x6b4a33), [0, 0.6, -0.08]); framed(sb, it, { w: 0.48, h: 0.6, pos: [0, 1.0, 0.0], style: 2, clickables }); }
   }
 
   function buildFish2() {

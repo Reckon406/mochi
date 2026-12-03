@@ -131,6 +131,10 @@ export function applyEvent(L, ev) {
   if (type === 'disc') { if (L.world.gaming.found) return { ok: false, error: 'already found' }; L.world.gaming.found = true; return { ok: true, text: 'found the game disc!' }; }
   if (type === 'gaming') { if (!L.world.gaming.found) return { ok: false, error: 'no disc' }; const h = Math.max(0, Math.min(1, N(ev.hours, 0.2))); L.world.gaming.hours = Math.round((N(L.world.gaming.hours) + h) * 10) / 10; return { ok: true, text: `played ${h}h` }; }
   if (type === 'worms') { const n = Math.max(0, Math.min(3, Math.round(N(ev.n, 1)))); L.inventory.worms = Math.min(30, L.inventory.worms + n); return { ok: true, text: `dug ${n} worms` }; }
+  if (type === 'gear') { const item = String(ev.item || ''); const cost = Math.round(N(ev.cost));
+    if (!/^((line|reel)[23])$/.test(item) || cost < 1 || cost > 20) return { ok: false, error: 'bad gear' };
+    if (L.caps < cost) return { ok: false, error: `need ${cost} caps, have ${L.caps}` };
+    L.caps -= cost; return { ok: true, text: `bought ${item} for ${cost} caps` }; }
   if (type === 'pet') { L.world.pet.mood = pick(['purring', 'happy', 'smug']); return { ok: true, text: 'pet biscuit' }; }
   return { ok: false, error: 'unknown event' };
 }

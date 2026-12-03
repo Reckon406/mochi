@@ -40,6 +40,10 @@ import { applyPBR, patchFoliage, PBR_UNIFORMS } from './pbr.js';
 import { upgradeWorld } from './realworld.js';
 import { buildWildflowers } from './wildflowers.js';
 import { createLife } from './life.js';
+import { createFishGame } from './fishgame.js';
+import { createSkills } from './skills.js';
+import { createSkillsUI } from './skillsui.js';
+import { createTrainer } from './skilltrain.js';
 import { createCritters } from './critters.js';
 import { createWildlife } from './wildlife.js';
 import { dress as dressWild, FIT as WILD_FIT, preload as preloadWild } from './wildmodels.js';
@@ -234,6 +238,9 @@ async function init() {
   // ── Mochi brain ──
   const favored = matchZone(state.location) || ZONES[0];
   let life = null; // activity engine (created once music/ui exist)
+  let skillsUI = null, trainer = null;
+  const skills = createSkills({ mult: Math.max(1, +params.get('xpx') || 1) }); /* RuneScape-style skills: local to this visitor, saved in their browser */
+  let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
   const brain = { zone: favored, path: [], wait: 3, speed: 2.1, heading: 0, busy: 0 };
   // the world gets to him (Pino-style): weather + mood nudge how he moves and where he goes
   const moodS = String(state.mood || '').toLowerCase();
@@ -266,6 +273,7 @@ async function init() {
     return [...avoid(a, wp, depth + 1), ...avoid(wp, b, depth + 1)];
   }
   function planTo(zone) {
+    if (fishGame?.on) return;
     const p = mochi.root.position; const from = new THREE.Vector2(p.x, p.z); const to = new THREE.Vector2(zone.spot[0], zone.spot[1]);
     const bA = new THREE.Vector2(BRIDGE.ax - BRIDGE.dx * 0.8, BRIDGE.az - BRIDGE.dz * 0.8), bB = new THREE.Vector2(BRIDGE.bx + BRIDGE.dx * 0.7, BRIDGE.bz + BRIDGE.dz * 0.7);
     const bp = bridgeParam(p.x, p.z); const here = onIslet(p.x, p.z) || (bp.t > 0 && bp.t < 1 && Math.abs(bp.lat) < 1.2); const there = zone.id === 'beach';
@@ -298,7 +306,7 @@ async function init() {
   let follow = params.get('cam') === 'mochi';
   const ui = buildUI(state, weather, {
     error,
-    onZone: (id) => { const z = ZONES.find((q) => q.id === id); if (z) { planTo(z); say(`omw to the ${z.name.toLowerCase()}`, 2.5); } },
+    onZone: (id) => { const z = ZONES.find((q) => q.id === id); if (z) { trainer?.cancel(); planTo(z); life?.tagNext?.('visitor'); say(`omw to the ${z.name.toLowerCase()}`, 2.5); } },
     onFollow: (on) => { if (on && walk.on) walk.set(false); follow = on; if (on) controls.autoRotate = false; },
     onWalk: () => walk.toggle(),
     onSettings: () => setPanel.toggle(),
@@ -343,7 +351,9 @@ async function init() {
     return [inv.worms && `🪱${inv.worms}`, f && `🐟${f}`, c && `🍢${c}`, cr && `🥕${cr}`, inv.caps && `🧢${inv.caps}`, inv.trinkets.length && `🎁${inv.trinkets.length}`].filter(Boolean).join(' '); };
   let lifeDirty = 1;
   life = createLife({ state, mochi, features, say: (s, d) => say(s, d), music, sky, feel, world: lifeHooks, onChange: (inv, log, label) => { if (label !== undefined) ui.setDoing(label, bagText(inv)); else ui.setDoing(life?.label || '', bagText(inv)); lifeDirty = 1; },
-    onEvent: (type, data) => brainLink?.event(type, data) });
+    onEvent: (type, data) => brainLink?.event(type, data),
+    onXp: (id, bag, who) => { if (id === 'catch') skills.grantCatch(bag, who); else { skills.grantActivity(id, bag, who); trainer?.onDone(id); } },
+    perk: (k) => skills.perk(k), speed: (id) => skills.speedFor(id) });
   // 🧠 brain link: poll the worker's live state, play the actions it picks (cron ticks / chat), host the 💬 chat sheet
   const capsMax = (() => { const t = document.querySelector('#ui .bar.caps .bar-top i'); return t ? parseFloat(t.textContent.replace(/[^0-9.]/g, '')) || 0 : 0; })();
   const brainLink = createBrainLink({ params, initial: state, getInv: () => life.inv, say: (s, d) => say(s, d),
@@ -360,8 +370,20 @@ async function init() {
       ui.setDoing(life.label, bagText(life.inv)); lifeDirty = 1; },
     onAction: ({ life: id, text, from }) => {
       if (from === 'tick' && text) say(text.length > 90 ? text.slice(0, 88) + '…' : text, 5);
-      if (!id || !life.A[id] || walk.on || params.get('stay') === '1') return; const z = ZONES.find((q) => q.id === life.A[id].zone); if (!z) return;
+      if (!id || !life.A[id] || walk.on || fishGame?.on || params.get('stay') === '1') return; const z = ZONES.find((q) => q.id === life.A[id].zone); if (!z) return;
       planTo(z); life.queue(id); } });
+  try { fishGame = createFishGame({ scene, camera, controls, dom: renderer.domElement, mochi, life, features, music, walk, skills, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches,
+    onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
+    onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; },
+    onCatch: (c) => { ui.setDoing(life.label, bagText(life.inv)); lifeDirty = 1;
+      if (c?.gear) { try { brainLink?.event('gear', { item: c.item, cost: c.cost }); } catch (e) { /* offline is fine */ } return; }
+      // same event Mochi's own visitor-triggered fishing sends: the brain counts the catch (keeps keepable fish) and the worm. A released keepable fish is
+      // skipped because the worker would bucket it anyway (its 'fish' rule keeps every keepable species)
+      if (c && (c.kept || !c.keepable)) try { brainLink?.event('fish', { species: c.species, inches: c.inches, bait: !!c.wormUsed }); } catch (e) { /* offline is fine */ } } }); } catch (e) { console.warn('fishing game failed', e); }
+  try { trainer = createTrainer({ life, features, sky, ZONES, planTo, say: (s, d) => say(s, d), isBusy: () => !!fishGame?.on });
+    skillsUI = createSkillsUI({ skills, trainer, life, say: (s, d) => say(s, d), music, mochi, sfx: (k) => music.sfx(k) });
+    if (params.get('skills') === '1') setTimeout(() => skillsUI.open(), 500); } catch (e) { console.warn('skills ui failed', e); }
+  if (params.get('fish')) setTimeout(() => fishGame?.start(params.get('fish')), 300);
   const voice = createVoice(settings);
   let chat = null; if (params.get('ui') !== '0') try { chat = buildChat({ link: brainLink, say: (s, d) => say(s, d), voice }); } catch (e) { console.warn('chat failed', e); }
   try { features.mailNotes = createMailNotes(scene, { state, mailbox: features.mailbox, say: (s, d) => say(s, d) });
@@ -444,6 +466,7 @@ async function init() {
   const ray = new THREE.Raycaster(); const ndc = new THREE.Vector2(); let downAt = null;
   renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY, performance.now()]; });
   renderer.domElement.addEventListener('pointerup', (e) => {
+    if (fishGame?.on) { downAt = null; return; }
     if (!downAt) return; const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]); const dt = performance.now() - downAt[2]; downAt = null;
     if (moved > 8 || dt > 500) return;
     if (document.pointerLockElement === renderer.domElement) ndc.set(0, 0); else ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera);
@@ -533,7 +556,11 @@ async function init() {
     // brain
     let moving = 0;
     const WL = wild.lock;
-    if (WL) { // wildlife standoff: stop, face it, watch nervously
+    if (fishGame && !fishGame.on) fishGame.update(dt, t); /* walk-up prompt while walking near a station */
+    if (fishGame?.on) { // 🎣 player fishing: the game parks + poses Mochi at the station
+      fishGame.update(dt, t); brain.path = []; brain.wait = Math.max(brain.wait, 2); const want = fishGame.face ?? brain.heading; let dh = want - brain.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); brain.heading += dh * Math.min(1, dt * 6);
+    }
+    else if (WL) { // wildlife standoff: stop, face it, watch nervously
       if (life.current) life.cancel(); brain.path = [];
       let dh = WL.face - brain.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); brain.heading += dh * Math.min(1, dt * 4); brain.wait = Math.max(brain.wait, 4); brain.acted = true;
     }
@@ -561,7 +588,8 @@ async function init() {
       if (brain.wait < 0 && params.get('stay') !== '1') pickNext();
     }
     if (!life.current) life.update(dt, t);
-    { const ry = life.rideY, mp = mochi.root.position; mp.y = (ry ? ry(mp.x, mp.z) : groundY(mp.x, mp.z)) + life.lift; }
+    trainer?.update(dt);
+    { const ry = life.rideY, mp = mochi.root.position; mp.y = fishGame?.on && fishGame.y != null ? fishGame.y : (ry ? ry(mp.x, mp.z) : groundY(mp.x, mp.z)) + life.lift; }
     mochi.root.rotation.y = brain.heading;
     if (features.plane?.applyPilot(mochi.root, brain)) { /* seated in the cockpit: pose already applied */ }
     mochi.update(dt, moving); extras?.update(dt); nightSky?.update(t, dt, sky.state.night || 0, camera);
@@ -569,10 +597,10 @@ async function init() {
     island.update(t, dt, night); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
     for (const g of glow) g.m.emissiveIntensity = g.day + (g.night - g.day) * night;
     if (lifeDirty && document.querySelector('#pane-life')) { lifeDirty = 0; ui.renderLife(lifeHtml()); }
-    promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
+    promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
 
     // bubble
-    bubbleT -= dt; if (bubbleT < 0) { randomThought(); bubbleT = 9 + Math.random() * 7; }
+    bubbleT -= dt; if (bubbleT < 0) { if (!fishGame?.on) randomThought(); bubbleT = 9 + Math.random() * 7; }
     if (bubbleShow > 0) { bubbleShow -= dt; if (bubbleShow <= 0) bubbleEl.classList.remove('show'); }
     head.copy(mochi.root.position); head.y += mochi.headOffset + mochi.pivot.position.y; head.project(camera);
     const behind = head.z > 1; bubbleEl.style.transform = `translate(${(head.x * 0.5 + 0.5) * innerWidth}px, ${(-head.y * 0.5 + 0.5) * innerHeight}px) translate(-50%, -100%)`;
@@ -588,7 +616,7 @@ async function init() {
         controls.target.lerp(new THREE.Vector3(c[3], c[4], c[5]), Math.min(1, dt * 2.2));
         camera.position.lerp(new THREE.Vector3(c[0], c[1], c[2]), Math.min(1, dt * 2.0));
       } else if (follow) { const p = mochi.root.position; controls.target.lerp(new THREE.Vector3(p.x, p.y + 0.7, p.z), Math.min(1, dt * 3)); }
-      if (!follow && performance.now() - lastInteract > 9000 && params.get('rotate') !== '0' && settings.get().autoRotate) controls.autoRotate = true;
+      if (!follow && !fishGame?.on && performance.now() - lastInteract > 9000 && params.get('rotate') !== '0' && settings.get().autoRotate) controls.autoRotate = true;
       clampTarget(); controls.update(dt);
     }
     composer.render(dt);
@@ -609,7 +637,7 @@ async function init() {
   }
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { wx, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { fishGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {

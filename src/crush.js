@@ -212,7 +212,21 @@ export function createCrush(scene, { state, tier = 2 }) {
   const sparkle = canvasSprite((g, w, h) => { g.translate(w / 2, h / 2); g.fillStyle = '#ffe36a'; g.strokeStyle = '#fff'; g.lineWidth = 4; for (const [x, y, r] of [[0, 0, 34], [-36, -26, 14], [34, -30, 16], [30, 34, 12]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.35 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); g.stroke(); } }, 128, 128, 0.42); scene.add(sparkle);
   const ick = canvasSprite((g, w, h) => { g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.roundRect(4, 14, w - 8, h - 28, 22); g.fill(); g.fillStyle = '#4a6a3a'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ew 😖', w / 2, h / 2 + 2); }, 256, 96, 0.34); scene.add(ick);
   const shrug = canvasSprite((g, w, h) => { g.fillStyle = 'rgba(255,255,255,0.92)'; g.beginPath(); g.roundRect(4, 14, w - 8, h - 28, 22); g.fill(); g.fillStyle = '#5a4a40'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¯\\_(ツ)_/¯', w / 2, h / 2 + 2); }, 256, 96, 0.34); scene.add(shrug);
-  const tag = canvasSprite((g, w, h) => { g.fillStyle = 'rgba(40,20,30,0.55)'; g.beginPath(); g.roundRect(2, 8, w - 4, h - 16, 18); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, w / 2, h / 2); }, 256, 64, 0.17); tag.visible = true; scene.add(tag);
+  const tag = canvasSprite((g, w, h) => { g.fillStyle = 'rgba(40,20,30,0.55)'; g.beginPath(); g.roundRect(4, 16, w - 8, h - 32, 36); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 68px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, w / 2, h / 2); }, 512, 128, 0.17); tag.visible = true; scene.add(tag);
+  /* name tag stays a small label: shrinks a touch up close, fades out inside ~3.5m (so it never blows up when you stand right behind her) */
+  { const base = tag.scale.clone(); tag.onBeforeRender = (r, sc, cam) => {
+    const d = tag.position.distanceTo(cam.position);
+    /* keep it a small label that sits on her head: shrink a little up close, hide if the camera is so close it would look huge, or so far she's a speck */
+    const k = Math.min(1.35, Math.max(0.5, d / 8));
+    tag.scale.set(base.x * k, base.y * k, 1);
+    const camToHer = her.position.clone().sub(cam.position).normalize();
+    const upDot = camToHer.y; /* looking down onto her: the tag (above her) projects into the water/sky behind, so hide it */
+    const close = Math.min(1, Math.max(0, (d - 1.6) / 1.2));
+    const far = Math.min(1, Math.max(0, (18 - d) / 6));
+    const angle = Math.min(1, Math.max(0, (0.35 - upDot) / 0.35));
+    tag.material.opacity = close * far * angle;
+    if (tag.material.opacity < 0.05) tag.material.opacity = 0;
+  }; }
   // floating hearts for dates
   const hearts = []; for (let i = 0; i < (tier >= 2 ? 8 : 5); i++) { const h = heartSprite(0.22); h.userData.t = 99; scene.add(h); hearts.push(h); }
   let heartsOn = false, heartsAt = new THREE.Vector3(), spawnT = 0;
@@ -239,8 +253,9 @@ export function createCrush(scene, { state, tier = 2 }) {
   // draw order: hull + interior first (-3), then the depth-only mask (-2), then the opaque river (0), so the water fails the depth test inside the hull but the wood stays visible
   boat.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'hull-water-mask' ? -2 : -3; });
   const lat = { x: -DOCK.dz, z: DOCK.dx };
-  const moor = { x: DOCK.x1 - DOCK.dx * 1.6 + lat.x * (DOCK.w / 2 + 0.75), z: DOCK.z1 - DOCK.dz * 1.6 + lat.z * (DOCK.w / 2 + 0.75) };
-  const boardPt = new THREE.Vector3(DOCK.x1 - DOCK.dx * 1.6 + lat.x * 0.35, 0, DOCK.z1 - DOCK.dz * 1.6 + lat.z * 0.35);
+  const moorAlong = 3.1, moorOff = DOCK.w / 2 + 2.3; /* well clear of the planks + the raft at the tip */
+  const moor = { x: DOCK.x1 - DOCK.dx * moorAlong + lat.x * moorOff, z: DOCK.z1 - DOCK.dz * moorAlong + lat.z * moorOff };
+  const boardPt = new THREE.Vector3(DOCK.x1 - DOCK.dx * moorAlong + lat.x * 0.35, 0, DOCK.z1 - DOCK.dz * moorAlong + lat.z * 0.35);
   const beach = W(DK.x + 1.05, DK.z1 - 0.45); // the boat ties up alongside her little dock
   const yawOut = Math.atan2(dirx, dirz), yawHome = yawOut + Math.PI;
   const boatState = { x: moor.x, z: moor.z, yaw: yawOut, row: 0, bob: 0 };
@@ -265,7 +280,7 @@ export function createCrush(scene, { state, tier = 2 }) {
     herFront() { const s = her.position; return new THREE.Vector3(s.x + Math.sin(her.rotation.y) * 0.95, 0, s.z + Math.cos(her.rotation.y) * 0.95); },
     lookAt(p) { herLook = p; }, wake(on) { wakeOn = on; },
     react(kind) { herHeart.visible = shrug.visible = sparkle.visible = ick.visible = false; reactKind = kind; reactT = 0; if (kind === 'heart' || kind === 'sparkle') hopT = 0; ({ heart: herHeart, sparkle, ick, shrug }[kind] || shrug).visible = true; },
-    likes, dislike, get discovered() { return [...discovered]; }, interests: INTERESTS, interest: (id) => IBY[id], dockTip: new THREE.Vector3(dockTipL.x, 0, dockTipL.z), dockRoot: new THREE.Vector3(dockRootL.x, 0, dockRootL.z), onHerDock, spots: SPOTS,
+    likes, dislike, get discovered() { return [...discovered]; }, interests: INTERESTS, interest: (id) => IBY[id], dockTip: new THREE.Vector3(dockTipL.x, 0, dockTipL.z), dockRoot: new THREE.Vector3(dockRootL.x, 0, dockRootL.z), onHerDock, spots: SPOTS, /* true while she's sitting at the dock tip (so Mochi/the player fish a bit to the side instead of standing inside her) */ dockSeated: () => her.position.distanceTo(dockSeat) < 0.6,
     nextGift: typeof cfg?.nextGift === 'string' ? cfg.nextGift : null, nextTopic: IBY[cfg?.nextTopic] ? cfg.nextTopic : null,
     discover(id) { if (!IBY[id] || discovered.has(id)) return false; discovered.add(id); persist(); return true; },
     // a gift: 'about' = which interests it touches (e.g. flowers -> ['bitterroot']). like: big + discovery; meh: small; dislike: minus
@@ -279,7 +294,7 @@ export function createCrush(scene, { state, tier = 2 }) {
     update(t, dt, night, mochiPos) {
       // boat: bob at the mooring or wherever the visit put it
       boatState.bob = t; boat.position.set(boatState.x, WATER_Y - 0.13 + Math.sin(t * 1.3) * 0.025, boatState.z); boat.rotation.set(Math.sin(t * 1.1) * 0.02, boatState.yaw, Math.sin(t * 0.9) * 0.03);
-      for (const [i, o] of api.oars.entries()) { const s = i ? 1 : -1; const r = boatState.row; o.rotation.set(0, s * (r ? Math.sin(t * 5) * 0.55 : 0.2) * -1, -s * (r ? 0.25 + 0.2 * Math.cos(t * 5) : 0.35)); }
+      for (const [i, o] of api.oars.entries()) { const s = i ? 1 : -1; const r = boatState.row; if (r) o.rotation.set(0, s * Math.sin(t * 5) * 0.55 * -1, -s * (0.25 + 0.2 * Math.cos(t * 5))); else o.rotation.set(0, s * Math.PI / 2, 0); /* shipped along the gunwale when tied up, so they don't poke under the dock */ }
       if (wakeOn) { wakeT -= dt; if (wakeT < 0) { wakeT = 0.28; const w = wakes.find((q) => q.userData.t > 1.6); if (w) { const by = boatState.yaw; w.position.set(boatState.x - Math.sin(by) * 1.25, WATER_Y + 0.03, boatState.z - Math.cos(by) * 1.25); w.rotation.z = by + Math.PI; w.userData.t = 0; w.visible = true; } } }
       for (const w of wakes) if (w.visible) { const u = (w.userData.t += dt); w.scale.set(1 + u * 1.6, 1 + u * 0.9, 1); w.material.opacity = Math.max(0, 0.38 * (1 - u / 1.6)); if (u > 1.6) w.visible = false; }
       // her idle: breathe, pecks at the ground now and then, turns to watch Mochi when he's close
@@ -299,7 +314,7 @@ export function createCrush(scene, { state, tier = 2 }) {
       if (reactKind === 'ick') pivot.rotation.x = -0.25 * Math.sin(Math.min(1, reactT / 0.4) * Math.PI / 2); /* pulls her beak back */
       if (reactKind === 'shrug') { const u = reactT; pivot.rotation.z = Math.sin(Math.min(1, u / 1.2) * Math.PI) * 0.18; }
       if (reactKind) { reactT += dt; const top = her.position.y + 1.25; const sp = { heart: herHeart, sparkle, ick, shrug }[reactKind] || shrug; sp.position.set(her.position.x, top + Math.min(1, reactT) * 0.35, her.position.z); sp.material.opacity = Math.max(0, 1 - Math.max(0, reactT - 1.6) / 0.6); const k = reactKind === 'heart' ? 0.42 * (1 + 0.25 * Math.sin(Math.min(1, reactT * 3) * Math.PI)) : 0.34; sp.scale.set(k * (sp === shrug || sp === ick ? 256 / 96 : 1), k, 1); if (reactT > 2.2) { herHeart.visible = shrug.visible = sparkle.visible = ick.visible = false; reactKind = ''; pivot.rotation.z = 0; } }
-      tag.position.set(her.position.x, her.position.y + 1.3, her.position.z); tag.visible = !reactKind;
+      tag.position.set(her.position.x, her.position.y + 1.02, her.position.z); tag.visible = !reactKind;
       winM.emissiveIntensity = 0.3 + 1.6 * night; lampM.emissiveIntensity = 0.2 + 2.2 * night; winGlow.material.opacity = 0.85 * night; lampGlow.material.opacity = 0.9 * night;
       for (const [i, g] of lines.entries()) g.rotation.x = Math.sin(t * 1.6 + i * 1.3) * 0.18;
       // date hearts drift up between them

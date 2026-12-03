@@ -50,7 +50,7 @@ export function createAdventures(scene, { life, mochi, say, music, getWild, feat
   for (const z of [-0.6, 0.6]) rg.push(tint(new THREE.CylinderGeometry(0.03, 0.03, 1.32, 6).rotateZ(Math.PI / 2).translate(0, 0.11, z), 0xd8c49a));
   rg.push(tint(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 5).rotateZ(Math.PI / 2).rotateY(0.25).translate(0.1, 0.17, -0.35), 0x6b4a2c)); rg.push(tint(new THREE.BoxGeometry(0.3, 0.025, 0.15).rotateY(0.25).translate(0.72, 0.17, -0.5), 0x6b4a2c));
   const raft = new THREE.Mesh(mergeSimple(rg, true), vcM()); raft.castShadow = true; raft.receiveShadow = true; group.add(raft);
-  const home = new THREE.Vector3(DOCK.x1 + lat.x * 1.45 - DOCK.dx * 0.6, WATER_Y + 0.05, DOCK.z1 + lat.y * 1.45 - DOCK.dz * 0.6);
+  const home = new THREE.Vector3(DOCK.x1 + lat.x * 2.75 - DOCK.dx * 0.35, WATER_Y + 0.05, DOCK.z1 + lat.y * 2.75 - DOCK.dz * 0.35); /* 2.75m off the dock center so the logs/paddle stay out from under the planks */
   // far bank along the dock line (first point where the terrain is out of the water)
   let bankD = 22; for (let d = 6; d < 60; d += 0.5) { const x = DOCK.x1 + DOCK.dx * d, z = DOCK.z1 + DOCK.dz * d; if (terrainH(x, z) > 0.3) { bankD = d; break; } }
   const landRaft = new THREE.Vector3(home.x + DOCK.dx * (bankD - 2.4), WATER_Y + 0.05, home.z + DOCK.dz * (bankD - 2.4));

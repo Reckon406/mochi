@@ -115,5 +115,5 @@ export function createWalk({ camera, dom, isOpen = () => false, onChange = () =>
     camera.position.set(pos.x, pos.y + EYE + air + b, pos.z);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
   }
-  return { get on() { return on; }, set, toggle: () => set(!on), update, get pos() { return pos; }, touch: touchDev, get stick() { return { ...stick }; }, get yaw() { return yaw; } };
+  return { get on() { return on; }, set, toggle: () => set(!on), update, get pos() { return pos; }, touch: touchDev, get stick() { return { ...stick }; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; } };
 }

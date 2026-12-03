@@ -19,10 +19,14 @@ export function normInventory(s = {}) {
 }
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
-export function createLife({ state, mochi, features, say, music, sky, feel, world = {}, onChange = () => {}, onEvent = () => {} }) { // world: late hooks set by main (rhythm, nightSky)
+export function createLife({ state, mochi, features, say, music, sky, feel, world = {}, onChange = () => {}, onEvent = () => {}, onXp = () => {}, speed = () => 0, perk = () => 0 }) { // world: late hooks set by main (rhythm, nightSky)
   // visitor-triggered activities (tap a place / interact) report what happened to the brain worker so it sticks;
   // autonomous wandering and brain-driven actions don't (the brain already counted those).
   let userQ = null; const emit = (type, data) => { if (cur?.user) try { onEvent(type, data); } catch (e) { /* never break the sim */ } };
+  /* RuneScape-style skills (skills.js): local to this visitor, never sent to the brain. xp when an activity finishes + per fish caught */
+  let pendingTag = null; const xpWho = () => ({ user: !!cur?.user, tag: cur?.tag || null });
+  const bonus = (k) => { const p = perk(k) || 0; return Math.floor(p + Math.random()); }; /* fractional perks are a chance of +1 */
+  const xpCatch = (f, via) => { try { onXp('catch', { species: f.species, inches: f.inches, via }, xpWho()); } catch (e) { /* never break the sim */ } };
   const inv = normInventory(state); const fishLog = (Array.isArray(state.fishLog) ? state.fishLog : []).slice(-50).map((f) => ({ ...f }));
   const encounters = []; const P = features.props; const plots = features.plots;
   let rideY = null; let cur = null, lift = 0, liftTarget = 0, face = null, held = null, posTarget = null, last = '';
@@ -42,7 +46,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
   const A = {};
   A.dig = { zone: 'garden', label: '🪱 digging for worms', steps: [
     { d: 2.6, start() { say('worm time. kiwis are literally built for this', 2.6); pose.peck = 1; }, tick(u) { if (Math.random() < 0.08) { const p = ahead(0.8); fx.puff(p.x, groundY(p.x, p.z) + 0.05, p.z, 0x6a4a2a); } } },
-    { d: 1.8, start() { pose.peck = 0; const n = 1 + Math.floor(Math.random() * 3); inv.worms += n; emit('worms', { n }); hold(P.worm.clone(), [0, Math.PI / 2, 0]); say(`+${n} worm${n > 1 ? 's' : ''} 🪱 (sorry guys)`, 2); changed(); } },
+    { d: 1.8, start() { pose.peck = 0; const n = 1 + Math.floor(Math.random() * 3) + bonus('worm'); inv.worms += n; emit('worms', { n }); hold(P.worm.clone(), [0, Math.PI / 2, 0]); say(`+${n} worm${n > 1 ? 's' : ''} 🪱 (sorry guys)`, 2); changed(); } },
     { d: 0.2, start() { drop(); } } ] };
   A.plant = { zone: 'garden', label: '🌱 planting', steps: [
     { d: 3, start() { const p = plots.find((q) => !q.crop || q.stage === 0); const seed = Object.keys(inv.seeds).find((k) => inv.seeds[k] > 0) || 'garlic'; if (p) { posTarget = new THREE.Vector3(p.x, 0, p.z + 0.9); p.crop = seed; p.stage = 1; inv.seeds[seed] = Math.max(0, (inv.seeds[seed] || 1) - 1); this.p = p; say(`planting ${seed}. grow, little guy`, 3); } pose.peck = 1; },
@@ -52,11 +56,11 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
       tick() { pose.sway = 0.6; if (this.p && Math.random() < 0.15) fx.puff(this.p.x, topH(this.p.x, this.p.z) + 0.3, this.p.z, 0x8ac8ff); }, end() { pose.sway = 0; drop(); if (this.p) { this.p.watered = ctx.t; this.p.grow += 0.5; } } } ] };
   A.harvest = { zone: 'garden', label: '🧺 harvesting', steps: [
     { d: 2.4, start() { const p = plots.find((q) => q.crop && q.stage >= 4); this.p = p; if (p) posTarget = new THREE.Vector3(p.x, 0, p.z + 0.9); pose.peck = 1; },
-      end() { pose.peck = 0; const p = this.p; if (!p) return; const c = p.crop; const n = c === 'huckleberry' ? 6 : c === 'pumpkin' ? 1 : 3; inv.crops[c] = (inv.crops[c] || 0) + n; inv.seeds[c] = (inv.seeds[c] || 0) + 1;
+      end() { pose.peck = 0; const p = this.p; if (!p) return; const c = p.crop; const n = (c === 'huckleberry' ? 6 : c === 'pumpkin' ? 1 : 3) + perk('farm'); inv.crops[c] = (inv.crops[c] || 0) + n; inv.seeds[c] = (inv.seeds[c] || 0) + 1;
         if (c === 'huckleberry') p.stage = 3; else { p.stage = 0; p.crop = c; } features.drawPlot(p); say(`harvested ${n} ${c}${n > 1 ? 's' : ''} ${CROPS[c].emoji}  montana grown baby`, 3); fx.spark(p.x, topH(p.x, p.z) + 0.4, p.z); changed(); } } ] };
   const fz = {}; // shared across fishing steps (each step has its own `this`)
   A.fish = { zone: 'dock', label: '🎣 fishing', steps: [
-    { d: 1.2, start() { posTarget = new THREE.Vector3(DOCK.x1 - DOCK.dx * 0.7, 0, DOCK.z1 - DOCK.dz * 0.7); face = Math.atan2(DOCK.dx, DOCK.dz); hold(P.rod, [-0.9, 0, 0]); mochi.flap(0.6);
+    { d: 1.2, start() { const Cs = CR(); posTarget = Cs?.dockSeated?.() ? Cs.mochiDateSpot.clone() : new THREE.Vector3(DOCK.x1 - DOCK.dx * 0.7, 0, DOCK.z1 - DOCK.dz * 0.7); face = Math.atan2(DOCK.dx, DOCK.dz); hold(P.rod, [0.95, 0, 0]); P.rod.rotation.order = "YXZ"; P.rod.rotation.y = -0.7; mochi.flap(0.6);
         if (inv.worms > 0) { inv.worms--; fz.bait = true; say('worm on. casting. respectfully', 1.6); } else { fz.bait = false; say('no worms. fishing with pure vibes', 1.6); } changed();
         const d = 3 + Math.random() * 1.5; fz.bob = new THREE.Vector3(DOCK.x1 + DOCK.dx * d, WATER_Y + 0.02, DOCK.z1 + DOCK.dz * d + (Math.random() - 0.5)); P.bobber.position.copy(fz.bob); P.bobber.visible = true; P.line.visible = true; } },
     { d: 4 + Math.random() * 4, tick(u, dt, t) { P.bobber.position.copy(fz.bob).setY(WATER_Y + 0.03 + Math.sin(t * 2.2) * 0.015); pose.sway = 0.3; } },
@@ -64,7 +68,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     { d: 1.1, start() { pose.sway = 0; P.bobber.visible = false; if (!fz.catch) { say('nothing. the fish are in a meeting', 2); return; } const f = fz.catch; fz.mesh = fishMesh(f.species); fz.mesh.scale.setScalar(0.25 + f.inches * 0.022); features.group.add(fz.mesh); mochi.flap(1); },
       tick(u) { if (!fz.mesh) return; const a = fz.bob, b = M(); fz.mesh.position.set(a.x + (b.x - a.x) * u, WATER_Y + Math.sin(u * Math.PI) * 1.6 + u * 0.9, a.z + (b.z - a.z) * u); fz.mesh.rotation.set(Math.sin(u * 20) * 0.6, u * 6, 0); } },
     { d: 2.6, start() { P.line.visible = false; if (!fz.mesh) { drop(); return; } features.group.remove(fz.mesh); const f = fz.catch, F = FISH[f.species]; hold(fz.mesh, [0, Math.PI / 2, 0.2], 0.2 + f.inches * 0.016);
-        fishLog.push({ species: F.name, inches: f.inches, kept: F.keep, at: 'dock', date: new Date().toLocaleDateString('en-CA') }); emit('fish', { species: f.species, inches: f.inches, bait: !!fz.bait });
+        fishLog.push({ species: F.name, inches: f.inches, kept: F.keep, at: 'dock', date: new Date().toLocaleDateString('en-CA') }); emit('fish', { species: f.species, inches: f.inches, bait: !!fz.bait }); xpCatch(f, 'dock');
         say(`${F.name}! ${f.inches} in. ${F.keep ? 'into the bucket 🪣' : F.why}`, 3.2); changed(); } },
     { d: 1.2, start() { if (!fz.catch) return; const F = FISH[fz.catch.species]; if (F.keep) { inv.fish[fz.catch.species] = (inv.fish[fz.catch.species] || 0) + 1; } else { mochi.flap(0.8); fx.rings(fz.bob.x, fz.bob.z); } drop(); changed(); },
       end() { drop(); face = null; } } ] };
@@ -74,7 +78,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
         this.mesh = k ? fishMesh(k) : new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color: CROPS[crop].fruit })); this.mesh.scale.setScalar(k ? 0.42 : 1); this.mesh.rotation.y = Math.PI / 2; this.mesh.userData.food = true; P.skewer.add(this.mesh); P.skewer.visible = true;
         say(k ? `roasting a ${FISH[k].name}. chef mochi is in` : `roasting a ${crop}. campfire cuisine`, 2.5); changed(); } },
     { d: 6, tick(u, dt, t) { if (!this.what) return; P.skewer.rotation.x = t * 2; if (Math.random() < 0.06) fx.puff(P.skewer.position.x, P.skewer.position.y + 0.3, P.skewer.position.z); if (u > 0.5 && this.mesh) this.mesh.traverse((o) => o.material && o.material.color && o.material.color.lerp(new THREE.Color(0x8a5a2a), 0.02)); if (Math.random() < 0.02) music.sfx('sizzle'); pose.sway = 0.4; } },
-    { d: 0.3, start() { pose.sway = 0; if (!this.what) return; P.skewer.remove(this.mesh); P.skewer.visible = false; const name = this.what.fish ? `cooked ${FISH[this.what.fish].name}` : `roasted ${this.what.crop}`; inv.cooked[name] = (inv.cooked[name] || 0) + 1; changed(); } },
+    { d: 0.3, start() { pose.sway = 0; if (!this.what) return; P.skewer.remove(this.mesh); P.skewer.visible = false; const name = this.what.fish ? `cooked ${FISH[this.what.fish].name}` : `roasted ${this.what.crop}`; inv.cooked[name] = (inv.cooked[name] || 0) + 1 + bonus('cook'); changed(); } },
     { d: 3.2, start() { if (!this.what) return; hold(this.mesh, [0, Math.PI / 2, 0], 0.3); pose.peck = 1; }, end() { pose.peck = 0; drop(); if (!this.what) return; const name = Object.keys(inv.cooked).find((k) => inv.cooked[k] > 0); if (name) inv.cooked[name]--; mochi.mods.perk = 1; say(`ate the ${name || 'snack'}. 10/10. mood +100`, 3); fx.spark(M().x, M().y + 1.4, M().z); changed(); } } ] };
   A.warm = { zone: 'campfire', label: '🔥 warming up', steps: [{ d: 7, start() { say(feel.cold > 0.4 ? 'toasting my little wings. it is COLD' : 'campfire vibes', 3); }, tick(u, dt, t) { pose.sway = 0.5; if (Math.random() < dt * 0.6) mochi.flap(0.4); }, end() { pose.sway = 0; mochi.mods.cold = Math.max(0, mochi.mods.cold - 0.3); } }] };
   A.sleep = { zone: 'hut', label: '😴 napping', steps: [{ d: 12, start() { say('z z z', 12); }, tick() { pose.sleep = Math.min(1, pose.sleep + 0.05); }, end() { pose.sleep = 0; mochi.hop(0.5); say('i was not asleep', 2); } }] };
@@ -93,7 +97,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     { d: 8, start() { const st = TH().stage; this.k = 0; if (st < 6) { hold(P.plank, [0, 0.3, 0.2]); say(STAGE_TALK[st], 3); } else say(['treehouse inspection: passed', 'i can see the squirrel from here. he can see me', 'the owl lives upstairs. we do not talk'][Math.floor(Math.random() * 3)], 3); if (sky.state.night > 0.5 && features.wishes?.readLantern) say('reading the internet by my tiny lantern. cozy mode', 3.5); },
       tick(u, dt, t) { if (TH().stage >= 1) liftTarget = upY(); if (TH().stage >= 6) { if (Math.random() < dt * 0.3) mochi.hop(0.3); return; }
         pose.peck = 0.5 + 0.5 * Math.sin(t * 9); this.k = (this.k || 0) + dt; if (this.k > 0.45) { this.k = 0; const p = ahead(0.45); fx.puff(p.x, M().y + 0.15, p.z, 0xe8c890); music?.sfx?.('thunk'); } },
-      end() { pose.peck = 0; drop(); } },
+      end() { pose.peck = 0; drop(); const w = TH().stage < 6 ? perk('wood') : 0; if (w > 0) { inv.firewood += w; say(`+${w} firewood 🪵 (treehouse offcuts)`, 2); changed(); } } },
     { d: 1.4, start() { if (TH().stage < 1) return; posTarget = TH().top.clone(); }, tick() { if (TH().stage >= 1) liftTarget = upY(); } },
     { d: 1.0, start() { if (TH().stage < 1) return; posTarget = TH().ladder.clone(); faceTrunk(); }, tick() { if (TH().stage >= 1) liftTarget = upY(); } },
     { d: 2.2, tick(u) { if (TH().stage < 1) return; liftTarget = (1 - u) * (TH().top.y - TH().ladder.y); pose.sway = 0.5; } } ], end() { liftTarget = 0; face = null; pose.sway = 0; pose.peck = 0; } };
@@ -108,8 +112,8 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     { d: 2.6, start() { mochi.pose.puff = 0.3; say(YODEL[Math.floor(Math.random() * YODEL.length)], 2.6); mochi.flap(1); } },
     { d: 2.2, start() { mochi.pose.puff = 0; say('...hoooo (echo)', 2); } },
     { d: 3, start() { const s = features.station; say(`weather station says ${s.temp}, ${s.cond}`, 3); } } ] };
-  A.shells = { zone: 'beach', label: '🐚 shell hunting', steps: [{ d: 5, start() { say('river shells. ocean practice', 2.5); }, tick(u, dt) { pose.peck = 0.8; if (Math.random() < dt * 0.5) { const p = ahead(0.6); fx.puff(p.x, groundY(p.x, p.z) + 0.05, p.z, 0xe8d8a8); } }, end() { pose.peck = 0; const n = 1 + Math.floor(Math.random() * 2); inv.shells += n; say(`+${n} shell${n > 1 ? 's' : ''} 🐚`, 2); changed(); } }] };
-  A.honey = { zone: 'meadow', label: '🍯 collecting honey', steps: [{ d: 5, start() { say('asking the bees nicely for honey', 2.5); }, tick(u, dt) { pose.sway = 0.4; if (Math.random() < dt * 0.6) mochi.hop(0.25); }, end() { pose.sway = 0; if (Math.random() < 0.25) say('got stung (lightly). worth it', 2.5); else say('+1 honey 🍯', 2); inv.honey++; changed(); } }] };
+  A.shells = { zone: 'beach', label: '🐚 shell hunting', steps: [{ d: 5, start() { say('river shells. ocean practice', 2.5); }, tick(u, dt) { pose.peck = 0.8; if (Math.random() < dt * 0.5) { const p = ahead(0.6); fx.puff(p.x, groundY(p.x, p.z) + 0.05, p.z, 0xe8d8a8); } }, end() { pose.peck = 0; const n = 1 + Math.floor(Math.random() * 2) + perk('shell'); inv.shells += n; say(`+${n} shell${n > 1 ? 's' : ''} 🐚`, 2); changed(); } }] };
+  A.honey = { zone: 'meadow', label: '🍯 collecting honey', steps: [{ d: 5, start() { say('asking the bees nicely for honey', 2.5); }, tick(u, dt) { pose.sway = 0.4; if (Math.random() < dt * 0.6) mochi.hop(0.25); }, end() { pose.sway = 0; if (Math.random() < 0.25) say('got stung (lightly). worth it', 2.5); else say(`+${1 + perk('honey')} honey 🍯`, 2); inv.honey += 1 + perk('honey'); changed(); } }] };
   A.curate = { zone: 'shop', label: '🖼️ rearranging the gallery', steps: [{ d: 5, start() { posTarget = new THREE.Vector3(SHOP.x, 0, SHOP.z); say('curating. moving that one 2mm left', 3); }, tick(u, dt) { pose.peck = 0.4; if (Math.random() < dt * 0.6) { fx.spark(M().x + Math.sin(mochi.root.rotation.y) * 0.8, M().y + 1.2, M().z + Math.cos(mochi.root.rotation.y) * 0.8); } }, end() { pose.peck = 0; } }] };
   A.paint = { zone: 'market', label: '🎨 painting', steps: [{ d: 7, start() { say('painting masterpiece #' + ((state.art || []).length + 1) + '. do not look', 3); }, tick(u, dt) { pose.sway = 0.5; if (Math.random() < dt * 1.5) { const p = ahead(0.8); fx.spark(p.x, M().y + 1.1, p.z); } }, end() { pose.sway = 0; } }] };
   A.jam = { zone: 'music', label: '🎸 jamming', steps: [{ d: 10, start() { if (music.started && !music.playing && music.songs.length) music.play(); say(music.songs.length ? `playing "${(music.current || music.songs[0]).title}"` : 'beatboxing (no songs yet)', 3); }, tick(u, dt, t) { pose.sway = 1; if (Math.random() < dt * 1.2) mochi.hop(0.3); }, end() { pose.sway = 0; } }] };
@@ -258,14 +262,14 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     { d: 1, start() { walkTo(CR().boardPt.clone()); say(pick(['paddle time. just me and the bitterroot', 'taking the boat out. captain mochi', 'river lap. fishing from the boat like a pro']), 2.6); } },
     { d: 0.7, start() { const C = CR(); face = Math.atan2(C.moor.x - M().x, C.moor.z - M().z); mochi.hop(0.5); }, end() { rideY = boatY; const s = seatAt(), p = M(); p.x = s.x; p.z = s.z; } },
     rowPath(() => [moorV(), ...ROUTE], 16),
-    { d: 1.2, start() { const b = CR().boatState; face = b.yaw + Math.PI / 2; hold(P.rod, [-0.9, 0, 0]); fz.bait = inv.worms > 0; if (fz.bait) inv.worms--; changed();
+    { d: 1.2, start() { const b = CR().boatState; face = b.yaw + Math.PI / 2; hold(P.rod, [0.95, 0, 0]); P.rod.rotation.order = "YXZ"; P.rod.rotation.y = -0.7; fz.bait = inv.worms > 0; if (fz.bait) inv.worms--; changed();
         fz.bob = new THREE.Vector3(b.x + Math.cos(b.yaw) * 2.6, WATER_Y + 0.02, b.z - Math.sin(b.yaw) * 2.6); P.bobber.position.copy(fz.bob); P.bobber.visible = true; P.line.visible = true; say(fz.bait ? 'casting off the side. very nautical' : 'no worms. boat vibes only', 2); } },
     { d: 5 + Math.random() * 3, tick(u, dt, t) { P.bobber.position.copy(fz.bob).setY(WATER_Y + 0.03 + Math.sin(t * 2.2) * 0.015); pose.sway = 0.2; } },
     { d: 0.9, start() { fz.catch = Math.random() < (fz.bait ? 0.85 : 0.45) ? rollFish() : null; }, tick(u, dt, t) { P.bobber.position.y = WATER_Y - (fz.catch ? 0.08 * Math.abs(Math.sin(t * 16)) : 0); if (fz.catch && Math.random() < 0.2) fx.rings(fz.bob.x, fz.bob.z); } },
     { d: 1.1, start() { pose.sway = 0; P.bobber.visible = false; fz.mesh = null; if (!fz.catch) { say('nothing. the fish saw the boat coming', 2); return; } fz.mesh = fishMesh(fz.catch.species); fz.mesh.scale.setScalar(0.25 + fz.catch.inches * 0.022); features.group.add(fz.mesh); mochi.flap(1); },
       tick(u) { if (!fz.mesh) return; const a = fz.bob, b = M(); fz.mesh.position.set(a.x + (b.x - a.x) * u, WATER_Y + Math.sin(u * Math.PI) * 1.4 + u * 0.7, a.z + (b.z - a.z) * u); fz.mesh.rotation.set(Math.sin(u * 20) * 0.6, u * 6, 0); } },
     { d: 2.4, start() { P.line.visible = false; if (!fz.mesh) { drop(); return; } features.group.remove(fz.mesh); const f = fz.catch, F = FISH[f.species]; hold(fz.mesh, [0, Math.PI / 2, 0.2], 0.2 + f.inches * 0.016);
-        fishLog.push({ species: F.name, inches: f.inches, kept: F.keep, at: 'boat', date: new Date().toLocaleDateString('en-CA') }); emit('fish', { species: f.species, inches: f.inches, bait: !!fz.bait }); say(`${F.name} from the boat! ${f.inches} in. ${F.keep ? 'into the bucket 🪣' : F.why}`, 3); changed(); } },
+        fishLog.push({ species: F.name, inches: f.inches, kept: F.keep, at: 'boat', date: new Date().toLocaleDateString('en-CA') }); emit('fish', { species: f.species, inches: f.inches, bait: !!fz.bait }); xpCatch(f, 'boat'); say(`${F.name} from the boat! ${f.inches} in. ${F.keep ? 'into the bucket 🪣' : F.why}`, 3); changed(); } },
     { d: 0.8, start() { if (fz.catch) { const F = FISH[fz.catch.species]; if (F.keep) inv.fish[fz.catch.species] = (inv.fish[fz.catch.species] || 0) + 1; else fx.rings(fz.bob.x, fz.bob.z); } drop(); fz.mesh = null; changed(); } },
     rowPath(() => [...ROUTE].reverse().concat([moorV()]), 16),
     { d: 0.8, start() { mochi.hop(0.5); }, end() { const C = CR(); rideY = null; const p = M(); p.x = C.boardPt.x; p.z = C.boardPt.z; C.boatState.yaw = C.yawOut; face = null; } } ] };
@@ -343,12 +347,13 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
   function fromText(s) { const t = String(s || '').toLowerCase(); for (const [re, a] of KEYS) if (re.test(t)) return a; return null; }
   const initial = fromText(state.activity);
 
-  let queued = initial;
+  let queued = initial, queuedTag = null;
   function begin(zid) {
-    const id = choose(zid, queued); if (id === queued) queued = null; if (!id) return false; const def = A[id]; const user = !!userQ && id === userQ; userQ = null;
-    cur = { id, def, k: -1, el: 0, steps: def.steps.map((s) => ({ ...s })), bag: {}, user }; face = null; posTarget = null; last = def.label; next(); onChange(inv, fishLog, def.label); return true;
+    const id = choose(zid, queued); const wasQ = id === queued; if (wasQ) queued = null; if (!id) return false; const def = A[id]; const user = !!userQ && id === userQ; userQ = null;
+    const tag = (wasQ && queuedTag) || (pendingTag && performance.now() - pendingTag.t < 90000 ? pendingTag.v : null); if (wasQ) queuedTag = null; pendingTag = null;
+    cur = { id, def, k: -1, el: 0, steps: def.steps.map((s) => ({ ...s })), bag: {}, user, tag }; face = null; posTarget = null; last = def.label; next(); onChange(inv, fishLog, def.label); return true;
   }
-  function next() { const c = cur; if (c.k >= 0) c.steps[c.k].end?.call(c.bag); c.k++; c.el = 0; if (c.k >= c.steps.length) { c.def.end?.(); drop(); pose.peck = pose.sway = 0; cur = null; posTarget = null; onChange(inv, fishLog, ''); return; } c.steps[c.k].start?.call(c.bag); }
+  function next() { const c = cur; if (c.k >= 0) c.steps[c.k].end?.call(c.bag); c.k++; c.el = 0; if (c.k >= c.steps.length) { c.def.end?.(); drop(); pose.peck = pose.sway = 0; try { onXp(c.id, Object.assign({}, c.bag, c.id === 'treehouse' ? { done: features.treehouse?.stage >= 6 } : null), { user: !!c.user, tag: c.tag }); } catch (e) { /* never break the sim */ } cur = null; posTarget = null; onChange(inv, fishLog, ''); return; } c.steps[c.k].start?.call(c.bag); }
   function update(dt, t) {
     ctx.t = t;
     // garden grows while you watch (slower in the cold)
@@ -361,13 +366,14 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     if (P.line.visible) { const tip = new THREE.Vector3(0, 1.55, 0); P.rod.localToWorld(tip); const pa = P.lineGeo.attributes.position; pa.setXYZ(0, tip.x, tip.y, tip.z); pa.setXYZ(1, P.bobber.position.x, P.bobber.position.y + 0.05, P.bobber.position.z); pa.needsUpdate = true; }
     lift += (liftTarget - lift) * Math.min(1, dt * 4);
     if (posTarget) { const p = M(); const dx = posTarget.x - p.x, dz = posTarget.z - p.z; const d = Math.hypot(dx, dz); if (d > 0.05) { const st = Math.min(d, dt * 1.8); p.x += (dx / d) * st; p.z += (dz / d) * st; if (face == null) mochi.root.userData.faceTo = Math.atan2(dx, dz); } }
-    if (!cur) return; try { cur.el += dt; const s = cur.steps[cur.k]; s.tick?.call(cur.bag, Math.min(1, cur.el / s.d), dt, t); if (cur.el >= s.d) next(); } catch (e) { console.warn('activity crashed, cancelling', e); cancel(); } // one broken activity must never stop the render loop
+    if (!cur) return; try { const s = cur.steps[cur.k]; const walking = posTarget && Math.hypot(posTarget.x - M().x, posTarget.z - M().z) > 0.3; cur.el += walking ? dt : dt * (1 + (speed(cur.id) || 0)); s.tick?.call(cur.bag, Math.min(1, cur.el / s.d), dt, t); if (cur.el >= s.d) next(); } catch (e) { console.warn('activity crashed, cancelling', e); cancel(); } // one broken activity must never stop the render loop
   }
   function cancel() { if (!cur) return; const s = cur.steps[cur.k]; try { s?.end?.call(cur.bag); } catch (e) { /* ignore */ } try { cur.def.onCancel?.(cur.bag); } catch (e) { /* ignore */ } drop(); P.line.visible = false; P.bobber.visible = false; mochi.root.remove(P.board);
     for (const c of [...P.skewer.children]) if (c.userData.food) P.skewer.remove(c); P.skewer.visible = false; liftTarget = 0; face = null; pose.peck = pose.sway = pose.sleep = 0; cur = null; posTarget = null; onChange(inv, fishLog, ''); }
   function interact(zid) { const l = BY_ZONE[zid]; if (!l) return false; queued = choose(zid); userQ = queued; return true; }
   function steal(by = 'raccoon') { const k = Object.keys(inv.fish).find((s) => inv.fish[s] > 0); if (!k) return null; inv.fish[k]--; changed(); encounters.push({ animal: by, at: 'dock', outcome: 'stole a fish', date: new Date().toLocaleDateString('en-CA') }); return FISH[k].name; }
   return { inv, fishLog, encounters, plots, begin, cancel, update, suggest, interact, steal, fromText, get current() { return cur; }, get label() { return cur ? cur.def.label : ''; }, get lift() { return lift; }, get rideY() { return rideY; }, get face() { return face; }, get initialZone() { return initial ? A[initial].zone : null; }, A, BY_ZONE, KEYS, liftTo(v) { liftTarget = v; },
-    queue(id) { if (!A[id]) return false; queued = id; userQ = null; return true; },
+    queue(id, tag) { if (!A[id]) return false; queued = id; queuedTag = tag || null; userQ = null; return true; },
+    tagNext(v) { pendingTag = { v, t: performance.now() }; }, clearQueue() { queued = null; queuedTag = null; pendingTag = null; },
     ctl: { go(v) { posTarget = v; }, face(f) { face = f; }, lift(v) { liftTarget = v; }, snapLift(v) { liftTarget = lift = v; }, hold, drop, fx, M, pose }, run(id) { const def = A[id]; if (!def) return false; cancel(); queued = id; return begin(def.zone); } };
 }
