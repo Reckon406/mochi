@@ -2,10 +2,10 @@
 // Tap either to open them as cards. STATE: world.memories = { long: [{ text, date, tag }], short: [{ text, date, tag }] }
 // (strings are fine too). Each list is capped at 24, oldest pushed out.
 import * as THREE from 'three';
-import { topH } from './layout.js';
+import { topH, SP } from './layout.js';
 import { openCard, escHtml } from './overlay.js';
 
-export const MEM = { x: -10.0, z: -11.0 }; MEM.yaw = Math.atan2(-5.5 - MEM.x, -11.5 - MEM.z); // faces the hut's front yard
+export const MEM = { x: -10.0 * SP, z: -11.0 * SP }; MEM.yaw = Math.atan2(-5.5 * SP - MEM.x, -11.5 * SP - MEM.z); // faces the hut's front yard
 const CAP = 24;
 const TAG_EMO = { fish: '🎣', fishing: '🎣', food: '🍲', friend: '💛', friends: '💛', crush: '💕', love: '💕', adventure: '🗺️', trip: '🗺️', music: '🎵', art: '🎨', garden: '🥕', game: '🎮', gaming: '🎮', weather: '⛈️', snow: '❄️', squirrel: '🐿️', pet: '🐾', corey: '🧢', milestone: '🏆', funny: '😂', sad: '🌧️', home: '🏡' };
 const BG = ['#bfe3f5', '#f7d6a8', '#cfe8c0', '#f3c6d3', '#d9cff3', '#fbe7a1'];

@@ -113,5 +113,19 @@ export function buildDetails(scene, { tier = 2, detail = 1, season = 'fall', sno
       vertexShader: `attribute float seed; uniform float uTime, uPR; varying float vA; void main(){ vec3 p = position; float t = uTime*0.25 + seed*40.0; p += vec3(sin(t*0.9+seed*7.0)*0.8, sin(t*0.6+seed*3.0)*0.4, cos(t*0.7+seed*5.0)*0.8); vec4 mv = modelViewMatrix*vec4(p,1.0); vA = 0.5+0.5*sin(uTime*1.3+seed*20.0); gl_PointSize = uPR*(2.2+seed*2.0)*(14.0/max(1.0,-mv.z)); gl_PointSize = clamp(gl_PointSize, 0.0, 6.0*uPR); gl_Position = projectionMatrix*mv; }`,
       fragmentShader: `uniform float uAmt; uniform vec3 uCol; varying float vA; void main(){ float d = length(gl_PointCoord-0.5); float a = smoothstep(0.5,0.0,d); gl_FragColor = vec4(uCol, a*vA*uAmt); }` });
     motes = new THREE.Points(geo, mm); motes.frustumCulled = false; g.add(motes); motes.userData.u = mu; }
+  // winter: soft snow drifts banked against buildings/props and along path edges, plus a snowman by the hut
+  if (snowy || season === 'winter') {
+    const sg = new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2); const sm = M(0xf4f7ff, { roughness: 0.95 });
+    const near = OBSTACLES.filter((o) => o.r > 0.5 && Math.hypot(o.x - 12.5 * 1.22, o.z - 1.5 * 1.22) > 2.5); // not in the fire pit
+    inst(sg, sm, 90 * D, (n) => { let x, z;
+      if (n % 2 === 0 && near.length) { const o = near[Math.floor(R() * near.length)]; const a = R() * TAU; x = o.x + Math.cos(a) * (o.r + 0.15); z = o.z + Math.sin(a) * (o.r + 0.15); if (Math.hypot(x, z) > islandRadius(Math.atan2(z, x)) * 0.94) return null; }
+      else { const p = edgeSpot(0.3); if (!p) return null; x = p[0]; z = p[2]; }
+      const w = 0.35 + R() * 0.7; return [[x, topH(x, z) - 0.02, z], [0, R() * TAU, 0], [w * (1 + R() * 0.6), w * (0.22 + R() * 0.18), w], null]; });
+    const hut = ZONES.find((zz) => zz.id === 'hut'); if (hut) { const [sx, sz] = [hut.spot[0] + 1.6, hut.spot[1] + 0.9]; const y = topH(sx, sz); const sn = new THREE.Group(); sn.position.set(sx, y, sz); sn.rotation.y = Math.atan2(-sx, -sz); g.add(sn);
+      [[0.36, 0.3], [0.27, 0.8], [0.19, 1.18]].forEach(([r, yy]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), sm); m.position.y = yy; m.castShadow = true; sn.add(m); });
+      const coal = M(0x1a1a1a); for (const ex of [-0.07, 0.07]) { const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), coal); e2.position.set(ex, 1.24, 0.17); sn.add(e2); }
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.18, 6), M(0xf07d1f)); nose.rotation.x = Math.PI / 2; nose.position.set(0, 1.18, 0.25); sn.add(nose);
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 6, 16), M(0xd8323a)); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.0; sn.add(scarf); }
+  }
   return { group: g, update(sky) { if (motes) { const st = sky.state; motes.userData.u.uAmt.value = (1 - st.night) * (0.22 + st.golden * 0.6) * (snowy ? 0.3 : 1); } } };
 }

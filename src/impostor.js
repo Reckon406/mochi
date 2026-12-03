@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export function bakeImpostor(renderer, parts, { res = 256, env = null, matFor = (m) => m, gain = 1, tint = 1 } = {}) {
   const sc = new THREE.Scene(); sc.environment = env; const box = new THREE.Box3();
   for (const { geo, mat } of parts) { const m = new THREE.Mesh(geo, matFor(mat)); sc.add(m); geo.computeBoundingBox(); box.union(geo.boundingBox); }
+  if (box.isEmpty()) box.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5)); // winter can strip every part (all leaves): keep the quads finite instead of NaN
   sc.add(new THREE.AmbientLight(0xffffff, 0.9 * gain)); const d = new THREE.DirectionalLight(0xfff4e0, 1.1 * gain); d.position.set(0.4, 1, 0.7); sc.add(d);
   const half = Math.max(0.08, Math.abs(box.min.x), Math.abs(box.max.x), Math.abs(box.min.z), Math.abs(box.max.z)) * 1.04, top = box.max.y * 1.02;
   const cam = new THREE.OrthographicCamera(-half, half, top, 0, 0.01, 20);

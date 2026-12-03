@@ -1,10 +1,10 @@
 // 📰 newspaper box by the picnic lawn: the 'Bitterroot Kiwi Gazette'. The front page shows through the box window; tap it to read.
 // Mochi can sit and read it (the 'read' activity). STATE: world.paper = { date, headline, stories: [{ title, blurb }] } (all optional).
 import * as THREE from 'three';
-import { topH } from './layout.js';
+import { topH, SP } from './layout.js';
 import { openCard, escHtml } from './overlay.js';
 
-export const PAPER = { x: -3.5, z: 3.5 }; PAPER.yaw = Math.atan2(-4.4 - PAPER.x, 5.6 - PAPER.z);
+export const PAPER = { x: -3.5 * SP, z: 3.5 * SP }; PAPER.yaw = Math.atan2(-4.4 * SP - PAPER.x, 5.6 * SP - PAPER.z);
 const DEFAULT = { headline: 'LOCAL KIWI STILL ROUND, SOURCES CONFIRM', stories: [
   { title: 'Squirrel Denies Everything', blurb: 'The squirrel by the music stage declined to comment on the missing acorns, then ran up a tree.' },
   { title: 'River Remains Wet', blurb: 'Experts on the Bitterroot say the river is "very much still there" and "cold, honestly".' },
@@ -57,6 +57,6 @@ export function createPaper(scene, { state, tier = 2 }) {
   // a folded copy Mochi can hold and read
   const held = () => { const grp = new THREE.Group(); const t = new THREE.CanvasTexture(frontPage(P, 192, 255)); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, side: THREE.DoubleSide });
     for (const s of [-1, 1]) { const pg = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.4), m); pg.position.set(0.14 * s, 0, 0.02); pg.rotation.y = -0.3 * s; grp.add(pg); } return grp; };
-  return { group: g, data: P, clickables, held, spot: new THREE.Vector3(-4.4, 0, 4.1), open() { return openCard(html(), { wide: true }); },
+  return { group: g, data: P, clickables, held, spot: new THREE.Vector3(-4.4 * SP, 0, 4.1 * SP), open() { return openCard(html(), { wide: true }); },
     tap(ray) { const h = ray.intersectObjects(clickables, false)[0]; if (!h || h.distance > 30) return false; this.open(); return true; } };
 }

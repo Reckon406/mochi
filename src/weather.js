@@ -50,17 +50,17 @@ export function parseWeather(str = '') {
   return w;
 }
 
-export function createWeather(scene, w, opts = {}) { const { mobile = false, tier = 2, season = 'fall' } = opts;
+export function createWeather(scene, w, opts = {}) { const { mobile = false, tier = 2, season = 'fall', settings = null, leafTrees = null, sunDir = null } = opts;
   const group = new THREE.Group(); scene.add(group);
   const r = rng(99);
   ENV.uWet.value = w.rain ? 0.85 : 0;
   ENV.uSnowCover.value = w.snow ? 0.85 : (season === 'winter' ? 0.55 : 0);
   // ── wispy cloud cards (billboarded): translucent, darker cores, silver lining toward the sun/moon ──
   const clouds = [];
-  const CU = { uMap: { value: wispyCloudTex() }, uSunDir: ENV.uSunDir, uSunColor: ENV.uSunColor, uMoonDir: ENV.uMoonDir, uNight: ENV.uNight };
+  const CU = { uMap: { value: wispyCloudTex() }, uSunDir: ENV.uSunDir, uSunColor: ENV.uSunColor, uMoonDir: ENV.uMoonDir, uNight: ENV.uNight, uFlash: { value: 0 } };
   const cm = new THREE.ShaderMaterial({ uniforms: CU, transparent: true, depthWrite: false, depthTest: true, side: THREE.DoubleSide, fog: false,
     vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position,1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-    fragmentShader: `uniform sampler2D uMap; uniform vec3 uSunDir, uSunColor, uMoonDir; uniform float uNight;
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uSunDir, uSunColor, uMoonDir; uniform float uNight; uniform float uFlash;
       varying vec2 vUv; varying vec3 vW;
       void main(){
         vec2 uv = vUv + vec2(sin(vUv.y * 6.283 + vW.x * 0.02) * 0.025, cos(vUv.x * 6.283 + vW.z * 0.02) * 0.02);
@@ -78,6 +78,7 @@ export function createWeather(scene, w, opts = {}) { const { mobile = false, tie
         vec3 lcol = mix(uSunColor, vec3(0.68, 0.76, 1.0), uNight);
         base += lcol * thin * mix(0.22 + 0.55 * fwd, 0.1 + 0.4 * fwd, uNight);
         base += lcol * fwd * thin * mix(0.85, 0.55, uNight);
+        base += vec3(0.85, 0.88, 1.0) * uFlash * (0.35 + 0.9 * thin); // lightning lights the clouds from inside
         gl_FragColor = vec4(base, a);
       }` });
   const cgeo = new THREE.PlaneGeometry(1, 1);
@@ -152,12 +153,45 @@ export function createWeather(scene, w, opts = {}) { const { mobile = false, tie
   if (!w.snow && (opts.season ?? 'fall') === 'fall') {
     const N = 60; const ls = new THREE.Shape(); ls.moveTo(0, -0.07); ls.quadraticCurveTo(0.06, -0.01, 0, 0.07); ls.quadraticCurveTo(-0.06, -0.01, 0, -0.07); const geo = new THREE.ShapeGeometry(ls, 6); const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.8 });
     leaves = new THREE.InstancedMesh(geo, mat, N); const c = new THREE.Color(); const cols = [0xe58a2f, 0xf0b53a, 0xd4652c];
-    leaves.userData.p = []; for (let i = 0; i < N; i++) { leaves.setColorAt(i, c.set(cols[i % 3])); leaves.userData.p.push({ x: (r() - 0.5) * 50, y: r() * 8, z: (r() - 0.5) * 50, ph: r() * 6, s: 0.5 + r() }); }
+    leaves.userData.p = []; for (let i = 0; i < N; i++) { leaves.setColorAt(i, c.set(cols[i % 3])); leaves.userData.p.push({ x: (r() - 0.5) * 50, y: r() * 8, z: (r() - 0.5) * 50, ph: r() * 6, s: 0.5 + r(), y0: 0, x0: 0 }); }
     group.add(leaves);
   }
-  // (no fireflies: western Montana doesn't have them. night critters live in critters.js)
+  // (no fireflies: western Montana doesn't have them. night critters live in critters.js; summer moths in rhythm.js)
+  // ── lightning: a few jagged bolts far off, reused; clouds + hemi + sun pulse on each strike ──
+  const bolts = [];
+  if (w.thunder) { const bm = new THREE.LineBasicMaterial({ color: 0xe8eeff, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+    for (let b = 0; b < (tier >= 1 ? 2 : 1); b++) { const pts = []; let x = 0, y = 150, z = 0; pts.push(new THREE.Vector3(x, y, z)); while (y > 4) { const ny = y - 8 - r() * 14; const nx = x + (r() - 0.5) * 16, nz = z + (r() - 0.5) * 8; pts.push(new THREE.Vector3(x, y, z), new THREE.Vector3(nx, ny, nz)); if (r() < 0.25) { pts.push(new THREE.Vector3(nx, ny, nz), new THREE.Vector3(nx + (r() - 0.5) * 30, ny - 14 - r() * 10, nz)); } x = nx; y = ny; z = nz; }
+      pts.shift(); const g = new THREE.BufferGeometry().setFromPoints(pts); const L = new THREE.LineSegments(g, bm.clone()); L.visible = false; L.frustumCulled = false; L.renderOrder = 3; group.add(L); bolts.push(L); } }
+  // thunder: a low noise rumble on its own tiny audio graph, delayed by distance, scaled by master x sfx (silent when muted)
+  let actx = null, rumbleBuf = null;
+  function thunder(dist) {
+    try { const S = settings?.get?.(); if (!S || S.mute || S.sfx <= 0 || S.master <= 0 || document.hidden) return; if (!(navigator.userActivation?.hasBeenActive)) return;
+      if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; actx = new AC(); const len = Math.floor(actx.sampleRate * 3.5); rumbleBuf = actx.createBuffer(1, len, actx.sampleRate); const d = rumbleBuf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { b = 0.985 * b + 0.015 * (Math.random() * 2 - 1); d[i] = b * 6 * (0.6 + 0.4 * Math.sin(i / actx.sampleRate * 9 + Math.sin(i / 9000) * 3)); } }
+      if (actx.state === 'suspended') actx.resume?.();
+      const t0 = actx.currentTime + 0.4 + dist * 2.6; const src = actx.createBufferSource(); src.buffer = rumbleBuf; src.playbackRate.value = 0.8 + Math.random() * 0.3; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 160 + (1 - dist) * 260; const g = actx.createGain();
+      const v = S.master * S.sfx * (0.9 - dist * 0.5); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.001, v), t0 + 0.12 + dist * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.2);
+      src.connect(f); f.connect(g); g.connect(actx.destination); src.start(t0); src.stop(t0 + 3.4); } catch (e) { /* sound is optional */ }
+  }
+  // ── rainbow after the rain clears (daytime, sun behind you): a camera-centred bow around the antisolar point ──
+  let rainbow = null; const RU = { uA: { value: 0 }, uC: { value: new THREE.Vector3(0, -0.3, 1) } };
+  { const now = Date.now(); let last = 0; try { last = +(localStorage.getItem('mochi.lastRain') || 0); if (w.rain) localStorage.setItem('mochi.lastRain', String(now)); } catch {}
+    const after = !w.rain && !w.snow && last && now - last < 75 * 60e3 && w.cloudiness < 0.8; const sunshower = w.rain && !w.heavy && w.partly;
+    const force = new URLSearchParams(location.search).get('rainbow') === '1';
+    if (force || after || sunshower) {
+      rainbow = new THREE.Mesh(new THREE.SphereGeometry(240, 48, 24), new THREE.ShaderMaterial({ uniforms: RU, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        fragmentShader: `uniform float uA; uniform vec3 uC; varying vec3 vD;
+          vec3 bow(float x){ return clamp(vec3(1.5 - abs(x - 0.85) * 4.0, 1.5 - abs(x - 0.5) * 4.0, 1.5 - abs(x - 0.15) * 4.0), 0.0, 1.0); }
+          void main(){ float ang = degrees(acos(clamp(dot(normalize(vD), normalize(uC)), -1.0, 1.0)));
+            float p = (ang - 40.4) / 2.4; float s = (53.6 - ang) / 3.4; // primary 40.4-42.8 deg (red outside); faint reversed secondary ~50-53.6
+            vec3 col = vec3(0.0); if (p > 0.0 && p < 1.0) col += bow(p) * sin(p * 3.14159);
+            if (s > 0.0 && s < 1.0) col += bow(s) * sin(s * 3.14159) * 0.3;
+            col += vec3(0.05) * smoothstep(40.0, 30.0, ang); // brighter sky inside the bow
+            float hor = smoothstep(-0.02, 0.06, vD.y) * (1.0 - smoothstep(0.55, 0.85, vD.y));
+            gl_FragColor = vec4(col * uA * hor * 0.8, 1.0); }` }));
+      rainbow.frustumCulled = false; rainbow.renderOrder = 1; rainbow.visible = false; group.add(rainbow); rainbow.userData.life = force ? 1e9 : 40 * 60; } }
   ENV.uWind.value = w.windAmt;
-  let flash = 0, nextBolt = 6 + Math.random() * 10;
+  let flash = 0, nextBolt = 4 + Math.random() * 6, hemiBase = null, sunBase = null, boltOn = null;
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s3 = new THREE.Vector3();
   const _shaftY = new THREE.Vector3(0, 1, 0), _shaftL = new THREE.Vector3();
   function update(t, dt, night, sun, hemi, camera) {
@@ -176,7 +210,8 @@ export function createWeather(scene, w, opts = {}) { const { mobile = false, tie
     if (rain) { const p = rain.geometry.attributes.position; const fall = 18 * (w.heavy ? 1.3 : 1); const slant = wind * 4;
       for (let i = 0; i < p.count; i += 2) { let y = p.getY(i) - dt * fall; let x = p.getX(i) + dt * slant; if (y < -6) { y = TOP - 6; x = (Math.random() - 0.5) * AREA; } if (x > AREA / 2) x -= AREA; p.setXYZ(i, x, y, p.getZ(i)); p.setXYZ(i + 1, x - slant * 0.03, y - 0.55, p.getZ(i)); }
       p.needsUpdate = true; }
-    if (leaves) { const P = leaves.userData.p; for (let i = 0; i < P.length; i++) { const L = P[i]; L.y -= dt * 0.35 * L.s; L.x += dt * (0.4 + wind * 3) ; L.z += Math.sin(t + L.ph) * dt * 0.3; if (L.y < -1 || L.x > 28) { L.y = 6 + Math.random() * 4; L.x = -28 + Math.random() * 6; L.z = (Math.random() - 0.5) * 30; }
+    if (leaves) { const P = leaves.userData.p; for (let i = 0; i < P.length; i++) { const L = P[i]; L.y -= dt * 0.35 * L.s; L.x += dt * (0.4 + wind * 3) ; L.z += Math.sin(t + L.ph) * dt * 0.3; const lt = leafTrees && leafTrees.length ? leafTrees : null;
+      if (lt ? (L.y < L.y0 - 0.2 || L.x > L.x0 + 14) : (L.y < -1 || L.x > 28)) { if (lt) { const T = lt[Math.floor(Math.random() * lt.length)]; const a = Math.random() * 6.28, rr = Math.random() * T.r; L.x = L.x0 = T.x + Math.cos(a) * rr; L.z = T.z + Math.sin(a) * rr; L.y = T.y + T.h * (0.55 + Math.random() * 0.4); L.y0 = T.y; } else { L.y = 6 + Math.random() * 4; L.x = -28 + Math.random() * 6; L.z = (Math.random() - 0.5) * 30; } }
       v.set(L.x, L.y, L.z); e.set(t * 2 + L.ph, t * 1.3 + L.ph, t * 0.7); q.setFromEuler(e); s3.setScalar(1); m4.compose(v, q, s3); leaves.setMatrixAt(i, m4); } leaves.instanceMatrix.needsUpdate = true; }
     // rain soaks the ground, snow settles; both dry/melt when the weather clears (winter keeps a base cover)
     if (w.rain) ENV.uWet.value = Math.min(1, ENV.uWet.value + dt * 0.05);
@@ -185,7 +220,17 @@ export function createWeather(scene, w, opts = {}) { const { mobile = false, tie
     else if (season !== 'winter') ENV.uSnowCover.value = Math.max(0, ENV.uSnowCover.value - dt * 0.025);
     if (haze) { const a = Math.max(ENV.uDawnFog.value * 0.85, w.fog ? (w.heavy ? 0.7 : 0.45) : 0); haze.userData.U.uA.value = a; haze.userData.U.uT.value = t; haze.visible = a > 0.02; }
     // thunder flashes
-    if (w.thunder) { nextBolt -= dt; if (nextBolt < 0) { flash = 1; nextBolt = 5 + Math.random() * 12; } if (flash > 0) { flash -= dt * 3; hemi.intensity += Math.max(0, flash) * 4 * (Math.sin(t * 60) > 0 ? 1 : 0.3); } }
+    if (w.thunder) { nextBolt -= dt;
+      if (flash <= 0) { hemiBase = hemi.intensity; sunBase = sun?.intensity ?? null; } // the sky refresh only runs every 2 s, so pulse around the resting value
+      if (nextBolt < 0) { flash = 1; nextBolt = 6 + Math.random() * 14; const dist = Math.random();
+        if (bolts.length && camera) { boltOn = bolts[Math.floor(Math.random() * bolts.length)]; camera.getWorldDirection(v); const a = Math.random() < 0.65 ? Math.atan2(v.z, v.x) + (Math.random() - 0.5) * 1.1 : Math.random() * 6.28, rr = 160 + dist * 220; /* mostly where you're looking */ boltOn.position.set(camera.position.x + Math.cos(a) * rr, 0, camera.position.z + Math.sin(a) * rr); boltOn.lookAt(camera.position.x, 0, camera.position.z); boltOn.visible = true; }
+        thunder(dist); }
+      const strobe = flash > 0 ? Math.max(0, flash) * (Math.sin(t * 60) > 0 ? 1 : 0.35) : 0;
+      if (flash > 0) { flash -= Math.min(dt, 0.05) * 2.6; hemi.intensity = hemiBase + strobe * 4; if (sun && sunBase != null) sun.intensity = sunBase + strobe * 2.5; if (flash <= 0) { hemi.intensity = hemiBase; if (sun && sunBase != null) sun.intensity = sunBase; } }
+      CU.uFlash.value = strobe * 0.9; if (boltOn) { boltOn.material.opacity = Math.min(1, strobe * 1.6); if (flash <= 0.45) { boltOn.visible = false; boltOn = null; } } }
+    if (rainbow) { rainbow.userData.life -= dt; const sd = ENV.uSunDir.value; const want = night < 0.2 && sd.y > 0.0 && rainbow.userData.life > 0 ? Math.min(1, rainbow.userData.life / 120) : 0;
+      RU.uA.value += (want - RU.uA.value) * Math.min(1, dt * 0.5); rainbow.visible = RU.uA.value > 0.01;
+      if (rainbow.visible) { RU.uC.value.set(-sd.x, -Math.min(sd.y, 0.3), -sd.z).normalize(); if (camera) rainbow.position.copy(camera.position); } }
   }
-  return { group, update, clouds };
+  return { group, update, clouds, strike() { if (w.thunder) nextBolt = 0; }, get rainbow() { return rainbow; } };
 }

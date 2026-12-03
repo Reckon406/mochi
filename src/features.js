@@ -23,7 +23,7 @@ export const CROPS = {
 };
 export const DEFAULT_PLOTS = [{ crop: 'garlic', stage: 1 }, { crop: 'kale', stage: 3 }, { crop: 'carrot', stage: 4 }, { crop: 'potato', stage: 2 }, { crop: 'pumpkin', stage: 0 }, { crop: 'huckleberry', stage: 3 }];
 
-export function buildFeatures(scene, { state, season, snowy, glow }) {
+export function buildFeatures(scene, { state, season, snowy, glow, cal = {} }) {
   const group = new THREE.Group(); group.name = 'features'; scene.add(group); const anim = []; const out = { group, anim };
 
   // ── garden plots (2 x 3) ──
@@ -167,6 +167,23 @@ export function buildFeatures(scene, { state, season, snowy, glow }) {
       for (let i = 0; i < Math.floor(H / 0.3); i++) add(lad, new THREE.BoxGeometry(0.52, 0.04, 0.07), plankM, [0, 0.25 + i * 0.3, 0], [0, 0, (i % 2 ? 1 : -1) * 0.03], null, false); }
     // NO SQUIRRELS plank on the trunk by the ladder (always — it's a policy, not a building stage)
     { const pk = plank(['NO SQUIRRELS'], { width: 1.0, icon: '🚫', tone: 'cream', seed: 13 }); const [px, , pz] = P(T.ladderA + 0.45, T.radiusAt(1.5) + 0.22); pk.position.set(px, 1.5, pz); pk.rotation.set(0, Math.PI / 2 - T.ladderA - 0.45, 0.06); th.add(pk); }
+    // December: multicolour string lights running up the trunk, along the main limbs and round the canopy (one instanced mesh, twinkling, no extra lights)
+    if (cal.december) {
+      const pts = [], strands = []; const V = (x, y, z) => new THREE.Vector3(x, y, z); const top = T.h;
+      const strand = (arr) => { for (let i = 0; i < arr.length; i++) { pts.push(arr[i]); if (i) strands.push(arr[i - 1], arr[i]); } };
+      { const a = []; for (let i = 0; i <= 64; i++) { const u = i / 64, y = 0.7 + u * (top - 0.7), ang = 0.8 + u * 5.2 * Math.PI * 2 / 1.0; const rr = T.radiusAt(y) + 0.07; a.push(V(Math.cos(ang) * rr, y, Math.sin(ang) * rr)); } strand(a); } // trunk spiral, base to crown
+      { const a = []; for (let i = 0; i <= 40; i++) { const u = i / 40, y = H + 0.1 + u * (top - H - 0.1), ang = 3.9 - u * 3.2 * Math.PI * 2; const rr = T.radiusAt(y) + 0.09; a.push(V(Math.cos(ang) * rr, y, Math.sin(ang) * rr)); } strand(a); } // second strand, opposite way
+      if (stage >= 2) { const a = []; for (let i = 0; i <= 32; i++) { const ang = i / 32 * Math.PI * 2; const seg = (i / 32 * 8) % 1; a.push(V(Math.cos(ang) * R * 0.98, H + 0.72 - Math.sin(seg * Math.PI) * 0.16, Math.sin(ang) * R * 0.98)); } strand(a); } // deck rail swags
+      T.limbs.forEach((la, i) => { const st = T.limbStart(la, i).sub(V(T.x, T.y, T.z)); const dir = T.limbDir(la); const len = 3.0 + (i % 2) * 0.5; const side = V(-dir.z, 0, dir.x); const a = [];
+        for (let k = 0; k <= 11; k++) { const u = k / 11, d = 0.15 + u * (len + 0.9); a.push(st.clone().addScaledVector(dir, d).addScaledVector(side, Math.sin(u * 9 + i) * 0.1).add(V(0, 0.16 - Math.sin(u * Math.PI * 3) * 0.1 + 0.1, 0))); } strand(a); });
+      for (const [ry, rr, n, ph] of [[top - 0.4, 2.0, 22, 0], [top + 0.35, 1.5, 16, 1], [top + 1.1, 0.9, 10, 2]]) { const a = []; for (let k = 0; k <= n; k++) { const ang = k / n * Math.PI * 2 + ph; a.push(V(Math.cos(ang) * rr, ry + Math.sin(k * 1.7) * 0.15, Math.sin(ang) * rr)); } strand(a); } // canopy crown loops
+      const cols = [0xff4a4a, 0xffd24a, 0x4aa8ff, 0x7aff8a, 0xff7ad8].map((c) => new THREE.Color(c));
+      const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), pts.length); bulbs.frustumCulled = false; bulbs.name = 'xmas-lights';
+      const m4 = new THREE.Matrix4(); pts.forEach((p, i) => { m4.makeTranslation(p.x, p.y, p.z); bulbs.setMatrixAt(i, m4); bulbs.setColorAt(i, cols[i % 5]); }); bulbs.instanceMatrix.needsUpdate = true; th.add(bulbs);
+      const wg = new THREE.BufferGeometry().setFromPoints(strands); const wire = new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x14221a })); wire.frustumCulled = false; th.add(wire);
+      const tmp = new THREE.Color(); let acc = 0;
+      anim.push((t, dt, night) => { acc += dt; if (acc < 0.12) return; acc = 0; const glowK = 0.3 + 2.2 * night; for (let i = 0; i < pts.length; i++) { const tw = 0.62 + 0.38 * Math.sin(t * (1.6 + (i % 5) * 0.45) + i * 1.9); tmp.copy(cols[i % 5]).multiplyScalar(glowK * tw); bulbs.setColorAt(i, tmp); } bulbs.instanceColor.needsUpdate = true; });
+    }
     // decorations (stage 6): lantern, sock banner, pulley bucket, flag on the roof
     let lantern = null;
     if (stage >= 6) {

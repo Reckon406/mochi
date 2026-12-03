@@ -1,8 +1,11 @@
 import { isBeat, kitUrl, steps16, bassNotes, chordBars } from './beatkit.js';
-// Mochi's soundtrack. STATE.music = { songs: [{ id, title, mood, bpm?, key?, notes?, file? }], playing?: id }
+import { SOUNDTRACK, playlistForSky, nextIndex, fileUrl } from './soundtrack.js';
+// Mochi's music. Default ambient bed is the ACE-Step day/evening/night playlists in soundtrack.js
+// (files in public/music/). STATE.music = { songs: [{ id, title, mood, bpm?, key?, notes?, file? }], playing?: id }
 // Songs without `file` are generated live with Web Audio from the song itself (title seeds the melody, mood picks scale/tempo/sound),
 // so every song he "writes" sounds different but stays the same each time. `file` = ./music/<file> (mp3/ogg) if he ever makes a real track.
 // kind:'beat' songs (Mochi Beats) play with bundled CC0 drum + instrument samples via smplr Sampler — not synth bleeps.
+// Picking a written song or Beat pauses the ambient bed; when that song ends, the bed returns.
 //
 // IMPORTANT: reuse noise buffers and disconnect nodes on ended. Creating a fresh AudioBuffer + graph per drum hit used to
 // pile up for ~one song (~60s) and freeze the tab on real machines.
@@ -60,6 +63,9 @@ export function createMusic(state, settings) {
   let SF = null, inst = null; const leads = new Map(); // sampled instruments (null until loaded)
   let kitP = null, kit = null, libFn = null; // CC0 Mochi Beats kit (decoded AudioBuffers)
   let beatPlaying = false, beatSrcs = [];
+  // ACE-Step ambient bed (separate from audioEl, which is only for a song.file on a written track)
+  let bedMode = true, bedList = 'day', bedIndex = { day: 0, evening: 0, night: 0 };
+  let bedEl = null, bedFade = null, skyHint = null, prefetchKey = null, prefetchAltKey = null;
   function loadSamples() {
     if (SF || !ctx) return; SF = import('smplr').then(({ Soundfont }) => {
       const mk = (instrument, volume) => { const x = Soundfont(ctx, { instrument, kit: 'FluidR3_GM', destination: musicBus, volume }); return x.ready.then(() => x); };
@@ -139,7 +145,106 @@ export function createMusic(state, settings) {
     river(); loadSamples(); loadKit(); return ctx;
   }
   function ambLevel() { const s = settings.get(); return s.sfx * (s.river ?? 0.3) * 0.35; } // river default = 30% of the old level
-  function applyLevels() { if (!ctx) return; const s = settings.get(); master.gain.value = s.mute ? 0 : s.master; musicBus.gain.value = s.music * 0.55; sfxBus.gain.value = s.sfx; const amb = ambLevel(); ambBus.gain.cancelScheduledValues(ctx.currentTime); ambBus.gain.setTargetAtTime(amb, ctx.currentTime, 0.08); if (audioEl) audioEl.volume = s.mute ? 0 : s.master * s.music; }
+  function fileVol() { const s = settings.get(); return s.mute ? 0 : s.master * s.music; }
+  function applyLevels() {
+    if (!ctx) return; const s = settings.get(); master.gain.value = s.mute ? 0 : s.master; musicBus.gain.value = s.music * 0.55; sfxBus.gain.value = s.sfx;
+    const amb = ambLevel(); ambBus.gain.cancelScheduledValues(ctx.currentTime); ambBus.gain.setTargetAtTime(amb, ctx.currentTime, 0.08);
+    const v = fileVol();
+    if (audioEl) audioEl.volume = v;
+    if (!bedFade && bedEl) bedEl.volume = v; // mid-fade, the rAF tick reads fileVol() so sliders still apply
+  }
+  function releaseAudio(el) {
+    if (!el) return;
+    try { el.onended = null; el.onerror = null; el.pause(); el.removeAttribute('src'); el.load(); } catch {}
+  }
+  function bedTrack(list, i) {
+    const tracks = SOUNDTRACK[list || bedList] || SOUNDTRACK.day;
+    if (!tracks.length) return null;
+    const idx = ((i ?? bedIndex[list || bedList] ?? 0) % tracks.length + tracks.length) % tracks.length;
+    return tracks[idx];
+  }
+  function makeAudio(file) {
+    const el = new Audio(fileUrl(file)); el.preload = 'auto'; return el;
+  }
+  function prefetch(file, alt) {
+    if (!file) return;
+    if (prefetchKey === file || prefetchAltKey === file) return;
+    if (alt) prefetchAltKey = file; else prefetchKey = file;
+    // Warm HTTP / SW cache only. A second unplayed Audio() would also GET the file in some browsers
+    // and would not actually download in headless Chrome. Play later with makeAudio (cache hit).
+    fetch(fileUrl(file), { cache: 'force-cache' }).catch(() => {});
+  }
+  function prefetchUpcoming() {
+    const list = SOUNDTRACK[bedList] || [];
+    if (list.length > 1) {
+      const nxt = bedTrack(bedList, nextIndex(bedList, bedIndex[bedList] || 0));
+      if (nxt) prefetch(nxt.file, false);
+    }
+    // near dusk/dawn, also warm the first track of the playlist we would switch to
+    if (skyHint && (skyHint.golden > 0.3 || (skyHint.night > 0.25 && skyHint.night < 0.7))) {
+      const other = playlistForSky(skyHint, bedList);
+      if (other !== bedList) {
+        const f = bedTrack(other, bedIndex[other] || 0);
+        if (f) prefetch(f.file, true);
+      }
+    }
+  }
+  function crossfade(outEl, inEl) {
+    if (bedFade?.raf) cancelAnimationFrame(bedFade.raf);
+    bedEl = inEl; inEl.volume = 0;
+    const dur = 2500, t0 = performance.now();
+    bedFade = { outEl, inEl };
+    const tick = (now) => {
+      if (!bedFade || bedFade.inEl !== inEl) return;
+      const p = Math.min(1, (now - t0) / dur), v = fileVol();
+      try { inEl.volume = v * p; } catch {}
+      try { if (outEl) outEl.volume = v * (1 - p); } catch {}
+      if (p < 1) bedFade.raf = requestAnimationFrame(tick);
+      else { bedFade = null; if (outEl && outEl !== bedEl) releaseAudio(outEl); }
+    };
+    bedFade.raf = requestAnimationFrame(tick);
+    inEl.play().catch(() => {});
+  }
+  function stopBed() {
+    if (bedFade?.raf) cancelAnimationFrame(bedFade.raf);
+    bedFade = null;
+    releaseAudio(bedEl); bedEl = null;
+    prefetchKey = null; prefetchAltKey = null;
+  }
+  function startBed({ fade = false } = {}) {
+    if (!settings.get().musicOn) return;
+    bedMode = true;
+    const track = bedTrack();
+    if (!track) return;
+    const el = makeAudio(track.file);
+    el.loop = false;
+    el.onended = () => { if (bedEl === el || bedFade?.outEl === el) { bedIndex[bedList] = nextIndex(bedList, bedIndex[bedList] || 0); startBed({ fade: true }); } };
+    el.onerror = () => { console.warn('soundtrack failed', track.file); };
+    el.addEventListener('playing', () => prefetchUpcoming(), { once: true });
+    if (fade && bedEl && bedEl !== el) crossfade(bedEl, el);
+    else { releaseAudio(bedEl); bedEl = el; el.volume = fileVol(); el.play().catch(() => {}); }
+    onChange(track);
+    if (el.readyState >= 2) prefetchUpcoming();
+  }
+  function nextBed() {
+    bedIndex[bedList] = nextIndex(bedList, bedIndex[bedList] || 0);
+    startBed({ fade: true });
+  }
+  function afterUserSong() {
+    stopSong();
+    startBed({ fade: true });
+  }
+  function updateSky(sky) {
+    if (!sky) return;
+    skyHint = sky;
+    const next = playlistForSky(sky, bedList);
+    if (next === bedList) {
+      if (bedMode && bedEl && !bedEl.paused) prefetchUpcoming();
+      return;
+    }
+    bedList = next;
+    if (bedMode && started && settings.get().musicOn && !audioEl && !beatPlaying && !timer) startBed({ fade: true });
+  }
   function river() { // soft filtered-noise river ambience (one looping buffer, forever)
     const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0); let b = 0; for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 3; }
     const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; src.connect(f); f.connect(ambBus); src.start();
@@ -167,17 +272,17 @@ export function createMusic(state, settings) {
   }
 
   function playSong(i) {
-    stopSong(); if (!songs.length || !ensure()) return; cur = ((i % songs.length) + songs.length) % songs.length; const song = songs[cur];
+    stopBed(); stopSong(); if (!songs.length || !ensure()) return; bedMode = false; cur = ((i % songs.length) + songs.length) % songs.length; const song = songs[cur];
     const f = typeof song.file === 'string' && /^[\w.-]+\.(mp3|ogg|wav|m4a)$/i.test(song.file) ? song.file : null;
     if (isBeat(song)) playBeat(song);
-    else if (f) { audioEl = new Audio('./music/' + encodeURIComponent(f)); audioEl.onended = () => playSong(cur + 1); audioEl.onerror = () => { audioEl = null; generate(song); }; applyLevels(); audioEl.play().catch(() => generate(song)); }
+    else if (f) { audioEl = new Audio('./music/' + encodeURIComponent(f)); audioEl.onended = () => afterUserSong(); audioEl.onerror = () => { audioEl = null; generate(song); }; applyLevels(); audioEl.play().catch(() => generate(song)); }
     else generate(song);
     onChange(song);
   }
   function generate(song) {
     const A = compose(song); const beat = 60 / A.bpm; const loops = 3; let bar = 0; const total = 8 * loops;
     const sched = () => { // schedule one bar ahead
-      if (bar >= total) { timer = setTimeout(() => playSong(cur + 1), beat * 1000); return; }
+      if (bar >= total) { timer = setTimeout(() => afterUserSong(), beat * 1000); return; }
       const t0 = Math.max(ctx.currentTime + 0.05, sched.next || 0); const b8 = bar % 8; const chordDeg = A.prog[Math.floor(b8 / 2) % A.prog.length];
       const moodName = moodOf(song.mood || song.title); const L = inst && lead(moodName);
       if (inst) { // sampled band: strummed guitar, bass line, mood lead
@@ -204,7 +309,7 @@ export function createMusic(state, settings) {
     const bass = bassNotes(song.bass), chords = chordBars(song.chords);
     const loops = 8; let bar = 0;
     const sched = () => {
-      if (bar >= loops) { timer = setTimeout(() => playSong(cur + 1), stepDur * 16 * 1000); return; }
+      if (bar >= loops) { timer = setTimeout(() => afterUserSong(), stepDur * 16 * 1000); return; }
       const t0 = Math.max(ctx.currentTime + 0.05, sched.next || 0);
       for (let i = 0; i < 16; i++) {
         const t = t0 + i * stepDur;
@@ -269,18 +374,24 @@ export function createMusic(state, settings) {
     eng.bp.frequency.setTargetAtTime(80 + rpm * 180, t, 0.15);
   }
     // browsers only allow audio after a user gesture
-  const kick0 = () => { if (started) return; started = true; if (!ensure()) return; ctx.resume(); if (settings.get().musicOn && songs.length) playSong(cur); };
+  const kick0 = () => { if (started) return; started = true; if (!ensure()) return; ctx.resume(); if (settings.get().musicOn) startBed(); };
   ['pointerdown', 'keydown', 'touchstart'].forEach((e) => addEventListener(e, kick0, { once: true, passive: true }));
-  function suspend() { clearTimeout(timer); timer = null; engine(false); try { ctx?.suspend?.(); } catch {} if (audioEl) try { audioEl.pause(); } catch {} }
+  function suspend() { clearTimeout(timer); timer = null; engine(false); try { ctx?.suspend?.(); } catch {} if (audioEl) try { audioEl.pause(); } catch {} if (bedEl) try { bedEl.pause(); } catch {} }
   function resume() {
     if (!ctx) return;
     try { ctx.resume(); } catch {}
     const s = settings.get();
-    // only restart a song if nothing is already playing/scheduling
-    if (s.musicOn && started && songs.length && !timer && !audioEl && !beatPlaying) playSong(cur);
+    if (!s.musicOn || !started) return;
+    if (timer || audioEl || beatPlaying) {
+      if (audioEl && audioEl.paused) audioEl.play().catch(() => {});
+      return;
+    }
+    if (bedEl) { if (bedEl.paused) bedEl.play().catch(() => {}); return; }
+    startBed();
   }
   return {
-    songs, get started() { return started; }, get current() { return songs[cur] || null; }, get playing() { return !!(timer || audioEl || beatPlaying); },
+    songs, get started() { return started; }, get current() { return (bedMode && bedTrack()) || songs[cur] || null; },
+    get playing() { return !!(timer || audioEl || beatPlaying || (bedEl && !bedEl.paused) || bedFade); },
     get liveNodes() { return liveNodes; },
     sync(st) {
       const next = [], seen = new Set();
@@ -292,9 +403,10 @@ export function createMusic(state, settings) {
       libFn?.(songs);
     },
     playId(id) { const i = songs.findIndex((x) => x.id === id || x.title === id); if (i >= 0) { started = true; ctx?.resume(); playSong(i); } },
-    next() { started = true; playSong(cur + 1); }, play(i = cur) { started = true; ctx?.resume(); playSong(i); }, stop() { stopSong(); onChange(null); },
-    suspend, resume, engine,
+    next() { started = true; ctx?.resume(); if (bedMode || !(timer || audioEl || beatPlaying)) nextBed(); else playSong(cur + 1); },
+    play(i = cur) { started = true; ctx?.resume(); playSong(i); }, stop() { stopSong(); stopBed(); onChange(null); },
+    suspend, resume, engine, update: updateSky,
     onChange(fn) { onChange = fn; }, onLibrary(fn) { libFn = fn; }, applyLevels, sfx,
-    setEnabled(on) { if (on && started && !this.playing) playSong(cur); if (!on) { stopSong(); onChange(null); } },
+    setEnabled(on) { if (!on) { stopSong(); stopBed(); onChange(null); return; } if (started && !this.playing) startBed(); },
   };
 }

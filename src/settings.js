@@ -11,6 +11,7 @@ export const DEFAULTS = {
   squirrelStyle: 'new', // new (scanned 3D squirrel) | classic (the original procedural one)
   wildlifeStyle: 'new', // new (TRELLIS wildlife) | classic (procedural stand-ins)
   autoRotate: true, walkHint: true, startCam: 'orbit', lookSens: 1, wildlife: 'normal',
+  season: 'auto', // auto (real date) | spring | summer | fall | winter : applies on reload
 };
 export const QUALITY = { low: { pr: 1, msaa: 0, shadow: 512, tier: 0 }, medium: { pr: 1.25, msaa: 0, shadow: 2048, tier: 1 }, high: { pr: 2, msaa: 4, shadow: 3072, tier: 2 }, ultra: { pr: 2, msaa: 4, shadow: 4096, tier: 3, ao: true } };
 QUALITY.auto = QUALITY[autoQuality()];
@@ -35,7 +36,7 @@ export function buildSettingsPanel(root, settings, { music }) {
   const sel = (k, label, opts) => `<label class="srow"><span>${label}</span><select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   const songs = music.songs;
   el.innerHTML = `<header><b>⚙️ Settings</b><button class="sclose" aria-label="close">✕</button></header>
-    <h4>Graphics</h4>${sel('quality', 'Quality', [['auto', 'Auto (' + autoQuality() + ')'], ['low', 'Low (fast)'], ['medium', 'Medium'], ['high', 'High (pretty)'], ['ultra', 'Ultra (AO, heavy)']])}${chk('shadows', 'Shadows')}${chk('bloom', 'Glow / bloom')}${sel('wildlife', 'Wildlife', [['off', 'Off'], ['few', 'A few'], ['normal', 'Normal'], ['lots', 'Lots']])}
+    <h4>Graphics</h4>${sel('quality', 'Quality', [['auto', 'Auto (' + autoQuality() + ')'], ['low', 'Low (fast)'], ['medium', 'Medium'], ['high', 'High (pretty)'], ['ultra', 'Ultra (AO, heavy)']])}${chk('shadows', 'Shadows')}${chk('bloom', 'Glow / bloom')}${sel('wildlife', 'Wildlife', [['off', 'Off'], ['few', 'A few'], ['normal', 'Normal'], ['lots', 'Lots']])}${sel('season', 'Season', [['auto', 'Real date'], ['spring', 'Spring'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']])}
     ${rng('particles', 'Rain / snow amount', 0, 1.5, 0.1)}${rng('detail', 'Grass & flowers', 0.2, 1.5, 0.1)}<p class="snote" data-note hidden>grass + weather amount change after a <a href="#" data-reload>reload</a></p>
     <h4>Mochi</h4>${sel('mochiStyle', 'Mochi style', [['new', 'New'], ['classic', 'Classic']])}${sel('squirrelStyle', 'Squirrel style', [['new', 'New'], ['classic', 'Classic']])}${sel('wildlifeStyle', 'Wildlife style', [['new', 'New'], ['classic', 'Classic']])}
     <h4>Sound</h4>${rng('master', 'Master', 0, 1, 0.05)}${rng('music', 'Music', 0, 1, 0.05)}${rng('sfx', 'Effects', 0, 1, 0.05)}${rng('river', 'River', 0, 1, 0.05)}${chk('mute', 'Mute everything')}${chk('musicOn', "Play Mochi's songs")}${chk('voiceOn', "Mochi's voice")}${rng('voice', 'Voice', 0, 1, 0.05)}<p class="snote">chat replies only · first use downloads a voice (~90 MB), then it's cached</p>
@@ -47,7 +48,7 @@ export function buildSettingsPanel(root, settings, { music }) {
   const refresh = () => { const cur = settings.get(); el.querySelectorAll('[data-k]').forEach((i) => { const k = i.dataset.k; if (i.type === 'checkbox') i.checked = !!cur[k]; else i.value = cur[k]; const v = el.querySelector(`[data-v="${k}"]`); if (v) v.textContent = fmt(k, cur[k]); }); };
   refresh();
   el.addEventListener('input', (e) => { const i = e.target; const k = i.dataset.k; if (!k) return; const v = i.type === 'checkbox' ? i.checked : i.type === 'range' ? parseFloat(i.value) : i.value; settings.set({ [k]: v });
-    const vv = el.querySelector(`[data-v="${k}"]`); if (vv) vv.textContent = fmt(k, v); if (k === 'particles' || k === 'detail') el.querySelector('[data-note]').hidden = false; });
+    const vv = el.querySelector(`[data-v="${k}"]`); if (vv) vv.textContent = fmt(k, v); if (k === 'particles' || k === 'detail' || k === 'season') el.querySelector('[data-note]').hidden = false; });
   el.querySelector('[data-reload]').onclick = (e) => { e.preventDefault(); location.reload(); };
   const bindSongs = () => el.querySelectorAll('[data-song]').forEach((b) => (b.onclick = () => { settings.set({ musicOn: true }); refresh(); music.play(+b.dataset.song); }));
   bindSongs();

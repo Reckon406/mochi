@@ -2,7 +2,7 @@
 // (dig worms in the garden -> fish at the dock -> cook at the campfire -> eat). Reads STATE, simulates the rest live in the page.
 import { TRINKETS } from './vending.js';
 import * as THREE from 'three';
-import { ZONES, groundY, topH, DOCK, WATER_Y, mv, SHOP, WISH } from './layout.js';
+import { ZONES, groundY, topH, DOCK, WATER_Y, mv, SHOP, WISH, islandRadius, KNOLL } from './layout.js';
 import { FISH, rollFish, fishMesh, speciesKey } from './fish.js';
 import { CROPS } from './features.js';
 import { giftMesh } from './crush.js';
@@ -19,7 +19,7 @@ export function normInventory(s = {}) {
 }
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
 
-export function createLife({ state, mochi, features, say, music, sky, feel, onChange = () => {}, onEvent = () => {} }) {
+export function createLife({ state, mochi, features, say, music, sky, feel, world = {}, onChange = () => {}, onEvent = () => {} }) { // world: late hooks set by main (rhythm, nightSky)
   // visitor-triggered activities (tap a place / interact) report what happened to the brain worker so it sticks;
   // autonomous wandering and brain-driven actions don't (the brain already counted those).
   let userQ = null; const emit = (type, data) => { if (cur?.user) try { onEvent(type, data); } catch (e) { /* never break the sim */ } };
@@ -188,7 +188,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, onCh
         else if (Math.random() < dt * 0.18) { mochi.flap(0.6); if (Math.random() < 0.4) { G.crash(); say(['WHEEE', 'two stars lets GO', 'drift king of vice pit', 'cash money (caps money)'][Math.floor(Math.random() * 4)], 1.8); } } },
       end() { pose.sway = 0; pose.peck = 0; } },
     { d: 2.2, start() { const G = features.gaming; say(G.found ? 'one more mission. then bed. (this is a lie)' : 'i will FIND that disc', 2.2); }, end() { const G = features.gaming; if (G.found) G.setMode('attract'); G.spare.visible = true; mochi.holdPad?.(null); liftTarget = 0; face = null; } } ] };
-  A.pumpkins = { zone: 'pumpkins', label: '🎃 pumpkin check', steps: [{ d: 4, start() { say('checking on the pumpkins. they are being weird again', 2.5); pose.peck = 0.5; }, end() { pose.peck = 0; } }] };
+  A.pumpkins = { zone: 'pumpkins', label: world.patch?.label || '🎃 pumpkin check', steps: [{ d: 4, start() { say(world.patch?.line || 'checking on the pumpkins. they are being weird again', 2.5); pose.peck = 0.5; }, end() { pose.peck = 0; } }] };
 
   // ── wishlist builds (v3) ──
   const WS = () => features.wishes || {}; const _v = new THREE.Vector3();
@@ -227,7 +227,61 @@ export function createLife({ state, mochi, features, say, music, sky, feel, onCh
       end() { const gb = WS().giftBoard; if (gb) { gb.group.add(gb.board); gb.board.position.copy(gb.home.pos); gb.board.rotation.copy(gb.home.rot); } liftTarget = 0; pose.sway = 0; face = null; } },
     { d: 1.2, start() { if (!this.no) say('parked. thank you corey 🛹', 2); } } ] };
 
-  const BY_ZONE = { garden: ['dig', 'plant', 'water', 'harvest'], dock: ['fish', 'visit', 'date', 'fly'], campfire: ['cook', 'warm'], hut: ['sleep', 'mail', 'reminisce'], pond: ['skip'], tree: ['treehouse', 'swing'], ramp: ['skate', 'cruise'], hottub: ['soak'], burrow: ['burrow'], museum: ['dust'], squirrel: ['trade'], cliff: ['yodel', 'telescope'], beach: ['shells'], meadow: ['honey'], shop: ['curate'], market: ['paint'], gaming: ['gaming', 'disc'], music: ['jam'], picnic: ['beats', 'browse', 'eat', 'read'], vending: ['vend'], pumpkins: ['pumpkins'] };
+  // ── the week's rhythm + new spots: Friday campfire night, Saturday market, paddling, stargazing ──
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const R = () => world.rhythm;
+  A.gather = { zone: 'campfire', label: '🔥 friday campfire night', ok: () => !!R()?.campfireNight,
+    onCancel() { R()?.setGather(0); if (this.m) P.skewer.remove(this.m); P.skewer.visible = false; },
+    steps: [
+    { d: 1.2, start() { R()?.setGather(1); const c = R().campfire; walkTo(new THREE.Vector3(c.x - 1.3, 0, c.z + 0.7)); say(pick(['friday campfire night. the best night of the week', 'it is FRIDAY. fire time', 'campfire friday. a tradition. i invented it']), 2.8); } },
+    { d: 6, start() { const c = R().campfire; face = Math.atan2(c.x - M().x, c.z - M().z); this.m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.09, 10), new THREE.MeshStandardMaterial({ color: 0xfff6e8, roughness: 0.9 })); this.m.rotation.z = Math.PI / 2; this.m.position.x = 0.55; this.m.userData.food = true; P.skewer.add(this.m); P.skewer.visible = true; say('one marshmallow. slow roast. patience is a virtue', 2.6); },
+      tick(u, dt, t) { const c = R().campfire; pose.sway = 0.35; P.skewer.rotation.x = t * 2; if (Math.random() < dt * 1.5) fx.spark(c.x + (Math.random() - 0.5) * 0.3, topH(c.x, c.z) + 0.9, c.z + (Math.random() - 0.5) * 0.3); if (u > 0.45) this.m.material.color.lerp(new THREE.Color(0xc8803a), 0.015); } },
+    { d: 3, start() { P.skewer.remove(this.m); P.skewer.visible = false; hold(this.m, [0, 0, Math.PI / 2], 1.4); pose.peck = 1; say('golden brown. a perfect marshmallow. chef kiss', 2.6); }, end() { pose.peck = 0; drop(); this.m = null; mochi.mods.perk = 1; mochi.mods.cold = Math.max(0, mochi.mods.cold - 0.3); } },
+    { d: 8, start() { say(pick(['*humming a campfire song, badly*', 'just me, the fire and the river. the weekend starts now', 'sparks go up. worries go up. bye worries']), 3.2); }, tick(u, dt) { pose.sway = 0.5; if (Math.random() < dt * 0.5) mochi.flap(0.4); }, end() { pose.sway = 0; R()?.setGather(0); } } ] };
+  const STALL_LINES = [['local honey. bought a jar with a compliment', () => { inv.honey++; }], ['huckleberries!! montana gold', () => { inv.crops.huckleberry = (inv.crops.huckleberry || 0) + 3; }], ['the veggie lady gave me carrot seeds', () => { inv.seeds.carrot = (inv.seeds.carrot || 0) + 2; }], ['bait guy says the trout are biting off the dock. +2 worms', () => { inv.worms += 2; }]];
+  A.marketday = { zone: 'outmeadow', label: '🧺 saturday market', ok: () => !!R()?.market.open,
+    steps: [0, 1, 2, 3].map((i) => ({ d: 4, start() { const S = R().market.stalls[i]; walkTo(S.front.clone()); this.done = false; },
+      tick(u) { if (this.done || !posTarget || M().distanceTo(new THREE.Vector3(posTarget.x, M().y, posTarget.z)) > 0.15) return; this.done = true; const S = R().market.stalls[i]; face = S.yaw + Math.PI; const [line, give] = STALL_LINES[i]; give(); changed(); say(line, 2.4); mochi.hop(0.35); pose.peck = 0.4;
+        cur.steps[cur.k].d = Math.max(cur.steps[cur.k].d, cur.el + 2.6); },
+      end() { pose.peck = 0; face = null; } })) };
+  // a lap of the river shallows along the south-west shore in the rowboat (stays well clear of the bank)
+  const ROUTE = []; for (let k = 1; k <= 7; k++) { const th = DOCK.th - k * 0.075; const r = islandRadius(th) + 6.2 + Math.sin(k * 1.3) * 0.6; ROUTE.push(new THREE.Vector3(Math.cos(th) * r, 0, Math.sin(th) * r)); }
+  const rowPath = (ptsF, d) => ({ d, start() { const C = CR(); const pts = ptsF(); const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1])); this.rp = { pts, L }; C.boatState.row = 1; C.wake(true); posTarget = null; },
+    tick(u) { const C = CR(), b = C.boatState, { pts, L } = this.rp; const e = u * u * (3 - 2 * u), dd = e * L[L.length - 1]; let i = 1; while (i < L.length - 1 && L[i] < dd) i++;
+      const k = (dd - L[i - 1]) / Math.max(1e-4, L[i] - L[i - 1]); const a = pts[i - 1], c = pts[i]; b.x = a.x + (c.x - a.x) * k; b.z = a.z + (c.z - a.z) * k;
+      let dh = Math.atan2(c.x - a.x, c.z - a.z) - b.yaw; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); b.yaw += dh * 0.06; const p = M(), s = seatAt(); p.x = s.x; p.z = s.z; face = b.yaw; pose.sway = 0.12; },
+    end() { const C = CR(); C.boatState.row = 0; C.wake(false); pose.sway = 0; } });
+  const moorV = () => new THREE.Vector3(CR().moor.x, 0, CR().moor.z);
+  A.paddle = { zone: 'dock', label: '🚣 paddling the river', ok: () => !!features.crush && !R()?.campfireNight,
+    onCancel() { const C = CR(); if (!C) return; Object.assign(C.boatState, { x: C.moor.x, z: C.moor.z, yaw: C.yawOut, row: 0 }); C.wake(false); rideY = null; const p = M(); p.x = C.boardPt.x; p.z = C.boardPt.z; P.bobber.visible = false; P.line.visible = false; if (fz.mesh) features.group.remove(fz.mesh); },
+    steps: [
+    { d: 1, start() { walkTo(CR().boardPt.clone()); say(pick(['paddle time. just me and the bitterroot', 'taking the boat out. captain mochi', 'river lap. fishing from the boat like a pro']), 2.6); } },
+    { d: 0.7, start() { const C = CR(); face = Math.atan2(C.moor.x - M().x, C.moor.z - M().z); mochi.hop(0.5); }, end() { rideY = boatY; const s = seatAt(), p = M(); p.x = s.x; p.z = s.z; } },
+    rowPath(() => [moorV(), ...ROUTE], 16),
+    { d: 1.2, start() { const b = CR().boatState; face = b.yaw + Math.PI / 2; hold(P.rod, [-0.9, 0, 0]); fz.bait = inv.worms > 0; if (fz.bait) inv.worms--; changed();
+        fz.bob = new THREE.Vector3(b.x + Math.cos(b.yaw) * 2.6, WATER_Y + 0.02, b.z - Math.sin(b.yaw) * 2.6); P.bobber.position.copy(fz.bob); P.bobber.visible = true; P.line.visible = true; say(fz.bait ? 'casting off the side. very nautical' : 'no worms. boat vibes only', 2); } },
+    { d: 5 + Math.random() * 3, tick(u, dt, t) { P.bobber.position.copy(fz.bob).setY(WATER_Y + 0.03 + Math.sin(t * 2.2) * 0.015); pose.sway = 0.2; } },
+    { d: 0.9, start() { fz.catch = Math.random() < (fz.bait ? 0.85 : 0.45) ? rollFish() : null; }, tick(u, dt, t) { P.bobber.position.y = WATER_Y - (fz.catch ? 0.08 * Math.abs(Math.sin(t * 16)) : 0); if (fz.catch && Math.random() < 0.2) fx.rings(fz.bob.x, fz.bob.z); } },
+    { d: 1.1, start() { pose.sway = 0; P.bobber.visible = false; fz.mesh = null; if (!fz.catch) { say('nothing. the fish saw the boat coming', 2); return; } fz.mesh = fishMesh(fz.catch.species); fz.mesh.scale.setScalar(0.25 + fz.catch.inches * 0.022); features.group.add(fz.mesh); mochi.flap(1); },
+      tick(u) { if (!fz.mesh) return; const a = fz.bob, b = M(); fz.mesh.position.set(a.x + (b.x - a.x) * u, WATER_Y + Math.sin(u * Math.PI) * 1.4 + u * 0.7, a.z + (b.z - a.z) * u); fz.mesh.rotation.set(Math.sin(u * 20) * 0.6, u * 6, 0); } },
+    { d: 2.4, start() { P.line.visible = false; if (!fz.mesh) { drop(); return; } features.group.remove(fz.mesh); const f = fz.catch, F = FISH[f.species]; hold(fz.mesh, [0, Math.PI / 2, 0.2], 0.2 + f.inches * 0.016);
+        fishLog.push({ species: F.name, inches: f.inches, kept: F.keep, at: 'boat', date: new Date().toLocaleDateString('en-CA') }); emit('fish', { species: f.species, inches: f.inches, bait: !!fz.bait }); say(`${F.name} from the boat! ${f.inches} in. ${F.keep ? 'into the bucket 🪣' : F.why}`, 3); changed(); } },
+    { d: 0.8, start() { if (fz.catch) { const F = FISH[fz.catch.species]; if (F.keep) inv.fish[fz.catch.species] = (inv.fish[fz.catch.species] || 0) + 1; else fx.rings(fz.bob.x, fz.bob.z); } drop(); fz.mesh = null; changed(); } },
+    rowPath(() => [...ROUTE].reverse().concat([moorV()]), 16),
+    { d: 0.8, start() { mochi.hop(0.5); }, end() { const C = CR(); rideY = null; const p = M(); p.x = C.boardPt.x; p.z = C.boardPt.z; C.boatState.yaw = C.yawOut; face = null; } } ] };
+  const GAZE = { Orion: 'that is orion. three stars for a belt. he is a hunter. i am a kiwi. we are not the same', 'Big Dipper': 'the big dipper. a giant soup ladle. the two end stars point to polaris', Cassiopeia: 'cassiopeia. the W. or an M if you lie the other way', Pleiades: 'the pleiades. the seven sisters. i count six. classic', Polaris: 'polaris. the north star. it never moves. respect' };
+  A.stargaze = { zone: 'knoll', label: '🌌 stargazing', ok: () => (sky.state.night || 0) > 0.55,
+    onCancel() { world.nightSky?.setGaze(false); pose.sleep = 0; },
+    steps: [
+    { d: 1.5, start() { const B = R()?.blanket || { x: KNOLL.x - 1.9, z: KNOLL.z + 0.9, yaw: 0.86 }; walkTo(new THREE.Vector3(B.x, 0, B.z)); say(pick(['stargazing. the bitterroot has the best sky', 'blanket. stars. no notes', 'time to look up']), 2.6); } },
+    { d: 18, start() { const B = R()?.blanket; face = B ? B.yaw : 0.86; world.nightSky?.setGaze(true); const vis = world.nightSky?.visible?.() || []; this.q = [...vis.filter((k) => GAZE[k]), 'Polaris'].slice(0, 3); this.nx = 2.5; pose.sleep = 0.2; },
+      tick(u, dt) { this.nx -= dt; if (this.nx <= 0 && this.q.length) { this.nx = 5.2; say(GAZE[this.q.shift()], 4.6); } pose.sleep = 0.2; } },
+    { d: 1.2, start() { world.nightSky?.setGaze(false); pose.sleep = 0; mochi.hop(0.5); say(pick(['ok. neck hurts. worth it', 'the universe is big and i am small and round. good night stars']), 2.6); } } ] };
+  A.overlook = { zone: 'knoll', label: '🌅 enjoying the river view', ok: () => (sky.state.night || 0) < 0.55,
+    steps: [{ d: 8, start() { face = Math.atan2(14, 12); say(pick(['the river view. never gets old', 'from up here the bitterroot looks like a ribbon', 'quiet bench, loud river. perfect']), 3); }, tick(u, dt) { pose.sway = 0.25; if (Math.random() < dt * 0.25) mochi.flap(0.4); }, end() { pose.sway = 0; } }] };
+  A.cloudwatch = { zone: 'outmeadow', label: '☁️ watching clouds', ok: () => (sky.state.night || 0) < 0.4 && !R()?.market.open,
+    steps: [{ d: 9, start() { pose.sleep = 0.3; say(pick(['that cloud looks like a fish. they all look like fish', 'lying in the meadow. doing nothing. professionally']), 3.2); }, end() { pose.sleep = 0; mochi.hop(0.4); } }] };
+  const BY_ZONE = { garden: ['dig', 'plant', 'water', 'harvest'], dock: ['fish', 'visit', 'date', 'fly', 'paddle'], campfire: ['cook', 'warm', 'gather'], outmeadow: ['marketday', 'cloudwatch'], knoll: ['stargaze', 'overlook'], hut: ['sleep', 'mail', 'reminisce'], pond: ['skip'], tree: ['treehouse', 'swing'], ramp: ['skate', 'cruise'], hottub: ['soak'], burrow: ['burrow'], museum: ['dust'], squirrel: ['trade'], cliff: ['yodel', 'telescope'], beach: ['shells'], meadow: ['honey'], shop: ['curate'], market: ['paint'], gaming: ['gaming', 'disc'], music: ['jam'], picnic: ['beats', 'browse', 'eat', 'read'], vending: ['vend'], pumpkins: ['pumpkins'] };
   // which activity makes sense at a zone right now
   A.reminisce = { zone: 'hut', label: '📸 looking at memories', ok: () => !!features.memories, steps: [{ d: 8, start() { const M = features.memories; posTarget = M.spot.clone(); face = M.faceYaw; const l = [...M.mem.long, ...M.mem.short]; const m = l.length ? l[Math.floor(Math.random() * l.length)] : null; say(m ? `remember when... ${m.text.slice(0, 70)}` : 'my memory shelf is empty. go make some memories!', 4.5); }, tick() { pose.peck = 0.12; }, end() { pose.peck = 0; face = null; } }] };
   A.read = { zone: 'picnic', label: '📰 reading the paper', ok: () => !!features.paper, steps: [{ d: 10, start() { const P = features.paper; posTarget = P.spot.clone(); face = Math.atan2(-P.spot.x, -P.spot.z); hold(P.held(), [0, 0, 0], 1); say(`📰 ${P.data.headline.slice(0, 70)}`, 4.5); }, tick(u) { pose.peck = 0.1 + Math.sin(u * 9) * 0.03; if (held) held.rotation.z = Math.sin(u * 5) * 0.05; }, end() { pose.peck = 0; face = null; drop(); } }] };
@@ -256,6 +310,8 @@ export function createLife({ state, mochi, features, say, music, sky, feel, onCh
   function choose(zid, prefer) {
     if (prefer && A[prefer] && A[prefer].zone === zid && (!A[prefer].ok || A[prefer].ok())) return prefer;
     if (zid === 'garden') { if (plots.some((p) => p.crop && p.stage >= 4)) return 'harvest'; if (plots.some((p) => !p.crop || p.stage === 0) && sum(inv.seeds) > 0 && Math.random() < 0.5) return 'plant'; if (Math.random() < 0.35 && plots.some((p) => p.crop && p.stage > 0 && p.stage < 4)) return 'water'; return 'dig'; }
+    if (zid === 'campfire' && A.gather.ok() && Math.random() < 0.7) return 'gather';
+    if (zid === 'dock' && A.paddle.ok() && Math.random() < 0.2) return 'paddle';
     if (zid === 'campfire') return sum(inv.fish) > 0 || (Math.random() < 0.4 && ['potato', 'carrot', 'kale'].some((c) => inv.crops[c] > 0)) ? 'cook' : 'warm';
     if (zid === 'hut') return features.mailbox.unread.length ? 'mail' : features.memories && Math.random() < 0.3 ? 'reminisce' : 'sleep';
     if (zid === 'dock' && features.plane?.owned && Math.random() < 0.28) return 'fly';
@@ -265,7 +321,11 @@ export function createLife({ state, mochi, features, say, music, sky, feel, onCh
   // quest chain: what's the next useful place?
   function suggest() {
     const night = sky.state.night;
+    if (R()?.campfireNight && Math.random() < 0.5) { queued = 'gather'; return 'campfire'; } // Friday evening: everyone to the fire
+    if (R()?.market.open && Math.random() < 0.35) { queued = 'marketday'; return 'outmeadow'; } // Saturday market
+    if (night > 0.6 && Math.random() < 0.22) { queued = 'stargaze'; return 'knoll'; }
     if (night > 0.7 && Math.random() < 0.45) return 'hut';
+    if (night < 0.4 && features.crush && Math.random() < 0.06) { queued = 'paddle'; return 'dock'; }
     if (feel.cold > 0.6 && Math.random() < 0.3) return 'campfire';
     if (Math.random() > 0.6) return null; // free roam
     if (sum(inv.cooked) > 0) return Math.random() < 0.5 ? 'picnic' : 'campfire';
@@ -277,7 +337,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, onCh
     return Math.random() < 0.6 ? 'garden' : null;
   }
   // STATE.activity / location keywords -> first activity
-  const KEYS = [[/\bdat(e|ing)\b|girlfriend/, 'date'], [/visit|crush|\bher\b|girl kiwi|row(ing)? (the )?boat|\bsail/, 'visit'], [/\bdisc\b|find(ing)? (the )?game/, 'disc'], [/\bfly\b|flying|take\s?off|floatplane|\bplane\b|pilot|aviation/, 'fly'], [/newspaper|gazette|the paper|reading the news/, 'read'], [/memor|remember|reminisc|polaroid/, 'reminisce'], [/video ?game|\bgam(e|es|ing)\b|ps5|playstation|\bgta\b|grand theft|avocado|controller/, 'gaming'], [/fish|angl|cast|rod\b/, 'fish'], [/cook|roast|grill|campfire|s'more/, 'cook'], [/plant|sow|seed/, 'plant'], [/water(ing)? (the )?(garden|plants)/, 'water'], [/harvest|pick(ing)? (carrot|potato|berr)/, 'harvest'], [/dig|worm/, 'dig'],
+  const KEYS = [[/paddl|\braft\b|canoe|kayak/, 'paddle'], [/stargaz|constellation|\bstars\b/, 'stargaze'], [/farmers.? market|market day|saturday market/, 'marketday'], [/\bdat(e|ing)\b|girlfriend/, 'date'], [/visit|crush|\bher\b|girl kiwi|row(ing)? (the )?boat|\bsail/, 'visit'], [/\bdisc\b|find(ing)? (the )?game/, 'disc'], [/\bfly\b|flying|take\s?off|floatplane|\bplane\b|pilot|aviation/, 'fly'], [/newspaper|gazette|the paper|reading the news/, 'read'], [/memor|remember|reminisc|polaroid/, 'reminisce'], [/video ?game|\bgam(e|es|ing)\b|ps5|playstation|\bgta\b|grand theft|avocado|controller/, 'gaming'], [/fish|angl|cast|rod\b/, 'fish'], [/cook|roast|grill|campfire|s'more/, 'cook'], [/plant|sow|seed/, 'plant'], [/water(ing)? (the )?(garden|plants)/, 'water'], [/harvest|pick(ing)? (carrot|potato|berr)/, 'harvest'], [/dig|worm/, 'dig'],
     [/beat|sequencer|\bdaw\b|drum machine|mochi beats/, 'beats'], [/brows|laptop|internet|online|web|google|reading the news/, 'browse'], [/sleep|nap|bed|snooz/, 'sleep'], [/skateboard|cruis/, 'cruise'], [/skate|kickflip/, 'skate'], [/hot ?tub|soak|capybara/, 'soak'], [/burrow|petrel/, 'burrow'], [/telescope|whale/, 'telescope'], [/swing/, 'swing'], [/treehouse|tree house|climb/, 'treehouse'], [/yodel|weather station/, 'yodel'], [/paint|draw/, 'paint'],
     [/music|song|jam|drum|guitar|uke/, 'jam'], [/honey|bee/, 'honey'], [/shell/, 'shells'], [/skip(ping)? (rocks|stones)/, 'skip'], [/vending|cap-o-matic|trinket/, 'vend'], [/mail/, 'mail'], [/dust/, 'dust'], [/trade|squirrel/, 'trade'], [/eat|snack|lunch|dinner/, 'eat']];
   function fromText(s) { const t = String(s || '').toLowerCase(); for (const [re, a] of KEYS) if (re.test(t)) return a; return null; }

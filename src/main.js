@@ -9,7 +9,9 @@ import './style.css';
 import { ENV } from './water.js';
 import { createSky } from './sky.js';
 import { buildLandscape, TRAPPER_DIR, setLowMountains, terrainH, girlHome, crossingH } from './landscape.js';
-import { buildIsland } from './island.js';
+import { buildIsland, TREE_SPOTS } from './island.js';
+import { createRhythm } from './rhythm.js';
+import { makeCottonwood, makeAspen, makeWillow } from './trees.js';
 import { createMochi } from './mochi.js';
 import { createGaming } from './gaming.js';
 import { createCrush } from './crush.js';
@@ -24,7 +26,7 @@ import { ZONES, matchZone, groundY, onIslet, BRIDGE, bridgeParam, OBSTACLES, CLI
 import { createBlobShadows } from './blobs.js';
 import { buildUI } from './ui.js';
 import { createWalk, walkH } from './controls.js';
-import { seasonOf } from './season.js';
+import { seasonOf, calendar } from './season.js';
 import { buildFeatures } from './features.js';
 import { buildWishes, applyWishBuilt } from './wishes.js';
 import { createExtras } from './extras.js';
@@ -135,19 +137,26 @@ async function init() {
 
   const fogBase = weather.fog ? (weather.heavy ? 0.03 : 0.018) : 0.0006 + (weather.rain || weather.snow ? 0.0012 : 0) + weather.cloudiness * 0.0002;
   scene.fog = new MistFog(0xc6dcec, fogBase);
-  const season = seasonOf(new Date(), params.get('season'));
+  const cal = calendar(params); const natural = seasonOf(cal.date);
+  const season = seasonOf(cal.date, params.get('season') || (S0.season && S0.season !== 'auto' ? S0.season : ''));
+  if (season !== natural) Object.assign(cal, { patch: { winter: 'snowman', spring: 'strawberry', summer: 'sunflower', fall: 'pumpkin' }[season], birthday: cal.birthday, december: false, halloween: false, ducklings: season === 'spring', leafFall: season === 'fall', winterIce: season === 'winter' }); // a season override wins over date-tied touches
   const snowy = weather.snow || season === 'winter';
   if (aiOn) try { initAITex(Q.tier ?? 2, renderer); } catch (e) { console.warn('ai textures failed', e); }
   if (aiOn && (Q.tier ?? 2) >= 1) setLowMountains(true);
   const land = buildLandscape(scene, { snowy, mobile: isMobile, season, lite, hq: (Q.tier ?? 2) >= 1 });
   let backdrop = null; if (aiOn) try { backdrop = buildBackdrop(scene, { tier: Q.tier ?? 2, weather }); } catch (e) { console.warn('backdrop failed', e); }
   try { land.riverMat?.userData.attachRing?.(backdrop); } catch (e) { /* optional */ }
-  const island = buildIsland(scene, { snowy, mobile: isMobile, state, tier: Q.tier ?? 2, detail: lite ? Math.min(S0.detail, 0.45) : S0.detail, season, lite });
+  const island = buildIsland(scene, { cal, snowy, mobile: isMobile, state, tier: Q.tier ?? 2, detail: lite ? Math.min(S0.detail, 0.45) : S0.detail, season, lite });
   const details = buildDetails(scene, { tier: Q.tier ?? 2, detail: S0.detail, season, snowy, mobile: isMobile, pathD: island.pathD });
   let flowers = null; try { flowers = buildWildflowers(scene, { season, snowy, tier: Q.tier ?? 2, pathD: island.pathD }); } catch (e) { console.warn('wildflowers failed', e); }
   const worldState = buildWorldState(scene, state);
-  const wx = createWeather(scene, weather, { mobile: isMobile, particles: S0.particles, season, tier: Q.tier ?? 2 });
-  const glow = []; const features = buildFeatures(scene, { state, season, snowy, glow }); try { features.gaming = createGaming(scene, { state, glow, tier: Q.tier ?? 2 }); } catch (e) { console.warn('gaming failed', e); }
+  const leafTrees = cal.leafFall ? TREE_SPOTS.filter((t) => [makeCottonwood, makeAspen, makeWillow].includes(t.maker)).map((t) => { const b = new THREE.Box3().setFromObject(t.g); return { x: t.g.position.x, y: t.g.position.y, z: t.g.position.z, h: Math.max(2, b.max.y - t.g.position.y), r: Math.max(0.8, (b.max.x - b.min.x) * 0.4) }; }) : null;
+  const wx = createWeather(scene, weather, { mobile: isMobile, particles: S0.particles, season, tier: Q.tier ?? 2, settings, leafTrees });
+  let rhythm = null; try { rhythm = createRhythm(scene, { cal, season, snowy, tier: Q.tier ?? 2, sky }); } catch (e) { console.warn('rhythm failed', e); }
+  const PATCH = { pumpkin: ['Pumpkin Patch', '🎃', '🎃 pumpkin check', 'checking on the pumpkins. they are being weird again'], snowman: ['Snowman Corner', '⛄', '⛄ visiting the snow family', 'the snow family is doing great. no melting yet'], strawberry: ['Strawberry Patch', '🍓', '🍓 checking the strawberries', 'strawberries. i am not eating them. i am INSPECTING them'], sunflower: ['Sunflower Patch', '🌻', '🌻 sunflower check', 'the sunflowers are taller than me. again'] }[cal.patch] || null;
+  { const pz = ZONES.find((z) => z.id === 'pumpkins'); if (pz && PATCH) { pz.name = PATCH[0]; pz.emoji = PATCH[1]; } }
+  const lifeHooks = { rhythm, patch: PATCH ? { label: PATCH[2], line: PATCH[3] } : null };
+  const glow = []; const features = buildFeatures(scene, { state, season, snowy, glow, cal }); try { features.gaming = createGaming(scene, { state, glow, tier: Q.tier ?? 2 }); } catch (e) { console.warn('gaming failed', e); }
   try { features.crush = createCrush(scene, { state, tier: Q.tier ?? 2 }); } catch (e) { console.warn('crush failed', e); }
   try { features.pet = createPet(scene, { state, tier: Q.tier ?? 2 }); } catch (e) { console.warn('pet failed', e); }
   try { features.memories = createMemories(scene, { state, tier: Q.tier ?? 2, crush: features.crush }); } catch (e) { console.warn('memories failed', e); }
@@ -157,6 +166,11 @@ async function init() {
 
   const mochi = createMochi(state.outfit || '', { style: params.get('mochi') || S0.mochiStyle });
   scene.add(mochi.root);
+  // Nov 5: Mochi's birthday (his world's first commit was 2026-11-05): a little party hat
+  if (cal.birthday && !/hat|witch/i.test(state.outfit || '')) { const ph = new THREE.Group(); ph.name = 'party-hat'; ph.position.set(0.05, 0.93, 0.02); ph.rotation.set(-0.1, 0, -0.22); mochi.slots.head.add(ph);
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64; const k = c.getContext('2d'); k.fillStyle = '#5ab0ff'; k.fillRect(0, 0, 64, 64); for (let i = 0; i < 64; i += 16) { k.fillStyle = '#ffd24a'; k.fillRect(0, i, 64, 7); } const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.36, 18, 1, true), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.7, side: THREE.DoubleSide })); cone.position.y = 0.18; cone.castShadow = true; ph.add(cone);
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff5a8a, roughness: 0.9 })); pom.position.y = 0.37; ph.add(pom); }
   const squirrelZone = ZONES.find((z) => z.id === 'squirrel');
   const squirrel = createSquirrel(squirrelZone.pos, { style: params.get('squirrel') || S0.squirrelStyle || 'new' }); scene.add(squirrel.root);
   const elk = createElk(); scene.add(elk.root);
@@ -328,7 +342,7 @@ async function init() {
   const bagText = (inv) => { const f = Object.values(inv.fish).reduce((a, b) => a + b, 0), c = Object.values(inv.cooked).reduce((a, b) => a + b, 0), cr = Object.values(inv.crops).reduce((a, b) => a + b, 0);
     return [inv.worms && `🪱${inv.worms}`, f && `🐟${f}`, c && `🍢${c}`, cr && `🥕${cr}`, inv.caps && `🧢${inv.caps}`, inv.trinkets.length && `🎁${inv.trinkets.length}`].filter(Boolean).join(' '); };
   let lifeDirty = 1;
-  life = createLife({ state, mochi, features, say: (s, d) => say(s, d), music, sky, feel, onChange: (inv, log, label) => { if (label !== undefined) ui.setDoing(label, bagText(inv)); else ui.setDoing(life?.label || '', bagText(inv)); lifeDirty = 1; },
+  life = createLife({ state, mochi, features, say: (s, d) => say(s, d), music, sky, feel, world: lifeHooks, onChange: (inv, log, label) => { if (label !== undefined) ui.setDoing(label, bagText(inv)); else ui.setDoing(life?.label || '', bagText(inv)); lifeDirty = 1; },
     onEvent: (type, data) => brainLink?.event(type, data) });
   // 🧠 brain link: poll the worker's live state, play the actions it picks (cron ticks / chat), host the 💬 chat sheet
   const capsMax = (() => { const t = document.querySelector('#ui .bar.caps .bar-top i'); return t ? parseFloat(t.textContent.replace(/[^0-9.]/g, '')) || 0 : 0; })();
@@ -418,8 +432,8 @@ async function init() {
   if (params.get('pbr') !== '0') try { applyPBR(scene, { tier: Q.tier ?? 2, renderer })?.then((r) => { pbrInfo = r; }); } catch (e) { console.warn('pbr failed', e); }
   // ── stage B: night sky + water polish + live weather refresh ──
   let nightSky = null, waterFx = null;
-  try { nightSky = createNightSky(scene, { weather, season, mochi, say: (s, d) => say(s, d), force: params.get('aurora') === '1' ? 'aurora' : params.get('star') === '1' ? 'star' : null,
-    log: (e) => { life.encounters.push({ ...e, date: new Date().toLocaleDateString('en-CA') }); lifeDirty = 1; } }); } catch (e) { console.warn('night sky failed', e); }
+  try { nightSky = createNightSky(scene, { weather, season, hour, tier: Q.tier ?? 2, mochi, say: (s, d) => say(s, d), force: params.get('aurora') === '1' ? 'aurora' : params.get('star') === '1' ? 'star' : null,
+    log: (e) => { life.encounters.push({ ...e, date: new Date().toLocaleDateString('en-CA') }); lifeDirty = 1; } }); lifeHooks.nightSky = nightSky; } catch (e) { console.warn('night sky failed', e); }
   try { waterFx = createWaterFx(scene, { lights: [...(island.lights || []), ...(features.lanternLight ? [{ l: features.lanternLight }] : [])], mobile: isMobile, music }); } catch (e) { console.warn('water fx failed', e); }
   if (!params.get('weather') && params.get('live') !== '0') startLiveWeather((w) => { state.weather = w.text; const el = document.querySelector('#ui .loc span'); if (el) el.textContent = w.text; if (w.tempF != null) { feel.cold = w.tempF <= 35 ? 1 : w.tempF <= 45 ? 0.45 : 0; mochi.mods.cold = feel.cold; } });
   // ── stage A: photo mode, petting, snacks ──
@@ -482,6 +496,7 @@ async function init() {
   let debugAcc = 0, debugN = 0, debugPeak = 0;
   if (debugEl) { debugEl.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99;font:11px/1.35 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.7);color:#9f9;padding:6px 8px;border-radius:6px;pointer-events:none;white-space:pre;max-width:46vw'; document.body.appendChild(debugEl); }
   sky.update(0);
+  try { music.update?.(sky.state); } catch {}
   function frame() {
     raf = 0;
     if (paused || document.hidden) { raf = 0; return; }
@@ -491,7 +506,7 @@ async function init() {
   const _sunV = new THREE.Vector3(), _sunF = new THREE.Vector3();
   function frameBody() {
     const now = performance.now(); const dt = Math.min((now - lastNow) / 1000, 0.05); lastNow = now; t += dt; ENV.uTime.value = t;
-    skyTimer -= dt; if (skyTimer <= 0) { sky.update(t); skyTimer = 2; applyEnv(); }
+    skyTimer -= dt; if (skyTimer <= 0) { sky.update(t); skyTimer = 2; applyEnv(); try { music.update?.(sky.state); } catch {} }
     if (bokeh) { bokeh.enabled = !!extras?.photo; if (bokeh.enabled) bokeh.uniforms.focus.value = camera.position.distanceTo(follow ? mochi.root.position : controls.target); }
     const night = sky.state.night;
     fogCol.copy(sky.state.fogColor); scene.fog.color.copy(fogCol); backdrop?.update(sky.state, camera.position);
@@ -551,7 +566,7 @@ async function init() {
     if (features.plane?.applyPilot(mochi.root, brain)) { /* seated in the cockpit: pose already applied */ }
     mochi.update(dt, moving); extras?.update(dt); nightSky?.update(t, dt, sky.state.night || 0, camera);
     squirrel.update(dt); elk.update(dt, t); blobs?.update();
-    island.update(t, dt, night); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
+    island.update(t, dt, night); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
     for (const g of glow) g.m.emissiveIntensity = g.day + (g.night - g.day) * night;
     if (lifeDirty && document.querySelector('#pane-life')) { lifeDirty = 0; ui.renderLife(lifeHtml()); }
     promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
@@ -594,7 +609,7 @@ async function init() {
   }
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { wx, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {

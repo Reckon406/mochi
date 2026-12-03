@@ -71,3 +71,10 @@ When **Mochi's voice** is on in Settings, he speaks his *chat replies* out loud 
 - Training data: [RyanSpeech](https://www.kaggle.com/datasets/roholazandie/ryanspeech) (CC BY-NC-SA 4.0 — non-commercial; this world stays free)
 - Phonemizer: piper-phonemize compiled to WASM by [@diffusionstudio/piper-wasm](https://github.com/diffusion-studio/piper-wasm) (MIT), using [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0)
 - Inference: [onnxruntime-web](https://github.com/microsoft/onnxruntime) (MIT)
+
+## Island soundtrack (`public/music/*.mp3`)
+
+The default day / evening / night ambient bed is instrumental music generated with [ACE-Step](https://github.com/ACE-Step/ACE-Step) v1.5 (`ACE-Step/acestep-v15-xl-turbo`) on Corey's request (Dec 2026). Tracks were produced via the free Hugging Face Space `victor/ace-step-jam`, then loudness-normalized and faded for playlist playback. They are not from a commercial library.
+
+- Model: ACE-Step v1.5 xl-turbo (Space license MIT; ACE-Step v1 was Apache-2.0)
+- Files: `day-01-sunny-porch.mp3`, `day-02-garden-stroll.mp3`, `day-03-lakeside.mp3`, `evening-01-dusk-piano.mp3`, `night-01-starry-piano.mp3`, `night-02-moonlit-pads.mp3`, `night-03-island-lullaby.mp3`, `night-04-midnight-still.mp3`

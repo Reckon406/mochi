@@ -224,6 +224,9 @@ export function createCrush(scene, { state, tier = 2 }) {
       for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i); const t = Math.max(0, z); pa.setXYZ(i, x * 0.62 * r * (1 - 0.72 * t * t), y * 0.42 * r, z * 1.3 * r + (z > 0 ? 0.08 * t : 0)); } g.computeVertexNormals(); return g; };
     const hull = new THREE.Mesh(shell(1), new THREE.MeshStandardMaterial({ color: 0x2f7fb5, roughness: 0.65 })); hull.position.y = 0.32; hull.castShadow = true; boat.add(hull);
     const inner = new THREE.Mesh(shell(0.94), new THREE.MeshStandardMaterial({ color: 0xa8743f, roughness: 0.9, side: THREE.BackSide })); inner.position.y = 0.32; boat.add(inner);
+    // dry interior: an invisible cap that only writes depth (drawn after the opaque hull, before the transparent river), so the water plane never shows inside the hull — moored, bobbing or rowing, every tier
+    { const cg = new THREE.CircleGeometry(1, tier >= 2 ? 28 : 20); cg.rotateX(-Math.PI / 2); const pa = cg.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i); const t = Math.max(0, z); pa.setXYZ(i, x * 0.62 * 0.95 * (1 - 0.72 * t * t), 0, z * 1.3 * 0.95 + (z > 0 ? 0.08 * t : 0)); }
+      const cap = new THREE.Mesh(cg, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide })); cap.position.y = 0.3; cap.name = 'hull-water-mask'; boat.add(cap); }
     const rimG = new THREE.TorusGeometry(1, 0.045, 6, tier >= 2 ? 40 : 28); rimG.rotateX(Math.PI / 2); { const pa = rimG.attributes.position; for (let i = 0; i < pa.count; i++) { const x = pa.getX(i), z = pa.getZ(i); const t = Math.max(0, z); pa.setX(i, x * 0.6 * (1 - 0.72 * t * t)); pa.setZ(i, z * 1.29 + (z > 0 ? 0.08 * t : 0)); } rimG.computeVertexNormals(); }
     const rim = new THREE.Mesh(rimG, new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.6 })); rim.position.y = 0.33; boat.add(rim);
     const plank = new THREE.MeshStandardMaterial({ color: 0xc89a5a, roughness: 0.8 });
@@ -233,6 +236,8 @@ export function createCrush(scene, { state, tier = 2 }) {
     api.oars = []; for (const s of [-1, 1]) { const o = new THREE.Group(); o.position.set(0.6 * s, 0.36, -0.05); const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0xd8b07a })); shaft.rotation.z = Math.PI / 2; shaft.position.x = 0.45 * s; o.add(shaft);
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.12), shaft.material); blade.position.x = 1.15 * s; o.add(blade); o.rotation.z = -0.35 * s; boat.add(o); api.oars.push(o); }
   }
+  // draw order: hull + interior first (-3), then the depth-only mask (-2), then the opaque river (0), so the water fails the depth test inside the hull but the wood stays visible
+  boat.traverse((o) => { if (o.isMesh) o.renderOrder = o.name === 'hull-water-mask' ? -2 : -3; });
   const lat = { x: -DOCK.dz, z: DOCK.dx };
   const moor = { x: DOCK.x1 - DOCK.dx * 1.6 + lat.x * (DOCK.w / 2 + 0.75), z: DOCK.z1 - DOCK.dz * 1.6 + lat.z * (DOCK.w / 2 + 0.75) };
   const boardPt = new THREE.Vector3(DOCK.x1 - DOCK.dx * 1.6 + lat.x * 0.35, 0, DOCK.z1 - DOCK.dz * 1.6 + lat.z * 0.35);
