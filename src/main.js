@@ -42,6 +42,7 @@ import { buildWildflowers } from './wildflowers.js';
 import { createLife } from './life.js';
 import { createFishGame } from './fishgame.js';
 import { createCookGame } from './cookgame.js';
+import { createSkateGame } from './skategame.js';
 import { createSkills } from './skills.js';
 import { createSkillsUI } from './skillsui.js';
 import { createTrainer } from './skilltrain.js';
@@ -241,7 +242,7 @@ async function init() {
   let life = null; // activity engine (created once music/ui exist)
   let skillsUI = null, trainer = null;
   const skills = createSkills({ mult: Math.max(1, +params.get('xpx') || 1) }); /* RuneScape-style skills: local to this visitor, saved in their browser */
-  let cookGame = null; const miniOn = () => !!(fishGame?.on || cookGame?.on); let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
+  let cookGame = null, skateGame = null; const miniOn = () => !!(fishGame?.on || cookGame?.on || skateGame?.on); let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
   const brain = { zone: favored, path: [], wait: 3, speed: 2.1, heading: 0, busy: 0 };
   // the world gets to him (Pino-style): weather + mood nudge how he moves and where he goes
   const moodS = String(state.mood || '').toLowerCase();
@@ -387,7 +388,11 @@ async function init() {
   try { cookGame = createCookGame({ scene, camera, controls, dom: renderer.domElement, mochi, life, ZONES, music, walk, skills, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches,
     onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
     onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; } }); } catch (e) { console.warn('cooking game failed', e); }
+  try { skateGame = createSkateGame({ scene, camera, controls, dom: renderer.domElement, mochi, life, ZONES, music, walk, skills, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches,
+    onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
+    onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; } }); } catch (e) { console.warn('skate game failed', e); }
   if (params.get('cook')) setTimeout(() => cookGame?.start(), 300);
+  if (params.get('skate')) setTimeout(() => skateGame?.start(), 300);
   if (params.get('fish')) setTimeout(() => fishGame?.start(params.get('fish')), 300);
   const voice = createVoice(settings);
   let chat = null; if (params.get('ui') !== '0') try { chat = buildChat({ link: brainLink, say: (s, d) => say(s, d), voice }); } catch (e) { console.warn('chat failed', e); }
@@ -561,8 +566,8 @@ async function init() {
     // brain
     let moving = 0;
     const WL = wild.lock;
-    if (fishGame && !fishGame.on) fishGame.update(dt, t); if (cookGame && !cookGame.on) cookGame.update(dt, t); /* walk-up prompt while walking near a station */
-    if (fishGame?.on || cookGame?.on) { const gm = fishGame?.on ? fishGame : cookGame; // 🎣 player fishing: the game parks + poses Mochi at the station
+    if (fishGame && !fishGame.on) fishGame.update(dt, t); if (cookGame && !cookGame.on) cookGame.update(dt, t); if (skateGame && !skateGame.on) skateGame.update(dt, t); /* walk-up prompt while walking near a station */
+    if (fishGame?.on || cookGame?.on || skateGame?.on) { const gm = fishGame?.on ? fishGame : cookGame?.on ? cookGame : skateGame; // 🎣 player fishing: the game parks + poses Mochi at the station
       gm.update(dt, t); brain.path = []; brain.wait = Math.max(brain.wait, 2); const want = gm.face ?? brain.heading; let dh = want - brain.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); brain.heading += dh * Math.min(1, dt * 6);
     }
     else if (WL) { // wildlife standoff: stop, face it, watch nervously
@@ -596,13 +601,14 @@ async function init() {
     trainer?.update(dt);
     { const ry = life.rideY, mp = mochi.root.position; mp.y = fishGame?.on && fishGame.y != null ? fishGame.y : (ry ? ry(mp.x, mp.z) : groundY(mp.x, mp.z)) + life.lift; }
     mochi.root.rotation.y = brain.heading;
+    if (skateGame?.on) skateGame.pose(); // 🛹 on the board: the skate game owns Mochi's position + lean while it runs
     if (features.plane?.applyPilot(mochi.root, brain)) { /* seated in the cockpit: pose already applied */ }
     mochi.update(dt, moving); extras?.update(dt); nightSky?.update(t, dt, sky.state.night || 0, camera);
     squirrel.update(dt); elk.update(dt, t); blobs?.update();
     island.update(t, dt, night); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
     for (const g of glow) g.m.emissiveIntensity = g.day + (g.night - g.day) * night;
     if (lifeDirty && document.querySelector('#pane-life')) { lifeDirty = 0; ui.renderLife(lifeHtml()); }
-    promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn && !cookGame?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
+    promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn && !cookGame?.walkupOn && !skateGame?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
 
     // bubble
     bubbleT -= dt; if (bubbleT < 0) { if (!miniOn()) randomThought(); bubbleT = 9 + Math.random() * 7; }
@@ -642,7 +648,7 @@ async function init() {
   }
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { fishGame, cookGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { fishGame, cookGame, skateGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {

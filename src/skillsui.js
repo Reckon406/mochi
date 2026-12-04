@@ -1,6 +1,7 @@
 // Skills panel (RuneScape-style grid), XP drops, level-up moment, items view and the "send Mochi to train" buttons.
-// Self-contained: builds its own DOM on <body> (so the XP drops still show during the fishing game) + a 📈 button that sits in the toolbar on desktop
-// and in the ⋯ menu on phones, away from the 🎣 fish button and the walk-up "fish here?" prompt. Everything is local to this visitor.
+// Self-contained: builds its own DOM on <body> (so the XP drops still show during the fishing game) + a 📈 levels button that sits in the toolbar on desktop
+// and next to 📍 places on the phone bottom bar (not buried in ⋯). A smaller copy stays on screen during fishing, cooking and skating, which hide the toolbar.
+// Everything is local to this visitor.
 import { SKILLS, SKILL_IDS, ITEMS, itemsFor, fmtXp, MAX_LEVEL } from './skills.js';
 import { FISH } from './fish.js';
 import { CROPS } from './features.js';
@@ -28,8 +29,23 @@ const LINES = {
 export function createSkillsUI({ skills, trainer, life, say = () => {}, music, mochi, sfx }) {
   const play = (k) => { try { (sfx || music?.sfx)?.(k); } catch { /* audio optional */ } };
   const css = document.createElement('style'); css.textContent = `
-  #skillsBtn.on { background: var(--ink, #2a1a10) !important; color: #fff8ec !important; }
-  #skillsBtn .tl { font-size: 11px; opacity: .75; margin-left: 4px; }
+  #skillsBtn.on, #levelsMiniBtn.on { background: var(--ink, #2a1a10) !important; color: #fff8ec !important; }
+  #skillsBtn .tl, #levelsMiniBtn .tl { font-size: 11px; opacity: .75; margin-left: 4px; }
+  /* phone: places + levels share a left dock so the levels button is always on the main screen, not only inside ⋯ */
+  #dockLeft { position: absolute; left: 16px; bottom: 16px; z-index: 6; display: flex; flex-direction: column-reverse; gap: 8px; align-items: flex-start; pointer-events: auto; }
+  #dockLeft #placesBtn { position: static; left: auto; bottom: auto; }
+  #dockLeft #skillsBtn { border: 0; padding: 8px 12px; border-radius: 99px; background: var(--cream, rgba(255,249,238,.86)); color: var(--ink, #2a1a10); font: 700 13px var(--font, system-ui), system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 16px rgba(60,30,10,.15); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  @media (max-width: 640px) {
+    #dockLeft { left: 10px; bottom: max(8px, env(safe-area-inset-bottom)); }
+    /* the now-playing chip normally sits just above 📍 places; lift it above the levels stack */
+    .nowplaying { bottom: calc(max(8px, env(safe-area-inset-bottom)) + 96px) !important; }
+  }
+  body.touchwalk #dockLeft, body.chatting #dockLeft { display: none !important; }
+  /* mini-game copy: stays on screen while fishing/cooking/skating hide .tools / #ui */
+  #levelsMiniBtn { position: fixed; z-index: 32; display: none; left: 10px; top: calc(58px + env(safe-area-inset-top)); border: 2px solid #fff; border-radius: 16px; padding: 6px 12px; background: #fff8ec; color: #2a1a10; font: 700 13px var(--font, system-ui), system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgba(40,20,10,.28); -webkit-tap-highlight-color: transparent; pointer-events: auto; }
+  body.fishing #levelsMiniBtn, body.cooking #levelsMiniBtn, body.skating #levelsMiniBtn { display: block; }
+  body.fishing #levelsMiniBtn { top: calc(96px + env(safe-area-inset-top)); } /* sit under the station / bait row */
+  @media (max-width: 640px) { #levelsMiniBtn { min-height: 40px; font-size: 15px; } }
   #xpDrops { position: fixed; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 118px); transform: translateX(-50%); z-index: 45; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .xpd { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 8px; border-radius: 99px; background: rgba(40,25,12,.82); color: #fff8ec; font: 800 15px var(--font, system-ui), system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.28); animation: xpFloat 2.4s ease-out forwards; white-space: nowrap; }
   .xpd i { font-style: normal; font-size: 17px; } .xpd b { color: #ffe08a; }
@@ -45,7 +61,7 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
   @keyframes cfFly { 0% { opacity: 1; transform: translate(-50%,-50%) scale(.5); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.2) rotate(var(--r)); } }
   #skillsPanel { position: fixed; z-index: 40; right: 16px; top: 64px; width: min(410px, calc(100vw - 32px)); max-height: calc(100vh - 96px); display: flex; flex-direction: column; background: rgba(255,249,238,.97); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-radius: 22px; box-shadow: 0 16px 48px rgba(60,30,10,.35); color: var(--ink, #2a1a10); font: 700 13px var(--font, system-ui), system-ui, sans-serif; overflow: hidden; }
   #skillsPanel[hidden], #skillsScrim[hidden] { display: none !important; }
-  body.fishing #skillsPanel, body.fishing #skillsScrim { display: none !important; }
+  /* panel is allowed during fishing / cooking / skating so the in-game levels button can open it; the scrim blocks game taps */
   #skillsScrim { position: fixed; inset: 0; z-index: 39; background: rgba(30,15,5,.28); }
   #skillsPanel header { display: flex; align-items: center; gap: 10px; padding: 12px 12px 8px 16px; }
   #skillsPanel header h2 { margin: 0; font-size: 18px; flex: 1; } #skillsPanel header h2 small { display: block; font-size: 11.5px; font-weight: 700; opacity: .65; margin-top: 1px; }
@@ -85,18 +101,30 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
   const scrim = document.createElement('div'); scrim.id = 'skillsScrim'; scrim.hidden = true; document.body.appendChild(scrim);
   const panel = document.createElement('section'); panel.id = 'skillsPanel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'skills'); document.body.appendChild(panel);
 
-  /* ── the 📈 skills button: toolbar on desktop, ⋯ menu on phones ── */
-  const btn = document.createElement('button'); btn.id = 'skillsBtn'; btn.type = 'button'; btn.title = 'your skills + items';
+  /* ── the 📈 levels button: toolbar on desktop, next to 📍 places on phones (never only inside ⋯) ── */
+  const btn = document.createElement('button'); btn.id = 'skillsBtn'; btn.type = 'button'; btn.title = 'your levels, skills + items'; btn.setAttribute('aria-label', 'open levels');
+  const mini = document.createElement('button'); mini.id = 'levelsMiniBtn'; mini.type = 'button'; mini.title = 'your levels, skills + items'; mini.setAttribute('aria-label', 'open levels'); document.body.appendChild(mini);
   const place = () => {
-    const small = matchMedia('(max-width: 640px)').matches; const tools = document.getElementById('tools'), more = document.getElementById('morePop'), moreBtn = document.getElementById('moreBtn');
-    if (small && more) { btn.innerHTML = '📈 skills'; if (btn.parentNode !== more) more.insertBefore(btn, more.firstChild); }
-    else if (tools) { btn.innerHTML = '📈 skills'; if (btn.parentNode !== tools) tools.insertBefore(btn, moreBtn || null); }
+    const small = matchMedia('(max-width: 640px)').matches; const tools = document.getElementById('tools'), moreBtn = document.getElementById('moreBtn');
+    const ui = document.getElementById('ui'), places = document.getElementById('placesBtn');
+    let dock = document.getElementById('dockLeft');
+    if (small && ui && places) {
+      if (!dock) { dock = document.createElement('div'); dock.id = 'dockLeft'; ui.insertBefore(dock, places); }
+      if (places.parentNode !== dock) dock.appendChild(places);
+      if (btn.parentNode !== dock) dock.appendChild(btn);
+    } else {
+      if (dock && places && places.parentNode === dock) ui.insertBefore(places, dock);
+      if (tools && btn.parentNode !== tools) tools.insertBefore(btn, moreBtn || null);
+    }
   };
   place(); matchMedia('(max-width: 640px)').addEventListener?.('change', place);
-  /* second entry: a 📈 Skills tab in the status card (next to Diary / Art / Life …) so phones don't have to dig through the ⋯ menu */
+  /* status-card tab: kept in the DOM as a second entry, but the new always-visible levels button is the one people are meant to use (the card is only 340px and already has five tabs) */
   const cardTab = document.createElement('button'); cardTab.id = 'skillsTab'; cardTab.type = 'button';
   { const tabs = document.querySelector('#card .tabs'); if (tabs) { tabs.insertBefore(cardTab, tabs.querySelector('[data-tab="life"]')?.nextSibling || null); cardTab.addEventListener('click', () => { panel.hidden ? open() : close(); }); } }
-  const tl = () => { btn.innerHTML = `📈 skills<span class="tl">${skills.total()}</span>`; cardTab.innerHTML = `📈 Skills <i>${skills.total()}</i>`; }; tl();
+  const label = () => `📈 levels<span class="tl">${skills.total()}</span>`;
+  const tl = () => { btn.innerHTML = label(); mini.innerHTML = label(); cardTab.innerHTML = `📈 Skills <i>${skills.total()}</i>`; }; tl();
+  const toggle = (e) => { e?.currentTarget?.blur?.(); panel.hidden ? open() : close(); const mp = document.getElementById('morePop'); if (mp) mp.hidden = true; document.getElementById('moreBtn')?.setAttribute('aria-expanded', 'false'); };
+  mini.addEventListener('click', toggle);
 
   /* ── XP drops + level-up ── */
   function drop(res) {
@@ -189,11 +217,12 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
   function open(sk, which) {
     if (typeof sk === 'string' && SKILLS[sk]) { view = sk; tab = 'skills'; } else { view = 'grid'; if (which === 'items') tab = 'items'; else tab = 'skills'; }
     if (which === 'items') tab = 'items';
-    note = ''; panel.hidden = false; scrim.hidden = false; btn.classList.add('on'); render(); clearInterval(timer); timer = setInterval(() => { if (!panel.hidden && (tab === 'items' || trainer?.active)) { const sc = panel.querySelector('.body')?.scrollTop || 0; render(); const b = panel.querySelector('.body'); if (b) b.scrollTop = sc; } }, 1500);
+    note = ''; panel.hidden = false; scrim.hidden = false; btn.classList.add('on'); mini.classList.add('on'); render(); clearInterval(timer); timer = setInterval(() => { if (!panel.hidden && (tab === 'items' || trainer?.active)) { const sc = panel.querySelector('.body')?.scrollTop || 0; render(); const b = panel.querySelector('.body'); if (b) b.scrollTop = sc; } }, 1500);
   }
-  function close() { panel.hidden = true; scrim.hidden = true; btn.classList.remove('on'); clearInterval(timer); }
-  btn.addEventListener('click', (e) => { e.currentTarget.blur(); panel.hidden ? open() : close(); { const mp = document.getElementById('morePop'); if (mp) mp.hidden = true; document.getElementById('moreBtn')?.setAttribute('aria-expanded', 'false'); } });
+  function close() { panel.hidden = true; scrim.hidden = true; btn.classList.remove('on'); mini.classList.remove('on'); clearInterval(timer); }
+  btn.addEventListener('click', toggle);
   scrim.addEventListener('click', close);
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) close(); });
+  /* capture so Esc / Space close or stay in the panel instead of leaving or pumping the mini-game underneath */
+  addEventListener('keydown', (e) => { if (panel.hidden) return; if (e.key === 'Escape') { e.preventDefault(); close(); } e.stopPropagation(); }, true);
   return { open, close, render, button: btn, panel, get isOpen() { return !panel.hidden; }, drop, banner };
 }
