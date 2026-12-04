@@ -82,13 +82,14 @@ export function createBoatGame({ scene, camera, controls, dom, mochi, life, feat
   };
   const GEO = { rock: new THREE.DodecahedronGeometry(1, 0), ring: new THREE.RingGeometry(1.0, 1.45, 28).rotateX(-Math.PI / 2), log: new THREE.CylinderGeometry(0.2, 0.23, 1, 10, 1).rotateZ(Math.PI / 2), cap: new THREE.CircleGeometry(0.19, 12), buoy: new THREE.SphereGeometry(0.2, 12, 8), knot: new THREE.CylinderGeometry(0.05, 0.07, 0.22, 6) };
   const obsGroup = new THREE.Group(); course.add(obsGroup);
+  let finBan = null; /* the FINISH banner on the arch: hidden once the boat is through so the level-up toast never sits on top of it */
   function buildFixed() {
     /* lane buoys every 8 m on both sides (orange/white), the start line and the finish arch */
     for (let s = 0; s <= L; s += 8) for (const side of [-1, 1]) { const b = new THREE.Mesh(GEO.buoy, (s / 8) % 2 ? MAT.buoyB : MAT.buoyA); at(s, side * (W + 0.7), b.position); b.position.y = WATER_Y + 0.06; b.userData.bob = s * 0.37 + side; course.add(b); }
     const gate = (s, text, bg) => { const g = new THREE.Group(); const F = frameAt(s); at(s, 0, g.position); g.rotation.y = F.yaw + Math.PI; course.add(g);
       for (const side of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 8), MAT.pole); p.position.set(side * (W + 0.9), 1.5, 0); g.add(p);
         const fl = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), MAT.buoyA); fl.position.set(side * (W + 0.9), 0.05, 0); fl.scale.y = 0.6; g.add(fl); }
-      if (text) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(2 * W + 1.8, 0.9), new THREE.MeshBasicMaterial({ map: bannerTex(text, bg), side: THREE.DoubleSide, toneMapped: false })); ban.position.set(0, 2.7, 0); g.add(ban); }
+      if (text) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(2 * W + 1.8, 0.9), new THREE.MeshBasicMaterial({ map: bannerTex(text, bg), side: THREE.DoubleSide, toneMapped: false })); ban.position.set(0, 2.7, 0); g.add(ban); finBan = ban; }
       else for (const side of [-1, 1]) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), new THREE.MeshStandardMaterial({ color: bg, side: THREE.DoubleSide })); fl.position.set(side * (W + 0.9) - side * 0.36, 2.75, 0); g.add(fl); } /* start: two little pennants, no banner over the boat */
       return g; };
     gate(0, '', 0x2a78c8); gate(L, 'FINISH', '#3fbf62');
@@ -254,6 +255,7 @@ export function createBoatGame({ scene, camera, controls, dom, mochi, life, feat
     setPhase();
   }
   function bump(o) {
+    if (G.endT >= 0) return;
     G.bumps++; o.hit = true; G.inv = TUNE.inv; G.v = Math.min(G.v, TUNE.bumpV); const away = Math.sign(G.lat - obsLat(o)) || (Math.random() < 0.5 ? -1 : 1); G.latV = away * 2.4; G.wob = 1;
     sfx('thunk'); sfx('spray'); mochi.flap?.(0.8); for (let i = 0; i < 8; i++) puff('splash', _bp.clone().setY(WATER_Y + 0.3));
     const left = G.maxB - G.bumps;
@@ -276,14 +278,20 @@ export function createBoatGame({ scene, camera, controls, dom, mochi, life, feat
     G.lat += G.latV * dt;
     if (Math.abs(G.lat) > W) { G.lat = Math.sign(G.lat) * W; G.latV = -Math.sign(G.lat) * 0.6; G.edgeT -= dt; if (G.edgeT < 0) { G.edgeT = 2.5; call('stay between the buoys', 'info', '', 0.9); } } /* soft edge, no penalty */
     G.s += G.v * dt; G.inv = Math.max(0, G.inv - dt); G.wob = Math.max(0, G.wob - dt * 1.4);
-    /* collisions: two circles along the hull (bow + stern) */
-    const psi = Math.atan2(G.latV, Math.max(0.5, G.v)) * 0.9; const cs = Math.cos(psi) * 0.6, cl = Math.sin(psi) * 0.6; const BR = 0.42;
+    /* collisions: two circles along the hull (bow + stern). Obstacles are solid: a hit costs a heart once, and the boat is always pushed back out to the obstacle's edge (it slides around it, never through it) */
+    const psi = Math.atan2(G.latV, Math.max(0.5, G.v)) * 0.9; const cs = Math.cos(psi) * 0.7, cl = Math.sin(psi) * 0.7; const BR = 0.46;
     for (const o of G.obs) {
       if (o.passed || Math.abs(o.s - G.s) > 3.5) { if (!o.passed && G.s > o.s + 2.2) pass(o); continue; }
-      const ol = obsLat(o); let d = Infinity;
-      for (const k of [-1, 1]) { const ps = G.s + k * cs, pl = G.lat + k * cl; const dd = o.kind === 'rock' ? Math.hypot(ps - o.s, pl - ol) - o.r * 0.85 : segDist(ps, pl, { ...o, lat: ol }) - 0.21; d = Math.min(d, dd - BR); }
+      const ol = obsLat(o); let d = Infinity, nx = 0, nl = 0;
+      for (const k of [-1, 1]) { const ps = G.s + k * cs, pl = G.lat + k * cl; let cx, cy, rr;
+        if (o.kind === 'rock') { cx = o.s; cy = ol; rr = o.r * 1.02; }
+        else { const hs = Math.sin(o.ang) * o.len / 2, hl = Math.cos(o.ang) * o.len / 2, ax = o.s - hs, ay = ol - hl, dx = 2 * hs, dy = 2 * hl; const t = Math.max(0, Math.min(1, ((ps - ax) * dx + (pl - ay) * dy) / (dx * dx + dy * dy))); cx = ax + dx * t; cy = ay + dy * t; rr = 0.27; }
+        const dist = Math.hypot(ps - cx, pl - cy); const dd = dist - rr - BR; if (dd < d) { d = dd; nx = dist > 1e-4 ? (ps - cx) / dist : -1; nl = dist > 1e-4 ? (pl - cy) / dist : 0; } }
       o.minD = Math.min(o.minD ?? Infinity, d);
       if (d < 0 && !o.hit && G.inv <= 0) bump(o);
+      if (d < 0.05) { o.pin = (o.pin || 0) + dt; if (o.pin > 2 && G.endT < 0) { /* wedged against it for 2 s: a little wave lifts the boat past (so a run can never soft-lock) */ if (!o.hit && G.inv <= 0) bump(o); G.s = Math.max(G.s, o.s + (o.r || 0.6) + 1.4); G.lat = THREE.MathUtils.clamp(G.lat, -W + 0.4, W - 0.4); G.latV = 0; o.pin = 0; o.hit = true; continue; } } else if (d > 0.4) o.pin = 0;
+      if (d < 0) { /* solid: shove out along the contact normal, and slide sideways so a head-on boat never sticks */
+        G.s += nx * (-d + 0.02); G.lat += nl * (-d + 0.02); if (!o.slide) { o.slide = Math.sign(G.lat - ol) || 1; if (Math.abs(G.lat + o.slide * 1.6) > W) o.slide = -o.slide; } /* picked once per obstacle, never toward the bank end of a log: go for the gap */ if (G.latV * o.slide < 1.8) G.latV = o.slide * 1.8; if (nx < 0 && G.v > TUNE.bumpV) G.v = TUNE.bumpV; }
     }
     if (G.s >= L && G.endT < 0) { for (const o of G.obs) if (!o.passed) pass(o); finish(true); }
     if (G.rt > 150) finish(false); /* safety */
@@ -347,7 +355,9 @@ export function createBoatGame({ scene, camera, controls, dom, mochi, life, feat
     const p = walk.pos || camera.position; const b = c.boatState; const atMoor = Math.hypot(b.x - c.moor.x, b.z - c.moor.z) < 0.5; /* only while the boat is tied up (not mid-visit) */
     walkNear = atMoor && (Math.hypot(p.x - c.boardPt.x, p.z - c.boardPt.z) < 2.4 || Math.hypot(p.x - b.x, p.z - b.z) < 2.6); walkBtn.hidden = !walkNear;
     if (walkNear) { const fw = document.getElementById('fishWalkup'); walkBtn.classList.toggle('stack', !!fw && !fw.hidden); }
-    if (walkNear && !walkWas && walk.pitch > -0.1) walk.pitch = -0.15;
+    if (walkNear && !walkWas) { /* first moment the prompt shows: turn toward the boat and tip the view so the whole boat sits mid-frame (not the inside of the hull filling the bottom) */
+      const dx = b.x - p.x, dz = b.z - p.z; const want = Math.atan2(-dx, -dz); let dy = want - walk.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); if (Math.abs(dy) > 0.5) walk.yaw = want;
+      const dist = Math.max(1.2, Math.hypot(dx, dz)); walk.pitch = THREE.MathUtils.clamp(-Math.atan2(Math.max(0.5, camera.position.y - (c.boat.position.y + 0.2)), dist) * 0.85, -0.95, -0.2); }
     walkWas = walkNear;
   }
 
@@ -355,12 +365,15 @@ export function createBoatGame({ scene, camera, controls, dom, mochi, life, feat
     if (!G.on) { updateWalkup(); return; }
     hideWalkup(); dt = Math.min(dt, 0.1); G.t += dt;
     if (!G.frozen) { const sub = Math.ceil(dt / 0.02); for (let i = 0; i < sub; i++) step(dt / sub); }
+    if (finBan) finBan.visible = !(G.phase === 'result' && G.s > L + 1.5);
     if (G.phase === 'result' && G.finished && G.s < L + 10 && !G.frozen) G.s += dt * Math.min(2.4, 0.4 + (L + 10 - G.s) * 0.5); /* glide on through the finish so the arch ends up behind the camera */
     for (const o of G.obs) { if (Math.abs(o.s - G.s) < 60) placeObs(o, G.t); if (o.ring) o.ring.material.opacity = (o.kind === 'rock' ? 0.45 : 0.22) + Math.sin(G.t * 3 + o.s) * 0.12; }
     for (const b of course.children) if (b.userData.bob != null) b.position.y = WATER_Y + 0.05 + Math.sin(G.t * 2 + b.userData.bob) * 0.04;
     at(G.s, G.lat, _bp); if (G.phase === 'ride' && Math.random() < dt * 5) { const p = _bp.clone(); p.y = WATER_Y + 0.1; puff('splash', p); }
     camGoal(); const k = Math.min(1, dt * 4); camera.position.lerp(_cp, k); controls.target.lerp(_ct, k); camera.lookAt(controls.target);
     if (G.call && G.t > G.call.until && G.phase !== 'result') { G.call = null; el.call.hidden = true; }
+    /* results: the FINISH callout sits just above the card (the level-up toast owns the top of the screen), clear of the boat */
+    if (G.phase === 'result') { el.call.style.top = 'auto'; el.call.style.bottom = `calc(${(el.res.offsetHeight || 340) + 26}px + env(safe-area-inset-bottom))`; } else if (el.call.style.bottom) { el.call.style.bottom = ''; el.call.style.top = ''; }
     el.bl.classList.toggle('dn', G.btn.l || G.keys.l); el.br.classList.toggle('dn', G.btn.r || G.keys.r);
     if (G.phase === 'ride' && !el.hint.hidden && G.rt > 6) hint('');
     hudStats(); stepPuffs(dt);
