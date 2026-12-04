@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { RANGE, topH, WATER_Y } from './layout.js';
 import { plank } from './signs.js';
 import { vendFront } from './vending.js';
+import { GUN_DATA, gunGeometry, gunMaterials } from './gunshapes.js';
 
 const LS = 'mochi.range';
 export const GUNS = {
@@ -23,18 +24,8 @@ const vcM = (o = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, rou
 const B = (w, h, d, x, y, z, c) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 const Cy = (r, l, x, y, z, c, seg = 8) => tint(new THREE.CylinderGeometry(r, r, l, seg).rotateX(Math.PI / 2).translate(x, y, z), c); // along z
 
-// chunky guns pointing +z, origin near the grip
-function gunGeo(id) {
-  const W = 0x8a5a32, Wd = 0x6b4426, S = 0x3a3d44, Br = 0xc8a040;
-  if (id === 'revolver') return merge([B(0.05, 0.14, 0.07, 0, -0.06, -0.02, W), B(0.05, 0.06, 0.12, 0, 0.03, 0.04, S), Cy(0.04, 0.07, 0, 0.03, 0.08, S, 6), Cy(0.016, 0.18, 0, 0.045, 0.2, S), B(0.012, 0.03, 0.012, 0, 0.07, 0.27, S)]);
-  const g = [B(0.06, 0.1, 0.24, 0, -0.03, -0.2, W), B(0.05, 0.07, 0.16, 0, 0.0, 0.0, id === 'lever' ? Br : S), B(0.045, 0.05, 0.22, 0, -0.025, 0.18, Wd)];
-  const bl = id === 'shotgun' ? 0.022 : 0.013, L = id === 'scoped' ? 0.62 : 0.55; g.push(Cy(bl, L, 0, 0.02, 0.06 + L / 2, S));
-  if (id === 'shotgun') g.push(B(0.06, 0.05, 0.14, 0, -0.02, 0.3, Wd), Cy(0.016, 0.4, 0, -0.005, 0.25, S));
-  if (id === 'lever') g.push(tint(new THREE.TorusGeometry(0.04, 0.008, 4, 10).rotateY(Math.PI / 2).translate(0, -0.06, -0.02), Br));
-  if (id === 'scoped') g.push(Cy(0.026, 0.3, 0, 0.085, 0.05, 0x22252a), Cy(0.032, 0.03, 0, 0.085, 0.2, 0x22252a), Cy(0.032, 0.03, 0, 0.085, -0.1, 0x22252a), B(0.02, 0.04, 0.02, 0, 0.055, 0.0, S));
-  if (id === 'rifle22') g.push(B(0.012, 0.02, 0.012, 0, 0.04, 0.58, S));
-  return merge(g);
-}
+// real-looking guns (profile-extruded walnut stocks, blued steel, brass) pointing +z, origin at the trigger: see gunshapes.js
+const gunGeo = gunGeometry;
 
 export function createRange(scene, { life, mochi, say, music, state, getWild }) {
   let D = {}; try { D = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { D = {}; }
@@ -59,32 +50,36 @@ export function createRange(scene, { life, mochi, say, music, state, getWild }) 
   put(tint(new THREE.CylinderGeometry(0.16, 0.18, 1.5, 8).rotateX(Math.PI / 2), 0x7d5634), XT + 0.1, Z + 1.35, 0.16); // can log
   const plateZ = [Z - 1.5, Z - 0.6, Z + 0.3]; for (const pz of plateZ) put(B(0.06, 0.55, 0.06, 0, 0.27, 0, 0x55585e), XT - 0.12, pz);
   const TX = RANGE.x - 1.6, TZ = Z - 2.2; put(B(0.45, 0.3, 0.45, 0, 0.15, 0, 0x4f6b3a), TX, TZ); put(B(0.1, 0.3, 0.1, 0, 0.42, 0, 0x3a3d44), TX, TZ); put(B(0.5, 0.05, 0.12, -0.2, 0.6, 0, 0x3a3d44), TX, TZ);
-  const RX = XB + 0.2, RZ = Z + 2.4; put(B(1.3, 0.9, 0.08, 0, 0.95, 0, 0x8a603a), RX, RZ); for (const dx of [-0.6, 0.6]) put(B(0.09, 1.5, 0.09, dx, 0.65, 0.06, POST), RX, RZ); put(B(1.4, 0.06, 0.18, 0, 1.43, 0, 0x6b4426), RX, RZ);
-  for (let i = 0; i < 5; i++) put(B(0.04, 0.04, 0.1, -0.5 + i * 0.25, 0.65, -0.07, 0x3a2a20), RX, RZ);
+  const RX = XB + 0.2, RZ = Z + 2.4; put(B(1.3, 0.9, 0.08, 0, 0.95, 0, 0x8a603a), RX, RZ); for (const dx of [-0.6, 0.6]) put(B(0.09, 2.3, 0.09, dx, 1.0, 0.06, POST), RX, RZ); put(B(1.4, 0.06, 0.18, 0, 1.43, 0, 0x6b4426), RX, RZ);
   const VX = XB + 0.4, VZ = Z - 2.5; // Gun-O-Matic (Cap-O-Matic styling, olive + brass)
   put(B(0.9, 1.7, 0.6, 0, 0.85, 0, 0x4f6b3a), VX, VZ); put(B(0.96, 0.12, 0.66, 0, 1.74, 0, 0xf2c23a), VX, VZ); put(B(0.3, 0.16, 0.1, -0.12, 0.35, 0.3, 0x2a2a2a), VX, VZ);
   for (let i = 0; i < 5; i++) put(B(0.1, 0.04, 0.02, -0.2 + (i % 3) * 0.2, 0.95 + Math.floor(i / 3) * 0.22, 0.2, 0x3a3d44), VX, VZ);
   const stat = new THREE.Mesh(merge(sg), vcM()); stat.castShadow = true; stat.receiveShadow = true; group.add(stat);
   // vending: rotate the face toward the lane entrance (+z faces the bench side) - built facing +z already
-  const gunItems = ORDER.map((id, i) => ({ label: GUNS[id].name, price: GUNS[id].price + ' caps', kind: 'gun', color: ['#f2c23a', '#c9b6ff', '#5ac26a', '#ff8a3c', '#4fb3e8'][i % 5], sold: D.guns.includes(id) })).concat([{ label: 'ear muffs', price: 'free', kind: 'bag', color: '#4f6b3a' }]);
-  const VF = vendFront({ title: 'GUN-O-MATIC', sub: 'caps for boomsticks', items: gunItems, cols: 3, rows: 2, header: '#4f6b3a', display: (Number.isFinite(+state?.caps) ? +state.caps + ' CAPS' : 'A1 ?') });
+  const gunItems = ORDER.map((id, i) => ({ label: GUNS[id].name, price: GUNS[id].price + ' caps', kind: 'gun', gun: id, color: ['#f2c23a', '#c9b6ff', '#5ac26a', '#ff8a3c', '#4fb3e8'][i % 5], sold: D.guns.includes(id) })).concat([{ label: 'ear muffs', price: 'free', kind: 'muffs', color: '#4f6b3a' }]);
+  const VF = vendFront({ title: 'GUN-O-MATIC', sub: 'caps for boomsticks', items: gunItems, cols: 2, rows: 3, res: 2, header: '#4f6b3a', display: (Number.isFinite(+state?.caps) ? +state.caps + ' CAPS' : 'A1 ?') });
   VF.group.position.set(VX, gy(VX, VZ), VZ); group.add(VF.group); const vglowM = VF.glowM;
   const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf2c23a, metalness: 0.5, roughness: 0.4 })); knob.position.set(VX + 0.3, gy(VX, VZ) + 0.62, VZ + 0.33); group.add(knob);
 
 
   const rsign = plank(['RANGE'], { width: 0.9, icon: '🎯', tone: 'oak', seed: 92 }); rsign.position.set(x1 + 0.05, gy(x1, z1) + 1.15, z1 + 0.05); rsign.rotation.y = Math.PI / 2; group.add(rsign);
-  const rules = plank(['ear muffs on', 'only shoot steel'], { width: 0.8, tone: 'pine', hand: true, seed: 93 }); rules.position.set(RX, gy(RX, RZ) + 1.25, RZ - 0.05); rules.rotation.y = Math.PI; group.add(rules);
+  const rules = plank(['ear muffs on', 'only shoot steel'], { width: 0.8, tone: 'pine', hand: true, seed: 93 }); rules.position.set(RX, gy(RX, RZ) + 1.98, RZ - 0.05); rules.rotation.y = Math.PI; group.add(rules);
 
   // ── guns (rack + held) ──
-  const gunM = vcM({ roughness: 0.55, metalness: 0.15 }); const GG = {}; for (const id of ORDER) GG[id] = gunGeo(id);
-  const rack = {}; ORDER.forEach((id, i) => { const m = new THREE.Mesh(GG[id], gunM); m.position.set(RX + 0.5 - i * 0.25, gy(RX, RZ) + 0.62, RZ - 0.11); m.rotation.set(-Math.PI / 2 + 0.06, 0, 0); m.scale.setScalar(1.15); m.visible = false; m.castShadow = true; group.add(m); rack[id] = m; });
+  const gunM = gunMaterials(); const GG = {}; for (const id of ORDER) GG[id] = gunGeo(id);
+  // rack: long guns lie in rows on the board in side profile (muzzle right), revolver stands on the top shelf
+  const rack = {}, ROWY = { scoped: 0.6, shotgun: 0.84, lever: 1.08, rifle22: 1.32 };
+  ORDER.forEach((id) => { const m = new THREE.Mesh(GG[id], gunM); m.rotation.set(0, Math.PI / 2, 0);
+    if (id === 'revolver') { m.position.set(RX + 0.25, gy(RX, RZ) + 1.62, RZ - 0.02); m.scale.setScalar(1.2); }
+    else m.position.set(RX - 0.13, gy(RX, RZ) + ROWY[id], RZ - 0.085);
+    m.visible = false; m.castShadow = true; group.add(m); rack[id] = m; });
   const refreshRack = () => { for (const id of ORDER) rack[id].visible = D.guns.includes(id); };
   refreshRack();
   const held = new THREE.Mesh(GG.rifle22, gunM); held.castShadow = true; held.visible = false; held.position.set(0.48, 0.42, 0.42); (mochi.slots?.side || mochi.pivot).add(held);
   const flash = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 6).rotateX(Math.PI / 2).translate(0, 0, 0.11), new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending })); flash.visible = false; held.add(flash);
   let flashT = 0;
-  const tipZ = { revolver: 0.3, rifle22: 0.6, lever: 0.62, shotgun: 0.62, scoped: 0.68 };
-  function equip(id, pitch = 0) { held.geometry = GG[id]; held.visible = true; held.rotation.set(-pitch, 0, 0); flash.position.set(0, 0.02, tipZ[id]); }
+  const tipZ = Object.fromEntries(ORDER.map((id) => [id, GUN_DATA[id].tip]));
+  function equip(id, pitch = 0) { held.geometry = GG[id]; held.visible = true; held.rotation.set(-pitch, 0, 0); flash.position.set(0, GUN_DATA[id].bore, tipZ[id]); }
   function unequip() { held.visible = false; flash.visible = false; }
   // ear muffs on the pivot (band over the top + two orange cups)
   const muffs = new THREE.Mesh(merge([tint(new THREE.TorusGeometry(0.56, 0.025, 5, 16, Math.PI).translate(0, 0.6, -0.08), 0x333338),

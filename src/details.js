@@ -116,11 +116,16 @@ export function buildDetails(scene, { tier = 2, detail = 1, season = 'fall', sno
   // winter: soft snow drifts banked against buildings/props and along path edges, plus a snowman by the hut
   if (snowy || season === 'winter') {
     const sg = new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2); const sm = M(0xf4f7ff, { roughness: 0.95 });
-    const near = OBSTACLES.filter((o) => o.r > 0.5 && Math.hypot(o.x - 12.5 * 1.22, o.z - 1.5 * 1.22) > 2.5); // not in the fire pit
+    const rampZn = ZONES.find((zz) => zz.id === 'ramp');
+    const rampYaw = -0.55;
+    const onRampWood = (x, z, rad = 0) => { if (!rampZn) return false; const dx = x - rampZn.pos[0], dz = z - rampZn.pos[1], c = Math.cos(rampYaw), s = Math.sin(rampYaw); return Math.abs(dx * c - dz * s) < 1.85 + rad && Math.abs(dx * s + dz * c) < 1.6 + rad; };
+    const near = OBSTACLES.filter((o) => o.r > 0.5 && Math.hypot(o.x - 12.5 * 1.22, o.z - 1.5 * 1.22) > 2.5 && !(rampZn && Math.hypot(o.x - rampZn.pos[0], o.z - rampZn.pos[1]) < 0.25)); // not in the fire pit or skate ramp
     inst(sg, sm, 90 * D, (n) => { let x, z;
       if (n % 2 === 0 && near.length) { const o = near[Math.floor(R() * near.length)]; const a = R() * TAU; x = o.x + Math.cos(a) * (o.r + 0.15); z = o.z + Math.sin(a) * (o.r + 0.15); if (Math.hypot(x, z) > islandRadius(Math.atan2(z, x)) * 0.94) return null; }
       else { const p = edgeSpot(0.3); if (!p) return null; x = p[0]; z = p[2]; }
-      const w = 0.35 + R() * 0.7; return [[x, topH(x, z) - 0.02, z], [0, R() * TAU, 0], [w * (1 + R() * 0.6), w * (0.22 + R() * 0.18), w], null]; });
+      const w = 0.35 + R() * 0.7; const sx = w * (1 + R() * 0.6), sy = w * (0.22 + R() * 0.18), sz = w;
+      if (onRampWood(x, z, Math.max(sx, sz))) return null;
+      return [[x, topH(x, z) - 0.02, z], [0, R() * TAU, 0], [sx, sy, sz], null]; });
     const hut = ZONES.find((zz) => zz.id === 'hut'); if (hut) { const [sx, sz] = [hut.spot[0] + 1.6, hut.spot[1] + 0.9]; const y = topH(sx, sz); const sn = new THREE.Group(); sn.position.set(sx, y, sz); sn.rotation.y = Math.atan2(-sx, -sz); g.add(sn);
       [[0.36, 0.3], [0.27, 0.8], [0.19, 1.18]].forEach(([r, yy]) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), sm); m.position.y = yy; m.castShadow = true; sn.add(m); });
       const coal = M(0x1a1a1a); for (const ex of [-0.07, 0.07]) { const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 4), coal); e2.position.set(ex, 1.24, 0.17); sn.add(e2); }

@@ -21,7 +21,7 @@ export function walkH(x, z) {
 }
 
 const BLOCKS = [...OBSTACLES.filter((o) => !o.mochiOnly), ...WALLS];
-export function createWalk({ camera, dom, isOpen = () => false, onChange = () => {}, sens = () => 1, showHint = () => true, onStep = () => {}, onInteract = () => {} }) {
+export function createWalk({ camera, dom, isOpen = () => false, onChange = () => {}, sens = () => 1, showHint = () => true, onStep = () => {}, onInteract = () => {}, speedMul = () => 1, wadeBonus = () => 0 }) {
   const pos = new THREE.Vector3(), held = new Set(); const hint = document.createElement('div'); hint.className = 'walk-hint';
   hint.textContent = 'WASD move · shift sprint · space hop · click look · Esc unlock'; document.getElementById('app').appendChild(hint);
   let on = false, yaw = 0, pitch = 0, vy = 0, air = 0, bob = 0, hintT = 0, drag = null;
@@ -101,7 +101,7 @@ export function createWalk({ camera, dom, isOpen = () => false, onChange = () =>
     if (stick.id != null && Math.hypot(stick.x, stick.y) > 0.12) { const m = Math.min(1, Math.hypot(stick.x, stick.y)); mv.addScaledVector(fwd, -stick.y).addScaledVector(right, stick.x); amt = m; if (m > 0.97) run = true; }
     const moving = mv.lengthSq() > 0;
     if (moving) {
-      const wade = (walkH(pos.x, pos.z) ?? 9) < WATER_Y + 0.4; mv.normalize().multiplyScalar(SPEED * amt * (run ? SPRINT : 1) * (wade ? 0.55 : 1) * dt);
+      const wade = (walkH(pos.x, pos.z) ?? 9) < WATER_Y + 0.4; mv.normalize().multiplyScalar(SPEED * amt * (run ? SPRINT : 1) * (wade ? Math.min(1, 0.55 + wadeBonus()) : 1) * speedMul() * dt);
       const ok = (x, z) => { const h = walkH(x, z); if (h == null) return false; const h0 = walkH(pos.x, pos.z) ?? h; return air > 0.3 || (h - h0) / Math.hypot(x - pos.x, z - pos.z) < 2.2; }; // no scaling sheer cliff faces
       let x = pos.x + mv.x, z = pos.z; if (ok(x, z)) pos.x = x; // per axis = slide along shorelines
       x = pos.x; z = pos.z + mv.z; if (ok(x, z)) pos.z = z;

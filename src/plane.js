@@ -53,8 +53,18 @@ export function createPlane(scene, { state, tier = 2, music, mochi } = {}) {
 
   // ── mooring: a short finger pier just south of the fishing dock, out on the river ──
   const sideX = DOCK.dz, sideZ = -DOCK.dx; // along-shore, south-ish of the fishing dock
-  const land = { x: DOCK.x0 + sideX * 8.2 - DOCK.dx * 0.6, z: DOCK.z0 + sideZ * 8.2 - DOCK.dz * 0.6 };
-  const tip = { x: land.x + DOCK.dx * 5.4, z: land.z + DOCK.dz * 5.4 };
+  const along = { x: DOCK.x0 + sideX * 8.2 - DOCK.dx * 0.6, z: DOCK.z0 + sideZ * 8.2 - DOCK.dz * 0.6 };
+  // The island grew past the old fixed offsets, which left the idle plane buried in the snow.
+  // Walk the dock heading out to the waterline so the pier and parked plane sit on the river.
+  const wet = (x, z) => { const s = islandSurfH(x, z); return !Number.isFinite(s) || s <= WATER_Y; };
+  const at = (t, s = 0) => ({ x: along.x + DOCK.dx * t + sideX * s, z: along.z + DOCK.dz * t + sideZ * s });
+  let tLand = 0;
+  for (let t = 0; t <= 40; t += 0.25) { if (wet(along.x + DOCK.dx * t, along.z + DOCK.dz * t)) { tLand = t + 0.6; break; } }
+  const moorXZ = (t) => { const p = at(t + 5.4); return { x: p.x + sideX * 2.6 + DOCK.dx * 0.4, z: p.z + sideZ * 2.6 + DOCK.dz * 0.4 }; };
+  const clear = (t) => { const m = moorXZ(t); if (!wet(m.x, m.z)) return false; for (let a = 0; a < 12; a++) { const th = a * Math.PI / 6; if (!wet(m.x + Math.cos(th) * 3.2, m.z + Math.sin(th) * 3.2)) return false; } return true; };
+  while (tLand < 40 && !clear(tLand)) tLand += 0.25;
+  const land = at(tLand);
+  const tip = at(tLand + 5.4);
   const pierYaw = Math.atan2(DOCK.dx, DOCK.dz);
   const pier = new THREE.Group(); pier.position.set(land.x, WATER_Y + 0.16, land.z); pier.rotation.y = pierYaw; scene.add(pier);
   const plank = mat(0x8a6238); const dark = mat(0x5a3a1c);

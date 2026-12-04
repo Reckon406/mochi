@@ -8,11 +8,10 @@ import { topH } from './layout.js';
 export const D = { RAW: 0.45, PERFECT: 0.8, BURN: 1.15, CRISP: 1.55 }; /* per-side thresholds (1.0 = golden centre of the sweet spot) */
 const BASE_RATE = 0.22; /* doneness per second on the side facing the flames, rate 1.0, heat 1.0 (~4s to golden) */
 const SIDE_IDLE = 0.1; /* the side that faces away still warms a little */
-const SLOT_HEAT = [0.92, 1.12, 0.92]; /* the middle of the skewer sits over the hottest flames */
 const MAX_SLOTS = 3;
 const CKEY = 'mochi.cookpick.v1';
 
-/* pantry. rate = how fast it cooks (kale burns, potato is slow), xp = base Cooking XP for a perfect one, lvl = Cooking level to unlock */
+/* pantry. xp = base Cooking XP for a perfect one, lvl = Cooking level to unlock. rate is unused: everything on one stick cooks at the same speed */
 export const PANTRY = [
   { id: 'trout', name: 'trout', emoji: '🐟', kind: 'fish', rate: 0.95, xp: 30, lvl: 1, raw: 0xf6d2c4, cooked: 0xd89a45, shape: 'fish', size: 1 },
   { id: 'carrot', name: 'carrot', emoji: '🥕', kind: 'veg', rate: 0.8, xp: 24, lvl: 1, raw: 0xff9a35, cooked: 0xb35512, shape: 'carrot' },
@@ -184,7 +183,7 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
   function renderPick() {
     const slot = (i) => { const id = G.slots[i]; const p = id && PBY[id]; return `<div class="ckSlot ${p ? 'full' : ''}" data-slot="${i}" role="button" aria-label="${p ? 'remove ' + p.name : 'empty slot'}">${p ? p.emoji + `<small>${esc(p.name)} ✕</small>` : '<small>empty</small>'}</div>`; };
     const chip = (p, i) => { const ok = unlocked(p); return `<button class="ckChip" data-add="${p.id}" ${ok ? '' : 'disabled'} title="${ok ? '' : 'unlocks at cooking level ' + p.lvl}">${ok ? p.emoji + ' ' + esc(p.name) : '🔒 lvl ' + p.lvl}</button>`; };
-    el.pick.innerHTML = `<h3>🔥 Build your skewer</h3><div class="ckSub">Up to 3 on a stick. The middle runs hottest. Leafy things burn fast, potatoes are slow.</div>
+    el.pick.innerHTML = `<h3>🔥 Build your skewer</h3><div class="ckSub">Up to 3 on a stick. One flip turns the whole stick, and everything on it cooks at the same speed. Pull off when they are all green.</div>
       <div class="ckSlots">${[0, 1, 2].map(slot).join('')}</div><div class="ckPantry">${PANTRY.map(chip).join('')}</div><button class="ckGo" id="ckGo" ${G.slots.length ? '' : 'disabled'}>🔥 Start cooking</button>`;
   }
   el.pick.addEventListener('click', (e) => {
@@ -329,7 +328,7 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
     if (G.phase === 'cook') {
       const burn = burnAt(); const dn0 = Math.max(0, Math.cos(G.ang)), dn1 = Math.max(0, -Math.cos(G.ang)); let crisp = 0;
       G.items.forEach((it, i) => {
-        const n = G.items.length; const slotHeat = n === 1 ? 1.12 : n === 2 ? 1.02 : SLOT_HEAT[i]; const r = BASE_RATE * it.def.rate * G.heat * slotHeat * (1 + (skills ? 0 : 0));
+        const r = BASE_RATE * G.heat; /* same rate for every item on the stick, so they stay in sync */
         it.s[0] += r * (SIDE_IDLE + (1 - SIDE_IDLE) * dn0) * dt; it.s[1] += r * (SIDE_IDLE + (1 - SIDE_IDLE) * dn1) * dt;
         const st = itemState(it.s[0], it.s[1], burn);
         it._p = (it._p || 0) + dt; if (it._p > 0.1) { it._p = 0; paintFood(it.food, it.s[0], it.s[1]); }

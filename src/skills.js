@@ -15,7 +15,7 @@ export const SKILLS = {
   cooking:    { name: 'Cooking',    icon: '🔥', color: '#e8743a', blurb: 'roasting fish + veggies on the campfire skewer.' },
   farming:    { name: 'Farming',    icon: '🌱', color: '#6bc46b', blurb: 'planting, watering and harvesting the garden plots.' },
   foraging:   { name: 'Foraging',   icon: '🧺', color: '#c8a050', blurb: 'worms, river shells, honey and acorn swaps.' },
-  woodcutting:{ name: 'Woodcutting',icon: '🪓', color: '#a0703a', blurb: 'building the treehouse plank by plank (offcuts become firewood).' },
+  woodcutting:{ name: 'Woodcutting',icon: '🪓', color: '#a0703a', blurb: 'chop trees across the river and carry the logs back to the wood generator. treehouse offcuts still become firewood.' },
   music:      { name: 'Music',      icon: '🎸', color: '#b06ad8', blurb: 'jamming at the music spot and making beats on the laptop.' },
   art:        { name: 'Art',        icon: '🎨', color: '#e8609a', blurb: 'painting at the market and curating the gallery.' },
   agility:    { name: 'Agility',    icon: '🛹', color: '#f0a030', blurb: 'the skate ramp, the treehouse swing, skipping rocks.' },
@@ -53,7 +53,7 @@ export function catchXp({ species, inches = 12, frac, player = false, sweet = fa
 }
 
 /* ── items: tools + gear that unlock at skill levels. fx: xp = +% xp in that skill, yield = extra items, gate = a fishing-game shop tier / bait that needs the level ── */
-const cape = (s) => [99, '🧥', `${SKILLS[s].name} cape`, `level 99! a tiny cape for a tiny legend. +5% ${SKILLS[s].name.toLowerCase()} xp.`, { xp: 0.05 }];
+const cape = (s) => [99, '🧥', `${SKILLS[s].name} cape`, `level 99! a tiny cape for a tiny legend. +10% ${SKILLS[s].name.toLowerCase()} xp, 10% faster, 10% chance of double xp, and a 10% chance to find a bonus item after each activity.`, { xp: 0.1, speed: 0.1, lucky: 0.1, perks: { find: 0.1 } }];
 const T = {
   fishing: [
     [1, '🎣', 'willow rod', 'your first rod. smells like the Bitterroot.'],
@@ -166,6 +166,135 @@ const NEW_ITEMS = {
   ],
   cooking: [[25, '🧈', 'butter dish', 'everything is better with butter: 20% chance of an extra serving.', { perks: { cook: 0.2 } }]],
 };
+/* ── level benefits (Dec 2026): every skill pays real gameplay rewards as it levels, RuneScape-style. fx keys:
+   speed = that skill's activities finish faster · xp = +% xp · lucky = chance a finished activity pays DOUBLE xp
+   perks.* = fish (bonus fish) · worm · cook (extra serving) · farm (+crops) · shell · honey · wood (treehouse offcuts) · find (chance of a bonus item after any activity)
+   · run (Mochi + walk-mode move faster) · wade (wade the river faster) · nightEye (brighter nights) · bite/cast/net (fishing game)
+   · chop (chop faster) · cutyield (+logs per tree) · carry (carry more logs) · burn (generator burns longer). */
+const MS = {
+  fishing: [
+    [4, '🎣', 'fibreglass rod', 'springy and light.', { speed: 0.05 }],
+    [22, '🐟', 'lucky bucket', 'the fish like the smell.', { perks: { fish: 0.15 } }],
+    [45, '🏆', 'trophy lure', 'shiny enough to make a trout show off.', { lucky: 0.1, perks: { fish: 0.15 } }],
+    [60, '🎣', 'carbon rod', 'barely weighs anything.', { speed: 0.08, perks: { cast: 0.1, bite: 0.1 } }],
+    [85, '🌊', 'river whisperer', 'fish practically jump in.', { perks: { fish: 0.2, bite: 0.1 }, lucky: 0.05 }],
+  ],
+  cooking: [
+    [10, '🔥', 'bellows', 'fires burn hotter.', { speed: 0.06 }],
+    [20, '🍖', 'secret marinade', 'smells incredible.', { lucky: 0.08 }],
+    [35, '🥘', 'dutch oven', 'room for seconds.', { perks: { cook: 0.15 } }],
+    [55, '📒', 'recipe binder', 'tabbed and stained.', { speed: 0.06, perks: { cook: 0.15 } }],
+    [75, '🍽️', 'feast platter', 'serves the whole island.', { perks: { cook: 0.2 }, lucky: 0.08 }],
+  ],
+  farming: [
+    [3, '💧', 'soaker hose', 'water the whole row at once.', { speed: 0.05 }],
+    [15, '🧑‍🌾', 'scarecrow', 'keeps the squirrel honest.', { lucky: 0.06 }],
+    [30, '🪴', 'greenhouse pots', 'seedlings get a head start.', { perks: { farm: 1 } }],
+    [50, '🚜', 'mini tractor', 'vroom, but small.', { speed: 0.08, lucky: 0.05 }],
+    [70, '🌻', 'prize blooms', 'blue-ribbon produce.', { perks: { farm: 1 }, lucky: 0.08 }],
+  ],
+  foraging: [
+    [3, '🧤', 'garden gloves', 'no more thorny fingers.', { speed: 0.05 }],
+    [12, '🗺️', 'forager map', 'x marks the huckleberries.', { perks: { find: 0.08 } }],
+    [22, '🍯', 'honey dipper', 'drip drip drip.', { perks: { honey: 1 } }],
+    [35, '🐚', 'shell sieve', 'sift the shallows.', { perks: { shell: 1 } }],
+    [50, '🪣', 'deep bucket', 'room for fat worms.', { perks: { worm: 0.3, find: 0.06 } }],
+    [70, '🧙', "herbalist's pouch", 'smells like pine and secrets.', { lucky: 0.08, perks: { find: 0.1 } }],
+  ],
+  woodcutting: [
+    [5, '🧤', 'work gloves', 'tough hands, tougher grip.', { perks: { carry: 1 } }],
+    [12, '🪓', 'bronze axe', 'a proper chopping axe.', { perks: { chop: 0.1 } }],
+    [15, '🛷', 'log sled', 'drag more logs home.', { perks: { carry: 1 } }],
+    [25, '🔥', 'seasoned logs', 'dried by the fire. burn longer.', { perks: { burn: 0.15 } }],
+    [30, '🪓', 'iron axe', 'bites deep.', { perks: { chop: 0.15 }, lucky: 0.05 }],
+    [45, '🛒', 'wheelbarrow', 'a barrow of logs at once.', { perks: { carry: 2 } }],
+    [50, '🪓', 'steel axe', 'one clean swing.', { perks: { chop: 0.2, cutyield: 0.5 } }],
+    [65, '🔥', 'iron grate', 'logs burn slow and steady.', { perks: { burn: 0.25 } }],
+    [75, '🪓', 'mithril axe', 'glows faintly blue.', { perks: { chop: 0.25, cutyield: 1 } }],
+    [90, '🌲', "forester's blessing", 'the trees hold still for you.', { perks: { burn: 0.25 }, lucky: 0.1 }],
+  ],
+  music: [
+    [3, '🎹', 'pocket keys', 'a tiny keyboard.', { speed: 0.05 }],
+    [12, '🥁', 'shaker', 'keeps time.', { lucky: 0.06 }],
+    [22, '🎧', 'studio cans', 'hear every note.', { speed: 0.05, perks: { find: 0.06 } }],
+    [38, '🎙️', 'good mic', 'the squirrel is a fan.', { lucky: 0.08 }],
+    [55, '🎚️', 'mixing deck', 'blend it all.', { speed: 0.08, perks: { find: 0.08 } }],
+    [75, '🎫', 'stage pass', 'backstage at the cliff.', { lucky: 0.1, speed: 0.08 }],
+  ],
+  art: [
+    [3, '🧽', 'paint rag', 'smudge responsibly.', { speed: 0.05 }],
+    [12, '🖍️', 'good crayons', 'vivid.', { lucky: 0.06 }],
+    [22, '🧴', 'quick-dry paint', 'ready before you blink.', { speed: 0.06, perks: { find: 0.06 } }],
+    [38, '🖼️', 'gallery frames', 'everything looks expensive.', { lucky: 0.08 }],
+    [55, '🪞', 'studio skylight', 'perfect light.', { speed: 0.08, perks: { find: 0.08 } }],
+    [75, '🏛️', 'museum wing', 'a wall with your name on it.', { lucky: 0.1, speed: 0.08 }],
+  ],
+  agility: [
+    [3, '👟', 'trail runners', 'light on the feet.', { perks: { run: 0.05 } }],
+    [12, '🏃', 'sprint spikes', 'dig in and go.', { perks: { run: 0.06 }, speed: 0.04 }],
+    [22, '🧘', 'balance band', 'stay on the board.', { lucky: 0.06 }],
+    [35, '🦘', 'spring soles', 'boing.', { perks: { run: 0.08 } }],
+    [50, '⚡', 'lightning laces', 'zip.', { speed: 0.08, perks: { run: 0.08 } }],
+    [70, '🥷', 'parkour gloves', 'catch every ledge.', { lucky: 0.08, perks: { run: 0.08 } }],
+  ],
+  sailing: [
+    [4, '🛶', 'waxed paddle', 'glides.', { speed: 0.05 }],
+    [14, '🥾', 'river boots', 'wade without wobbling.', { perks: { wade: 0.15 } }],
+    [25, '🧥', 'dry jacket', 'splash-proof.', { perks: { wade: 0.2 }, lucky: 0.05 }],
+    [40, '⛵', 'little sail', 'catches the canyon wind.', { speed: 0.08, lucky: 0.05 }],
+    [60, '🗺️', 'river chart', 'every eddy marked.', { lucky: 0.08, perks: { find: 0.08 } }],
+    [80, '🚤', "captain's wheel", 'steady hands.', { speed: 0.08, perks: { wade: 0.2 } }],
+  ],
+  astronomy: [
+    [3, '🕯️', 'pocket candle', 'a little glow to see by.', { perks: { nightEye: 0.06 } }],
+    [12, '🧼', 'lens cloth', 'crystal clear.', { lucky: 0.06 }],
+    [22, '🌙', 'moon filter', 'sharper nights.', { perks: { nightEye: 0.08 } }],
+    [38, '🔭', 'tabletop scope', 'saturn has rings!', { speed: 0.08, perks: { find: 0.08 } }],
+    [55, '📅', 'sky almanac', 'know what rises when.', { lucky: 0.08, perks: { nightEye: 0.08 } }],
+    [75, '🌌', 'constellation lens', 'your eyes drink in the dark.', { perks: { nightEye: 0.1 }, speed: 0.08 }],
+  ],
+  flying: [
+    [3, '🪁', 'paper plane', 'practice makes perfect.', { speed: 0.05 }],
+    [12, '🌬️', 'wind meter', 'read the sky.', { lucky: 0.06 }],
+    [22, '🪂', 'spare chute', 'just in case.', { perks: { find: 0.08 } }],
+    [38, '🛩️', 'tuned prop', 'sings at altitude.', { speed: 0.08, lucky: 0.05 }],
+    [55, '🗺️', 'aerial charts', 'see the secret spots.', { perks: { find: 0.1 }, speed: 0.05 }],
+    [75, '🎖️', 'ace badge', 'the hangar salutes you.', { lucky: 0.1, speed: 0.08 }],
+  ],
+  gaming: [
+    [3, '🔋', 'spare batteries', 'no mid-boss deaths.', { speed: 0.05 }],
+    [12, '💾', 'save file', 'never lose progress.', { lucky: 0.06 }],
+    [22, '🕹️', 'arcade stick', 'clicky.', { speed: 0.06, perks: { find: 0.06 } }],
+    [38, '🏆', 'high score', 'tell everyone.', { lucky: 0.08 }],
+    [55, '🖥️', 'second screen', 'walkthrough open.', { speed: 0.08, perks: { find: 0.08 } }],
+    [75, '🥋', 'speedrun belt', 'any% unlocked.', { speed: 0.08, lucky: 0.1 }],
+  ],
+  wildlife: [
+    [3, '🥜', 'trail mix', 'friends follow snacks.', { perks: { find: 0.06 } }],
+    [12, '📷', 'trail cam', 'caught on camera.', { lucky: 0.06 }],
+    [22, '🧣', 'camo scarf', 'blend in.', { speed: 0.06 }],
+    [38, '🔭', 'spotting scope', 'far-off whales.', { perks: { find: 0.08 }, speed: 0.05 }],
+    [55, '🪺', 'nest whisperer', 'the petrels trust you.', { lucky: 0.08, perks: { find: 0.08 } }],
+    [75, '🦉', 'owl pal', 'a wise friend.', { speed: 0.08, lucky: 0.1 }],
+  ],
+};
+for (const k in MS) NEW_ITEMS[k] = [...(NEW_ITEMS[k] || []), ...MS[k].map((r) => [...r.slice(0, 4), { ...r[4], fresh: true }])];
+/** one line saying what an item's working effect does (shown in the levels panel) */
+export function benefitText(fx) {
+  if (!fx) return '';
+  const pc = (n) => `${Math.round(n * 100)}%`; const out = [];
+  if (fx.speed) out.push(`⚡ ${pc(fx.speed)} faster`);
+  if (fx.xp) out.push(`✨ +${pc(fx.xp)} xp`);
+  if (fx.lucky) out.push(`🍀 ${pc(fx.lucky)} chance of double xp`);
+  const P = { ...(fx.perks || {}) }; if (fx.yield) P[fx.yield] = (P[fx.yield] || 0) + (fx.n || 1);
+  const TXT = { fish: (n) => `🐟 ${pc(n)} chance of a bonus fish`, worm: (n) => `🪱 ${pc(n)} chance of an extra worm`, cook: (n) => `🍢 ${pc(n)} chance of an extra serving`, farm: (n) => `🥕 +${n} crop per harvest`,
+    shell: (n) => `🐚 +${n} shell per hunt`, honey: (n) => `🍯 +${n} honey per harvest`, wood: (n) => `🪵 +${n} treehouse offcut`, find: (n) => `🎁 ${pc(n)} chance of a bonus find after an activity`,
+    run: (n) => `👟 move ${pc(n)} faster`, wade: (n) => `🌊 wade the river ${pc(n)} faster`, nightEye: (n) => `🌙 nights look ${pc(n)} brighter`, bite: (n) => `🐠 bites ${pc(n)} sooner`, cast: (n) => `🎯 casts ${pc(n)} farther`,
+    net: (n) => `🥅 +${n} m landing reach`, chop: (n) => `🪓 chop ${pc(n)} faster`, cutyield: (n) => `🪵 +${n} log per tree`, carry: (n) => `🎒 carry +${n} log${n > 1 ? 's' : ''}`, burn: (n) => `🔥 generator burns ${pc(n)} longer` };
+  for (const k in P) if (P[k] && TXT[k]) out.push(TXT[k](P[k]));
+  if (fx.gate) out.push('🔓 unlocks gear/bait');
+  return out.join(' · ');
+}
 /* existing items that also get a working effect: [name, extra fx, text added to the description] */
 const SPEEDUP = { 'wooden spoon': .04, 'cast-iron skillet': .06, 'brass watering can': .05, 'straw hat': .05, 'sturdy boots': .05, "forager's satchel": .06, 'sharpening stone': .06, 'lumberjack flannel': .05,
   'fresh strings': .04, 'pocket amp': .06, 'fine brush': .04, 'easel': .06, 'wrist guards': .04, 'lucky wheels': .06, 'cedar oar': .05, 'compass': .05, 'binoculars': .04, 'red flashlight': .05,
@@ -181,7 +310,7 @@ for (const sk of SKILL_IDS) {
     ITEMS.push({ id: `${sk}:${name}`, skill: sk, lvl, icon, name, desc, fx });
   }
 }
-export const isWorking = (it) => !!(it.fx && (it.fx.xp || it.fx.yield || it.fx.gate || it.fx.speed || it.fx.perks));
+export const isWorking = (it) => !!(it.fx && (it.fx.xp || it.fx.yield || it.fx.gate || it.fx.speed || it.fx.perks || it.fx.lucky));
 export const itemsFor = (sk) => ITEMS.filter((i) => i.skill === sk);
 
 const KEY = 'mochi.skills.v1';
@@ -202,17 +331,24 @@ export function createSkills({ storage = (typeof localStorage !== 'undefined' ? 
   const owned = (it) => level(it.skill) >= it.lvl;
   /* perks come from owned tools */
   const perk = (kind) => ITEMS.reduce((a, it) => a + (owned(it) ? (it.fx?.yield === kind ? it.fx.n : 0) + (it.fx?.perks?.[kind] || 0) : 0), 0);
-  const speed = (sk) => Math.min(0.3, ITEMS.reduce((a, it) => a + (owned(it) && it.skill === sk && it.fx?.speed ? it.fx.speed : 0), 0));
+  const speed = (sk) => Math.min(0.6, ITEMS.reduce((a, it) => a + (owned(it) && it.skill === sk && it.fx?.speed ? it.fx.speed : 0), 0));
   const speedFor = (actId) => { const r = ACTIVITY_XP[actId]; return r ? speed(r[0]) : 0; };
+  const luck = (sk) => Math.min(0.5, ITEMS.reduce((a, it) => a + (owned(it) && it.skill === sk && it.fx?.lucky ? it.fx.lucky : 0), 0));
+  /* what a skill is paying you right now (sums of everything owned), for the levels panel */
+  function benefits(sk) {
+    const o = ITEMS.filter((it) => it.skill === sk && owned(it) && it.fx); const P = {}; let xpb = 0;
+    for (const it of o) { xpb += it.fx.xp || 0; if (it.fx.yield) P[it.fx.yield] = (P[it.fx.yield] || 0) + (it.fx.n || 1); for (const k in (it.fx.perks || {})) P[k] = (P[k] || 0) + it.fx.perks[k]; }
+    return { speed: speed(sk), lucky: luck(sk), xp: xpb, perks: P };
+  }
   const boost = (sk) => ITEMS.reduce((a, it) => a + (owned(it) && it.skill === sk && it.fx?.xp ? it.fx.xp : 0), 0);
   const gateLevel = (gate) => ITEMS.find((i) => i.fx?.gate === gate)?.lvl ?? 1;
   const gateOpen = (gate) => { const it = ITEMS.find((i) => i.fx?.gate === gate); return !it || owned(it); };
   /* grant xp. amount is the base; tools boost it; `mult` is a testing knob (?xpx=) */
   function grant(sk, amount, opts = {}) {
     if (!SKILLS[sk] || !(amount > 0)) return null;
-    const before = level(sk); const gain = Math.max(1, Math.round(amount * (1 + boost(sk)) * mult)); const was = S.xp[sk];
+    const before = level(sk); const lucky = opts.roll !== false && Math.random() < luck(sk); const gain = Math.max(1, Math.round(amount * (1 + boost(sk)) * mult * (lucky ? 2 : 1))); const was = S.xp[sk];
     S.xp[sk] = Math.min(MAX_XP, was + gain); S.acts++; const after = level(sk);
-    const res = { skill: sk, gain: S.xp[sk] - was, before, after, src: opts.src || '', unlocked: [] };
+    const res = { skill: sk, gain: S.xp[sk] - was, before, after, src: opts.src || '', unlocked: [], lucky };
     if (after > before) res.unlocked = ITEMS.filter((i) => i.skill === sk && i.lvl > before && i.lvl <= after);
     save(); emit('xp', res); if (after > before) emit('level', res); emit('change', res); return res;
   }
@@ -227,7 +363,7 @@ export function createSkills({ storage = (typeof localStorage !== 'undefined' ? 
   const set = (sk, lv) => { if (SKILLS[sk]) { S.xp[sk] = xpForLevel(lv); save(); emit('change', null); } };
   const setXp = (sk, x) => { if (SKILLS[sk]) { S.xp[sk] = Math.max(0, Math.min(MAX_XP, Math.floor(x))); save(); emit('change', null); } }; /* quiet (testing/debug) */
   return {
-    level, xp, total, totalXp, owned, perk, boost, speed, speedFor, gateOpen, gateLevel, grant, grantActivity, grantCatch, reset, set, setXp, save,
+    level, xp, total, totalXp, owned, perk, boost, speed, speedFor, luck, benefits, gateOpen, gateLevel, grant, grantActivity, grantCatch, reset, set, setXp, save,
     get acts() { return S.acts; }, get maxTotal() { return SKILL_IDS.length * MAX_LEVEL; },
     progress(sk) { const L = level(sk), x = xp(sk); if (L >= MAX_LEVEL) return { L, x, cur: XP_TABLE[L], next: null, frac: 1, toNext: 0 }; const a = XP_TABLE[L], b = XP_TABLE[L + 1]; return { L, x, cur: a, next: b, frac: (x - a) / (b - a), toNext: b - x }; },
     on(t, f) { ls[t]?.push(f); return () => { ls[t] = ls[t].filter((q) => q !== f); }; },

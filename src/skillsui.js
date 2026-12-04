@@ -2,7 +2,7 @@
 // Self-contained: builds its own DOM on <body> (so the XP drops still show during the fishing game) + a 📈 levels button that sits in the toolbar on desktop
 // and next to 📍 places on the phone bottom bar (not buried in ⋯). A smaller copy stays on screen during fishing, cooking and skating, which hide the toolbar.
 // Everything is local to this visitor.
-import { SKILLS, SKILL_IDS, ITEMS, itemsFor, fmtXp, MAX_LEVEL } from './skills.js';
+import { SKILLS, SKILL_IDS, ITEMS, itemsFor, fmtXp, MAX_LEVEL, benefitText } from './skills.js';
 import { FISH } from './fish.js';
 import { CROPS } from './features.js';
 
@@ -86,6 +86,7 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
   #skillsPanel .bar { height: 12px; border-radius: 99px; background: rgba(0,0,0,.1); overflow: hidden; margin: 6px 0 2px; } #skillsPanel .bar i { display: block; height: 100%; border-radius: 99px; }
   #skillsPanel h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; }
   #skillsPanel .it { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 14px; background: #fff; margin-bottom: 6px; } #skillsPanel .it .ic { font-size: 24px; width: 30px; text-align: center; } #skillsPanel .it .tx { flex: 1; min-width: 0; } #skillsPanel .it .tx b { text-transform: capitalize; } #skillsPanel .it .tx small { display: block; font-size: 11.5px; font-weight: 600; opacity: .72; margin-top: 1px; }
+  #skillsPanel .it .bf { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 700; color: #2c7a3f; } #skillsPanel .it.lock .bf { color: #8a7a52; } #skillsPanel .perks { background: #fff8e0; border: 1px solid #f0dc9a; border-radius: 14px; padding: 8px 12px; margin: 8px 0; font-size: 12.5px; line-height: 1.55; } #skillsPanel .perks b { display: block; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #8a6a1a; margin-bottom: 2px; } #skillsPanel .perks span { display: inline-block; margin-right: 10px; } #skillsPanel .nextrw { background: #e9f6ea; border-radius: 14px; padding: 8px 12px; margin: 8px 0; font-size: 12.5px; }
   #skillsPanel .it.lock { opacity: .55; } #skillsPanel .it .lk { font-size: 11.5px; white-space: nowrap; opacity: .85; }
   #skillsPanel .chips { display: flex; flex-wrap: wrap; gap: 6px; } #skillsPanel .chip { background: #fff; border-radius: 99px; padding: 6px 11px; font-size: 12.5px; box-shadow: 0 1px 4px rgba(60,30,10,.1); }
   #skillsPanel .note { font-size: 12px; font-weight: 600; opacity: .75; margin: 6px 0; }
@@ -129,7 +130,7 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
   /* ── XP drops + level-up ── */
   function drop(res) {
     const S = SKILLS[res.skill]; const d = document.createElement('div'); d.className = 'xpd';
-    d.innerHTML = `<i>${S.icon}</i><b>+${fmtXp(res.gain)}</b> ${esc(S.name.toLowerCase())} xp`; drops.appendChild(d);
+    d.innerHTML = `<i>${S.icon}</i><b>+${fmtXp(res.gain)}</b> ${esc(S.name.toLowerCase())} xp${res.lucky ? ' 🍀 double!' : ''}`; drops.appendChild(d);
     while (drops.children.length > 4) drops.firstChild.remove();
     d.addEventListener('animationend', () => d.remove());
   }
@@ -138,7 +139,7 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
     if (bShowing || !bq.length) return; bShowing = true; const r = bq.shift(); const S = SKILLS[r.skill];
     const el = document.createElement('div'); el.className = 'lvlb';
     const un = r.unlocked.filter((i) => i.lvl > 1).slice(0, 3);
-    el.innerHTML = `<div class="ic">${S.icon}</div><div>${esc(S.name)} level ${r.after}!<small>${un.length ? 'unlocked: ' + un.map((i) => `${i.icon} ${esc(i.name)}`).join(' · ') : 'tap to see your skills'}</small></div>`;
+    el.innerHTML = `<div class="ic">${S.icon}</div><div>${esc(S.name)} level ${r.after}!<small>${un.length ? 'unlocked: ' + un.map((i) => `${i.icon} ${esc(i.name)}${benefitText(i.fx) ? ` (${esc(benefitText(i.fx))})` : ''}`).join(' · ') : 'tap to see your skills'}</small></div>`;
     const cols = ['⭐', '🎉', '✨', '💫', '🌟', '🎊'];
     for (let i = 0; i < 12; i++) { const c = document.createElement('span'); c.className = 'cf'; c.textContent = cols[i % cols.length]; const a = (i / 12) * Math.PI * 2; c.style.setProperty('--dx', `${Math.cos(a) * (70 + (i % 3) * 22)}px`); c.style.setProperty('--dy', `${Math.sin(a) * (46 + (i % 3) * 16)}px`); c.style.setProperty('--r', `${(i * 47) % 180 - 90}deg`); el.appendChild(c); }
     banner.appendChild(el);
@@ -161,7 +162,10 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
     if (!trainer) return '';
     if (active) return `<div class="strip"><span>🧭 Mochi is training ${esc(S.name.toLowerCase())}… <b>${st.done}/${st.total}</b></span><button class="pill alt" data-act="stop">stop</button></div>`;
     const c = trainer.can(sk);
-    return `<div class="strip" style="background:#fff2da"><span>${c.id ? `send Mochi to train ${esc(S.name.toLowerCase())}: he walks there and does it (3 in a row, then he goes back to his own plans). ${esc(c.note || '')}` : `🚫 ${esc(c.why)}`}</span><button class="pill" data-act="train" data-sk="${sk}" ${c.id ? '' : 'disabled'}>🧭 train</button></div>`;
+    const how = c.id === 'woodrun'
+      ? 'one trip: he crosses the ford, chops trees on the far bank and carries the logs back to the generator, then he goes back to his own plans.'
+      : c.id ? `he walks there and does it (3 in a row, then he goes back to his own plans). ${esc(c.note || '')}` : '';
+    return `<div class="strip" style="background:#fff2da"><span>${c.id ? `send Mochi to train ${esc(S.name.toLowerCase())}: ${how}` : `🚫 ${esc(c.why)}`}</span><button class="pill" data-act="train" data-sk="${sk}" ${c.id ? '' : 'disabled'}>🧭 train</button></div>`;
   };
   function gridView() {
     const st = trainer?.status?.();
@@ -174,13 +178,16 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
   }
   function detailView(sk) {
     const S = SKILLS[sk], p = skills.progress(sk), items = itemsFor(sk), nextIt = items.find((i) => i.lvl > p.L);
-    const un = items.map((i) => { const own = skills.owned(i); return `<div class="it ${own ? '' : 'lock'}"><span class="ic">${i.icon}</span><div class="tx"><b>${esc(i.name)}</b><small>${esc(i.desc)}</small></div><span class="lk">${own ? '✓' : `🔒 lvl ${i.lvl}`}</span></div>`; }).join('');
+    const un = items.map((i) => { const own = skills.owned(i); const bt = i.fx?.fresh ? benefitText(i.fx) : ''; return `<div class="it ${own ? '' : 'lock'}"><span class="ic">${i.icon}</span><div class="tx"><b>${esc(i.name)}</b><small>${esc(i.desc)}</small>${bt ? `<span class="bf">${esc(bt)}</span>` : ''}</div><span class="lk">${own ? '✓' : `🔒 lvl ${i.lvl}`}</span></div>`; }).join('');
+    const bn = skills.benefits(sk); const have = benefitText({ speed: bn.speed, xp: bn.xp, lucky: bn.lucky, perks: bn.perks }).split(' · ').filter(Boolean);
+    const perksBox = `<div class="perks"><b>${S.icon} what level ${p.L} gets you right now</b>${have.length ? have.map((h) => `<span>${esc(h)}</span>`).join('') : 'nothing yet. your first perks unlock at level 3–5.'}</div>`;
+    const nextRw = nextIt ? `<div class="nextrw">next reward at level ${nextIt.lvl}: ${nextIt.icon} <b>${esc(nextIt.name)}</b>${benefitText(nextIt.fx) ? ' · ' + esc(benefitText(nextIt.fx)) : ''}</div>` : '';
     return `<button class="back" data-act="back">‹ all skills</button>
       <div class="hero"><span class="ic">${S.icon}</span><div><h3>${esc(S.name)} · level ${p.L}</h3><p>${esc(S.blurb)}</p></div></div>
       <div class="bar"><i style="width:${(p.frac * 100).toFixed(1)}%;background:${S.color}"></i></div>
       <div class="stats"><div><small>current xp</small><b>${fmtXp(p.x)}</b></div><div><small>${p.next ? `xp to level ${p.L + 1}` : 'maxed'}</small><b>${p.next ? fmtXp(p.toNext) : '🌟 99'}</b></div>
         <div><small>level ${Math.min(MAX_LEVEL, p.L + 1)} at</small><b>${p.next ? fmtXp(p.next) : fmtXp(p.cur)}</b></div><div><small>tool bonus</small><b>+${Math.round(skills.boost(sk) * 100)}% xp${skills.speed(sk) ? ` · +${Math.round(skills.speed(sk) * 100)}% speed` : ''}</b></div></div>
-      ${trainRow(sk)}${note ? `<div class="note">${esc(note)}</div>` : ''}
+      ${perksBox}${nextRw}${trainRow(sk)}${note ? `<div class="note">${esc(note)}</div>` : ''}
       <h4>unlocks${nextIt ? ` · next: ${nextIt.icon} ${esc(nextIt.name)} at ${nextIt.lvl}` : ''}</h4>${un}`;
   }
   const BAG_EM = { worms: '🪱', honey: '🍯', shells: '🐚', firewood: '🪵', acorns: '🌰', caps: '🧢' };
@@ -194,7 +201,7 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
     if (inv.trinkets?.length) chips.push(`🎁 trinkets ×${inv.trinkets.length}`);
     const own = ITEMS.filter((i) => skills.owned(i) && i.lvl > 1).sort((a, b) => a.skill.localeCompare(b.skill) || a.lvl - b.lvl);
     const locked = ITEMS.filter((i) => !skills.owned(i)).sort((a, b) => (a.lvl - skills.level(a.skill)) - (b.lvl - skills.level(b.skill)) || a.lvl - b.lvl).slice(0, 12);
-    const row = (i, lock) => `<div class="it ${lock ? 'lock' : ''}"><span class="ic">${i.icon}</span><div class="tx"><b>${esc(i.name)}</b><small>${SKILLS[i.skill].icon} ${esc(SKILLS[i.skill].name)} · ${esc(i.desc)}</small></div><span class="lk">${lock ? `🔒 ${esc(SKILLS[i.skill].name)} ${i.lvl}` : '✓'}</span></div>`;
+    const row = (i, lock) => `<div class="it ${lock ? 'lock' : ''}"><span class="ic">${i.icon}</span><div class="tx"><b>${esc(i.name)}</b><small>${SKILLS[i.skill].icon} ${esc(SKILLS[i.skill].name)} · ${esc(i.desc)}</small>${i.fx?.fresh ? `<span class="bf">${esc(benefitText(i.fx))}</span>` : ''}</div><span class="lk">${lock ? `🔒 ${esc(SKILLS[i.skill].name)} ${i.lvl}` : '✓'}</span></div>`;
     return `<h4>🎒 Mochi's bag</h4><div class="chips">${chips.join('') ? chips.map((c) => `<span class="chip">${c}</span>`).join('') : '<span class="note">the bag is empty. go dig some worms!</span>'}</div>
       <h4>🧰 tools + gear you unlocked (${own.length})</h4>${own.map((i) => row(i, false)).join('') || '<div class="note">level skills up to unlock tools. your first ones come at levels 5–8.</div>'}
       <h4>🔒 coming up</h4>${locked.map((i) => row(i, true)).join('')}`;

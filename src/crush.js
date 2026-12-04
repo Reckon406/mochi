@@ -190,7 +190,7 @@ export function createCrush(scene, { state, tier = 2 }) {
   // soft glow sprites for night (cheap stand-ins for lights)
   { const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d'); const gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,200,120,1)'); gr.addColorStop(1, 'rgba(255,170,80,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
     const gs = (lx, lz, dy, sc) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 })); s.position.set(lx, gy(lx, lz) + dy, lz); s.scale.setScalar(sc); place.add(s); return s; };
-    const wa = 0.75; winGlow = gs(-1.8 + Math.sin(wa) * 1.0, -1.4 + Math.cos(wa) * 1.0, 0.85, 1.2); lampGlow = gs(-3.0, 2.55, 1.6, 1.4); }
+    const wa = 0.75; winGlow = gs(-1.8 + Math.sin(wa) * 1.0, -1.4 + Math.cos(wa) * 1.0, 0.85, 1.2); lampGlow = gs(-3.0, 2.55, 1.6, 0.7); } /* lamp sprite was 1.4 and bloomed the dock into a huge orange glare */
   // her pottering spots (local): garden, bench, door, bird bath; tagged with what they're about
   const SPOTS = [{ id: 'garden', x: 0.9, z: 0.05, face: Math.PI, tags: ['garden', 'bitterroot', 'balsamroot'] }, { id: 'bench', x: 0.4, z: 2.0, face: 0, sit: true, tags: ['stars'] }, { id: 'door', x: -1.8, z: -0.15, face: 0, tags: [] }, { id: 'birdbath', x: 1.9, z: 1.75, face: Math.PI, tags: ['owls', 'petrels'] }, { id: 'veg', x: 3.0, z: 1.05, face: Math.PI, tags: ['garden', 'cooking'] }];
   const worldSpot = (sp) => { const w = W(sp.x, sp.z); return new THREE.Vector3(w.x, terrainH(w.x, w.z), w.z); };
@@ -315,7 +315,7 @@ export function createCrush(scene, { state, tier = 2 }) {
       if (reactKind === 'shrug') { const u = reactT; pivot.rotation.z = Math.sin(Math.min(1, u / 1.2) * Math.PI) * 0.18; }
       if (reactKind) { reactT += dt; const top = her.position.y + 1.25; const sp = { heart: herHeart, sparkle, ick, shrug }[reactKind] || shrug; sp.position.set(her.position.x, top + Math.min(1, reactT) * 0.35, her.position.z); sp.material.opacity = Math.max(0, 1 - Math.max(0, reactT - 1.6) / 0.6); const k = reactKind === 'heart' ? 0.42 * (1 + 0.25 * Math.sin(Math.min(1, reactT * 3) * Math.PI)) : 0.34; sp.scale.set(k * (sp === shrug || sp === ick ? 256 / 96 : 1), k, 1); if (reactT > 2.2) { herHeart.visible = shrug.visible = sparkle.visible = ick.visible = false; reactKind = ''; pivot.rotation.z = 0; } }
       tag.position.set(her.position.x, her.position.y + 1.02, her.position.z); tag.visible = !reactKind;
-      winM.emissiveIntensity = 0.3 + 1.6 * night; lampM.emissiveIntensity = 0.2 + 2.2 * night; winGlow.material.opacity = 0.85 * night; lampGlow.material.opacity = 0.9 * night;
+      winM.emissiveIntensity = 0.3 + 1.6 * night; lampM.emissiveIntensity = 0.18 + 0.9 * night; winGlow.material.opacity = 0.85 * night; lampGlow.material.opacity = 0.32 * night; /* lamp night used to be 2.2 / sprite 0.9 and blew out into a white square */
       for (const [i, g] of lines.entries()) g.rotation.x = Math.sin(t * 1.6 + i * 1.3) * 0.18;
       // date hearts drift up between them
       if (heartsOn) { spawnT -= dt; if (spawnT < 0) { spawnT = 0.45; const h = hearts.find((q) => q.userData.t > 3); if (h) { h.userData.t = 0; h.userData.x = heartsAt.x + (Math.random() - 0.5) * 0.6; h.userData.z = heartsAt.z + (Math.random() - 0.5) * 0.6; h.userData.ph = Math.random() * 6; h.visible = true; } } }

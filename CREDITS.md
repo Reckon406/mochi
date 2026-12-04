@@ -39,6 +39,7 @@ These were downscaled to 256 px (Medium) and 512 px (High/Ultra), with the sun d
 |---|---|---|---|
 | `day_*.hdr` | Kloofendal 48d Partly Cloudy (Pure Sky) | Greg Zaal, Jarod Guest / Poly Haven | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky |
 | `golden_*.hdr` | Qwantani Late Afternoon (Pure Sky) | Greg Zaal, Jarod Guest / Poly Haven | https://polyhaven.com/a/qwantani_late_afternoon_puresky |
+| `night_512.hdr` | Moonless Golf (512 px, highlights clamped; night image-based light, Dec 2026) | Poly Haven (CC0) | https://polyhaven.com/a/moonless_golf |
 
 ## Ground / bark / wood detail textures (`public/tex/*.webp`, gfx pass 2)
 - Leafy Grass (Charlotte Baglioni)

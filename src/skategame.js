@@ -9,16 +9,17 @@ export const RAMP = { FL: 0.6, R: 1.1, DECK: 1.2, ROT: -0.55 };
 const LH = RAMP.FL + (Math.PI * RAMP.R) / 2; /* half the arc length: centre of the flat -> coping */
 const LANE = -0.55; /* ride a little behind the KICKFLIP ARC sign so it never hides the board */
 /* ── tuning ── */
-export const PHYS = { g: 5.6, fric: 0.045, airMax: 1.35, perfect: 2.5, good: 1.2, miss: 0.86, landKeep: 0.97 };
+export const PHYS = { g: 5.6, fric: 0.045, airMax: 1.35, perfect: 2.5, good: 1.2, miss: 0.95, landKeep: 0.97 };
 export const RUN_SEC = 40;
-export const PUMP_WIN = { lo: 0.22, hi: 0.9, early: 1.35 }; /* transition angle (rad, 0 = flat, pi/2 = vertical): perfect window, then "early" up to here */
+export const PUMP_WIN = { lo: 0.08, hi: 1.2, early: 1.52 }; /* transition angle (rad, 0 = flat, pi/2 = vertical): perfect window, then early/late 'good' up to here. widened so pumping is easier to time */
 export const TRICKS = {
   ollie: { id: 'ollie', name: 'ollie', emoji: '🛹', key: 'Z', base: 120, perTurn: 0, rate: 0 },
   kickflip: { id: 'kickflip', name: 'kickflip', emoji: '🌀', key: 'X', base: 150, perTurn: 300, rate: Math.PI * 2 * 1.7 },
   grab: { id: 'grab', name: '360 grab', emoji: '✋', key: 'C', base: 200, perTurn: 400, rate: Math.PI * 2 * 1.25 },
 };
-export const LEVEL_TOL = 0.5; /* rad off a full turn that still lands clean (~29 deg) */
-export const CATCH = 0.42; /* let go within this of a full turn and Mochi settles it level */
+export const LEVEL_TOL = 0.87; /* rad off a full turn that still lands clean (~50 deg) */
+export const CATCH = 0.75; /* let go within this of a full turn and Mochi settles it level */
+export const WEDGE_DEG = Math.round(LEVEL_TOL * 180 / Math.PI); /* green slice drawn on the landing dial */
 export const XP_BASE = 42; /* skills.js ACTIVITY_XP.skate */
 
 /* pure helpers (also used by the test harness) */
@@ -112,12 +113,22 @@ export function createSkateGame({ scene, camera, controls, dom, mochi, life, ZON
   #skCall .big { display: inline-block; padding: 6px 18px; border-radius: 18px; border: 3px solid #fff; color: #fff; font-size: 26px; font-weight: 900; letter-spacing: .5px; box-shadow: 0 8px 20px rgba(20,40,80,.35); }
   #skCall .sub { display: block; margin-top: 4px; font-size: 14px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
   .skSpd { display: block; width: 78%; height: 7px; margin: 0 auto 5px; border-radius: 6px; background: #ffffff55; overflow: hidden; } .skSpd i { display: block; height: 100%; background: linear-gradient(90deg, #fff8d0, #ffd54a); }
-  #skPump.go { animation: skBlink .35s ease-in-out infinite alternate; } @keyframes skBlink { to { filter: brightness(1.25); } }
-  #skDial { position: absolute; right: 14px; top: calc(70px + env(safe-area-inset-top)); width: 86px; text-align: center; }
-  #skDial .ring { position: relative; width: 74px; height: 74px; margin: 0 auto; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 4px 14px rgba(20,40,80,.3); background: conic-gradient(#3fbf62 0 29deg, #f4fbff 29deg 331deg, #3fbf62 331deg 360deg); }
-  #skDial .nd { position: absolute; left: 50%; top: 6px; width: 6px; height: 31px; margin-left: -3px; border-radius: 3px; background: #1d2a3a; transform-origin: 50% 100%; }
-  #skDial .lb { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 10px; background: #1d2a3acc; color: #fff; font-size: 12px; }
+  #skCue { font-size: 18px; font-weight: 900; }
+  #skPump.go { animation: skBlink .28s ease-in-out infinite alternate; transform: scale(1.05); box-shadow: 0 0 0 7px #9ff0b4, 0 0 22px #3fbf62, 0 8px 20px rgba(20,40,80,.35); }
+  #skPump.go #skCue { font-size: 22px; letter-spacing: .4px; }
+  @keyframes skBlink { to { filter: brightness(1.28); transform: scale(1.09); } }
+  #skPumpCue { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 4; padding: 10px 22px; border: 4px solid #fff; border-radius: 22px; background: #3fbf62; color: #fff; font-size: 28px; font-weight: 900; letter-spacing: .6px; box-shadow: 0 8px 24px rgba(20,80,40,.45), 0 0 0 6px #3fbf6244; pointer-events: none; white-space: nowrap; }
+  #skPumpCue[hidden] { display: none !important; }
+  #skPumpCue.go { animation: skCuePop .3s ease-in-out infinite alternate; }
+  @keyframes skCuePop { to { transform: translate(-50%, -50%) scale(1.08); filter: brightness(1.15); } }
+  #skDial { position: absolute; right: 14px; top: calc(70px + env(safe-area-inset-top)); width: 110px; text-align: center; }
+  #skDial .ring { position: relative; width: 96px; height: 96px; margin: 0 auto; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 4px 14px rgba(20,40,80,.3); background: conic-gradient(#3fbf62 0 var(--skWedge, 50deg), #f4fbff var(--skWedge, 50deg) calc(360deg - var(--skWedge, 50deg)), #3fbf62 calc(360deg - var(--skWedge, 50deg)) 360deg); }
+  #skDial .ring::after { content: ''; position: absolute; left: 50%; top: 7px; width: 8px; height: 12px; margin-left: -4px; border-radius: 2px; background: #3fbf62; box-shadow: 0 0 0 2px #fff; } /* 12-o'clock tick so the target is obvious */
+  #skDial .nd { position: absolute; left: 50%; top: 8px; width: 8px; height: 40px; margin-left: -4px; border-radius: 4px; background: #1d2a3a; transform-origin: 50% 100%; z-index: 1; }
+  #skDial .lb { display: inline-block; margin-top: 6px; padding: 4px 10px; border-radius: 12px; background: #1d2a3acc; color: #fff; font-size: 14px; font-weight: 800; }
   #skDial.ok .lb { background: #3fbf62; } #skDial.bad .lb { background: #d4483c; }
+  #skDial.ok .ring { box-shadow: 0 0 0 6px #3fbf6688, 0 4px 18px rgba(20,80,40,.4); }
+  #skDial.bad .ring { box-shadow: 0 0 0 6px #d4483c66, 0 4px 14px rgba(20,40,80,.3); }
   #skHint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(98px + env(safe-area-inset-bottom)); background: #1d2a3acc; color: #f4fbff; border-radius: 14px; padding: 6px 14px; font-size: 13px; text-align: center; max-width: 92vw; }
   #skBtns { position: absolute; left: 8px; right: 8px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; }
   .skB { flex: 1; max-width: 150px; min-height: 70px; border: 3px solid #f4fbff; border-radius: 20px; font-size: 18px; font-weight: 800; color: #fff; box-shadow: 0 8px 20px rgba(20,40,80,.35); line-height: 1.05; padding: 4px 2px; }
@@ -132,18 +143,20 @@ export function createSkateGame({ scene, camera, controls, dom, mochi, life, ZON
   .skChips { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 0; border-bottom: 1px solid #d5e3ee; } .skChip { background: #e3f3e6; border: 2px solid #3fbf62; border-radius: 12px; padding: 2px 8px; font-size: 12px; } .skChip.bail { background: #fbe4e1; border-color: #d4483c; }
   .skXpLine { font-size: 17px; margin: 8px 0 2px; } .skXpLine b { color: #d9701f; }
   .skRes2 { display: flex; gap: 8px; margin-top: 10px; } .skRes2 .skGo { min-height: 52px; font-size: 17px; } .skRes2 .skGo.alt { background: linear-gradient(#7d8a99, #556271); }
-  @media (max-width: 640px) { #skCall .big { font-size: 22px; } .skB { min-height: 72px; font-size: 16px; } #skHint { bottom: calc(100px + env(safe-area-inset-bottom)); font-size: 12px; } #skDial { right: 8px; } }
+  @media (max-width: 640px) { #skCall .big { font-size: 22px; } .skB { min-height: 72px; font-size: 16px; } #skHint { bottom: calc(100px + env(safe-area-inset-bottom)); font-size: 12px; } #skPumpCue { font-size: 32px; padding: 12px 26px; top: 42%; } #skDial { right: 8px; width: 132px; top: calc(128px + env(safe-area-inset-top)); } #skDial .ring { width: 116px; height: 116px; } #skDial .nd { width: 10px; height: 50px; top: 8px; margin-left: -5px; } #skDial .lb { font-size: 16px; padding: 5px 12px; } }
   `; document.head.appendChild(css);
   const hud = document.createElement('div'); hud.id = 'skateHud'; hud.hidden = true; (document.getElementById('ui') || document.body).appendChild(hud);
   hud.innerHTML = `<div id="skTop"><div class="skPill">🛹 <b class="skT">skate ramp</b> <span id="skLv"></span><span class="skXp"><i id="skXpBar" style="width:0"></i></span></div>
     <div class="skPill"><span class="skStat" id="skTime">⏱ 40</span><span class="skStat" id="skScore">⭐ 0</span></div><button id="skExit" aria-label="leave the skate game" title="leave (Esc)">✕</button></div>
   <div id="skCall" hidden></div>
+  <div id="skPumpCue" hidden>⬇ PUMP NOW</div>
   <div id="skDial" hidden><div class="ring"><div class="nd" id="skNd"></div></div><span class="lb" id="skDl">line it up</span></div>
   <div id="skHint" hidden></div>
   <div id="skBtns" hidden><button class="skB" id="skPump" aria-label="pump"><span class="skSpd"><i id="skSpd" style="width:0"></i></span><span id="skCue">⬇ Pump</span><small>${coarse ? 'or tap the ramp' : 'Space · click'}</small></button><button class="skB" id="skOllie" data-trick="ollie" aria-label="ollie">🛹 Ollie<small>${coarse ? 'tap' : 'Z'}</small></button><button class="skB" id="skFlip" data-trick="kickflip" aria-label="kickflip">🌀 Flip<small>${coarse ? 'hold' : 'hold X'}</small></button><button class="skB" id="skGrab" data-trick="grab" aria-label="grab spin">✋ Grab<small>${coarse ? 'hold' : 'hold C'}</small></button></div>
   <div id="skReady" hidden></div><div id="skRes" hidden></div>`;
   const $ = (id) => hud.querySelector('#' + id);
-  const el = { lv: $('skLv'), xp: $('skXpBar'), time: $('skTime'), score: $('skScore'), call: $('skCall'), dial: $('skDial'), nd: $('skNd'), dl: $('skDl'), hint: $('skHint'), spd: $('skSpd'), cue: $('skCue'), btns: $('skBtns'), pump: $('skPump'), ready: $('skReady'), res: $('skRes') };
+  const el = { lv: $('skLv'), xp: $('skXpBar'), time: $('skTime'), score: $('skScore'), call: $('skCall'), pumpCue: $('skPumpCue'), dial: $('skDial'), nd: $('skNd'), dl: $('skDl'), hint: $('skHint'), spd: $('skSpd'), cue: $('skCue'), btns: $('skBtns'), pump: $('skPump'), ready: $('skReady'), res: $('skRes') };
+  el.dial.style.setProperty('--skWedge', WEDGE_DEG + 'deg');
   const hint = (t) => { el.hint.hidden = !t; if (t && el.hint.textContent !== t) el.hint.textContent = t; };
   function xpBar() { if (!skills) return; const p = skills.progress('agility'); el.lv.textContent = `Agility Lv ${p.L}`; el.xp.style.width = Math.round(p.frac * 100) + '%'; }
   const CALLC = { good: '#3fbf62', great: '#f0a030', bad: '#d4483c', info: '#2a78c8', trick: '#7a45c8' };
@@ -373,10 +386,11 @@ export function createSkateGame({ scene, camera, controls, dom, mochi, life, ZON
     if (G.call && G.t > G.call.until && G.phase !== 'result') { G.call = null; el.call.hidden = true; }
     const ride = G.phase === 'ride';
     const q = ride && !G.air ? pumpQuality(G.u, G.v) : 'off'; const go = q === 'perfect' && !G.pumpLock; el.pump.classList.toggle('go', go); const cue = G.air ? '✈ air!' : go ? '⬇ PUMP NOW' : '⬇ Pump'; if (el.cue.textContent !== cue) el.cue.textContent = cue;
+    el.pumpCue.hidden = !go; el.pumpCue.classList.toggle('go', go);
     if (ride && !el.hint.hidden && (G.t - G.rideT > 7 || G.landed.length)) hint(''); /* the how-to line clears once the run is going */
     el.spd.style.width = Math.round(Math.min(1, (G.air ? PHYS.g * (RAMP.R + G.air.y) + 0.5 * G.air.vy * G.air.vy : energy()) / E_MAX) * 100) + '%';
     const tr = G.trick; el.dial.hidden = !(tr && tr.kind !== 'ollie' && G.air);
-    if (!el.dial.hidden) { const deg = (tr.ang * 180 / Math.PI); el.nd.style.transform = `rotate(${deg % 360}deg)`; const ok = offLevel(tr.ang) <= LEVEL_TOL; el.dial.classList.toggle('ok', ok && !tr.holding); el.dial.classList.toggle('bad', !ok && !tr.holding); const n = turnsOf(tr.ang); el.dl.textContent = tr.holding ? (n ? `${n * 360}°… let go in green` : 'spinning…') : ok ? (n ? `${n * 360}° · level ✓` : 'level ✓') : 'crooked!'; }
+    if (!el.dial.hidden) { const deg = (tr.ang * 180 / Math.PI); el.nd.style.transform = `rotate(${deg % 360}deg)`; const ok = offLevel(tr.ang) <= LEVEL_TOL; el.dial.classList.toggle('ok', ok); el.dial.classList.toggle('bad', !ok && !tr.holding); const n = turnsOf(tr.ang); el.dl.textContent = tr.holding ? (ok ? 'LET GO!' : (n ? `${n * 360}°…` : 'spinning…')) : ok ? (n ? `${n * 360}° · level ✓` : 'level ✓') : 'crooked!'; }
     hudStats();
     stepPuffs(G.frozen ? 0 : dt);
   }

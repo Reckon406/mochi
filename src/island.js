@@ -104,6 +104,21 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
       if (y > 0.2) { c.copy(rock).lerp(new THREE.Color(0xb09c84), 0.5 + 0.5 * Math.sin(y * 6 + noise(th * 5, 0) * 2)); if (snowy) c.lerp(snowC, 0.4); } // the bluff under the lookout
     },
   });
+  // drop the ground under the skate ramp's riding surface so winter snow doesn't poke through the wood
+  // (the half-pipe sits 0.05 below topH at its centre, and the terrain rolls enough to come up through the floor)
+  { const zn = ZONES.find((z) => z.id === 'ramp'); if (zn) {
+    const rx = zn.pos[0], rz = zn.pos[1], yaw = -0.55, c = Math.cos(yaw), s = Math.sin(yaw);
+    const floorY = topH(rx, rz) - 0.05, target = floorY - 0.14;
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const dx = x - rx, dz = z - rz;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      const inset = 1 - Math.max(Math.abs(lx) / 1.72, Math.abs(lz) / 1.55);
+      if (inset > 0 && y > target) pos.setY(i, y + (target - y) * Math.min(1, inset * 3));
+    }
+    pos.needsUpdate = true; g.computeVertexNormals();
+  } }
   const ground = add(world, g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), [0, 0, 0], [0, 0, 0], null, true);
   ground.name = 'ground'; ground.material.userData.pbrGround = true;
 
@@ -319,7 +334,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     sh.lineTo(flatW / 2 + Rr + 0.15, Rr + 0.1); sh.lineTo(flatW / 2 + Rr + 0.15, 0); sh.closePath();
     const eg = new THREE.ExtrudeGeometry(sh, { depth: W * 2, bevelEnabled: false, curveSegments: 16 }); eg.translate(0, 0, -W);
     const wt = woodTex('#d0a36b', 10, false); wt.repeat.set(0.4, 0.4);
-    add(ramp, eg, new THREE.MeshStandardMaterial({ map: wt, roughness: 0.7, color: snowy ? 0xeef2ff : 0xffffff }));
+    add(ramp, eg, new THREE.MeshStandardMaterial({ map: wt, roughness: 0.7, color: 0xffffff })); // bare wood year-round — no winter frost tint on the riding surface
     for (const sx of [-1, 1]) add(ramp, new THREE.CylinderGeometry(0.06, 0.06, W * 2, 10), mat(0xb8c0c8, { metalness: 0.8, roughness: 0.3 }), [sx * (flatW / 2 + Rr), Rr + 0.1, 0], [Math.PI / 2, 0, 0]);
     // stencilled sign + tiny practice board
     { const pk = plank(['KICKFLIP ARC'], { width: 1.0, icon: '🛹', tone: 'blue', seed: 4 }); pk.position.set(0, 0.55, W + 0.03); ramp.add(pk); }
@@ -527,6 +542,8 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   function blocked(x, z) {
     if (Math.hypot(x - POND.x, z - POND.z) < POND.r + 0.5) return true;
     for (const zn of ZONES) { if (zn.id === 'pond' || zn.id === 'cliff' || zn.id === 'beach' || zn.id === 'outmeadow' || zn.id === 'grove') continue; const pad = zn.id === 'shop' ? 3.2 : zn.id === 'dock' || zn.id === 'southdock' ? 3.2 : zn.id === 'meadow' ? 0.7 : zn.id === 'knoll' ? 1.2 : zn.id === 'picnic' ? 1.15 : 1.8; if (Math.hypot(x - zn.pos[0], z - zn.pos[1]) < pad) return true; }
+    // skate ramp is a rotated box; the 1.8 circle misses the ends, where grass would poke through the wood
+    { const zn = ZONES.find((z) => z.id === 'ramp'); if (zn) { const dx = x - zn.pos[0], dz = z - zn.pos[1], c = Math.cos(-0.55), s = Math.sin(-0.55); if (Math.abs(dx * c - dz * s) < 1.95 && Math.abs(dx * s + dz * c) < 1.7) return true; } }
     return false;
   }
 
@@ -676,7 +693,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
       add(dk, new THREE.SphereGeometry(0.025, 6, 5), dm, [0.7, ly + 0.23, lz]);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(dk, new THREE.BoxGeometry(0.018, 0.2, 0.018), dm, [0.7 + sx * 0.078, ly, lz + sz * 0.078]); } const L = new THREE.PointLight(0xffb060, 0, 4.2, 1.8); L.position.set(0.7, 1.4, DOCK.len - 0.3); dk.add(L); lights.push({ l: L, night: 0.8 });
     add(dk, new THREE.CylinderGeometry(0.14, 0.11, 0.24, 10), mat(0x5aa0c8, { metalness: 0.5, roughness: 0.4 }), [-0.5, 0.12, DOCK.len - 0.8]);
-    add(dk, new THREE.CylinderGeometry(0.012, 0.018, 2.2, 4), mat(0x3a2a1a), [-0.7, 0.95, DOCK.len - 1.8], [0, 0, -0.75], null, false); /* leans out over the water, clear of the walkway and the plank underside */
+    add(dk, new THREE.CylinderGeometry(0.012, 0.018, 2.2, 4), mat(0x3a2a1a), [-0.7, 0.95, DOCK.len - 1.8], [0, 0, -0.75], null, false).userData.decorRod = true; /* leans out over the water, clear of the walkway and the plank underside */
     // rowboat tied alongside
     const bt = new THREE.Group(); bt.position.set(DOCK.w / 2 + 0.8, WATER_Y - DOCK.y + 0.05, DOCK.len * 0.6); dk.add(bt);
     add(bt, new THREE.SphereGeometry(0.6, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(0x3f7fb5, { side: THREE.DoubleSide }), [0, 0.25, 0], [0, 0, 0], [0.75, 0.55, 1.9]);
@@ -693,7 +710,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     for (let i = 0; i < n; i++) add(dk, new THREE.BoxGeometry(FISH2.w, 0.07, 0.28), pm, [0, -0.04, 0.16 + i * 0.32], [0, 0, (R0() - 0.5) * 0.03]);
     for (let i = 0; i <= 2; i++) for (const sx of [-1, 1]) add(dk, new THREE.CylinderGeometry(0.07, 0.08, 2.2, 8), mat(0x6b4a33), [sx * (FISH2.w / 2 - 0.04), -0.95, 0.25 + i * (FISH2.len - 0.5) / 2]);
     add(dk, new THREE.CylinderGeometry(0.13, 0.1, 0.22, 10), mat(0x5aa0c8, { metalness: 0.5, roughness: 0.4 }), [-0.38, 0.11, FISH2.len - 0.55]);
-    add(dk, new THREE.CylinderGeometry(0.012, 0.018, 1.8, 4), mat(0x3a2a1a), [-0.4, 0.55, FISH2.len - 0.2], [0.95, 0, 0.08], null, false);
+    add(dk, new THREE.CylinderGeometry(0.012, 0.018, 1.8, 4), mat(0x3a2a1a), [-0.4, 0.55, FISH2.len - 0.2], [0.95, 0, 0.08], null, false).userData.decorRod = true;
     add(dk, new THREE.DodecahedronGeometry(0.22, 1), mat(0x9a948e), [0.55, 0.05, 0.15], [0.3, 0.5, 0.2], [1, 0.65, 1]).userData.real = 'rock';
     add(dk, new THREE.DodecahedronGeometry(0.16, 0), mat(0x8e8a84), [0.72, 0.02, 0.45], [0.2, 0.8, 0.1], [1, 0.7, 1]).userData.real = 'rock';
     const sx = FISH2.x0 - FISH2.dz * 1.1, sz = FISH2.z0 + FISH2.dx * 1.1;

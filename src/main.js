@@ -26,6 +26,7 @@ import { ZONES, matchZone, groundY, onIslet, BRIDGE, bridgeParam, OBSTACLES, CLI
 import { createBlobShadows } from './blobs.js';
 import { buildUI } from './ui.js';
 import { createWalk, walkH } from './controls.js';
+import { createDevFly } from './devfly.js';
 import { seasonOf, calendar } from './season.js';
 import { buildFeatures } from './features.js';
 import { buildWishes, applyWishBuilt } from './wishes.js';
@@ -43,6 +44,7 @@ import { createLife } from './life.js';
 import { createFishGame } from './fishgame.js';
 import { createCookGame } from './cookgame.js';
 import { createSkateGame } from './skategame.js';
+import { createNightGen } from './nightgen.js';
 import { createSkills } from './skills.js';
 import { createSkillsUI } from './skillsui.js';
 import { createTrainer } from './skilltrain.js';
@@ -242,7 +244,7 @@ async function init() {
   let life = null; // activity engine (created once music/ui exist)
   let skillsUI = null, trainer = null;
   const skills = createSkills({ mult: Math.max(1, +params.get('xpx') || 1) }); /* RuneScape-style skills: local to this visitor, saved in their browser */
-  let cookGame = null, skateGame = null; const miniOn = () => !!(fishGame?.on || cookGame?.on || skateGame?.on); let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
+  let cookGame = null, skateGame = null, gen = null; const gameOn = () => !!(fishGame?.on || cookGame?.on || skateGame?.on); const miniOn = () => gameOn() || !!gen?.runOn; let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
   const brain = { zone: favored, path: [], wait: 3, speed: 2.1, heading: 0, busy: 0 };
   // the world gets to him (Pino-style): weather + mood nudge how he moves and where he goes
   const moodS = String(state.mood || '').toLowerCase();
@@ -253,6 +255,7 @@ async function init() {
   };
   Object.assign(mochi.mods, { cold: feel.cold, wet: feel.wet, wind: feel.wind, perk: Math.max(0, feel.perk), tired: /tired|sleepy|drowsy|exhaust/.test(moodS) ? 1 : 0 });
   brain.speed *= (1 - 0.15 * feel.cold) * (feel.wet > 0.8 ? 1.15 : 1) * (feel.perk < 0 ? 0.8 : 1);
+  { const baseSpeed = brain.speed; const applyRun = () => { brain.speed = baseSpeed * (1 + Math.min(0.5, skills.perk('run') || 0)); }; applyRun(); skills.on('change', applyRun); } // Agility levels: Mochi walks faster
   const hopRate = Math.max(0.03, 0.12 * (1 - 0.6 * feel.cold) * (1 - 0.4 * feel.wet) * (1 + 0.8 * feel.perk));
   const shelter = feel.wet > 0.5 || weather.heavy ? ['hut', 'shop'] : feel.cold > 0.6 ? ['campfire', 'hut'] : null;
   const sp = favored.spot; mochi.root.position.set(sp[0], groundY(sp[0], sp[1]), sp[1]);
@@ -339,12 +342,14 @@ async function init() {
   });
   // ── walk mode (WASD + mouse look); orbit/follow come back when it's off ──
   const walk = createWalk({ camera, dom: renderer.domElement, isOpen: () => !document.getElementById('lightbox')?.hidden,
-    sens: () => settings.get().lookSens, showHint: () => settings.get().walkHint, onStep: () => music.sfx('step'), onInteract: () => interactNear(),
+    sens: () => settings.get().lookSens, showHint: () => settings.get().walkHint, onStep: () => music.sfx('step'), onInteract: () => interactNear(), speedMul: () => 1 + Math.min(0.5, skills.perk('run') || 0), wadeBonus: () => Math.min(0.45, skills.perk('wade') || 0),
     onChange: (on) => {
       ui.setWalk(on); controls.enabled = !on; controls.autoRotate = false; lastInteract = performance.now();
       if (on) { follow = false; ui.setFollow(false); }
       else { const d = new THREE.Vector3(); camera.getWorldDirection(d); d.y = Math.max(d.y, -0.35); controls.target.copy(camera.position).addScaledVector(d.normalize(), 7); clampTarget(); camera.up.set(0, 1, 0); controls.update(); }
     } });
+  // private dev fly-cam: exists only with ?dev=1 (no UI, listeners or DOM otherwise)
+  const devfly = params.get('dev') === '1' ? createDevFly({ camera, dom: renderer.domElement, controls, canEnter: () => !miniOn(), startOn: false, onChange: (on) => { lastInteract = performance.now(); if (!on && !walk.on) { camera.up.set(0, 1, 0); controls.update(); } } }) : null;
   ui.setActiveZone(favored.id); ui.setFollow(follow);
 
   // ── life: activities, inventory, garden, fishing, laptop (Pino-style chains) ──
@@ -382,7 +387,7 @@ async function init() {
       // same event Mochi's own visitor-triggered fishing sends: the brain counts the catch (keeps keepable fish) and the worm. A released keepable fish is
       // skipped because the worker would bucket it anyway (its 'fish' rule keeps every keepable species)
       if (c && (c.kept || !c.keepable)) try { brainLink?.event('fish', { species: c.species, inches: c.inches, bait: !!c.wormUsed }); } catch (e) { /* offline is fine */ } } }); } catch (e) { console.warn('fishing game failed', e); }
-  try { trainer = createTrainer({ life, features, sky, ZONES, planTo, say: (s, d) => say(s, d), isBusy: () => miniOn() });
+  try { trainer = createTrainer({ life, features, sky, ZONES, planTo, say: (s, d) => say(s, d), isBusy: () => miniOn(), getGen: () => gen });
     skillsUI = createSkillsUI({ skills, trainer, life, say: (s, d) => say(s, d), music, mochi, sfx: (k) => music.sfx(k) });
     if (params.get('skills') === '1') setTimeout(() => skillsUI.open(), 500); } catch (e) { console.warn('skills ui failed', e); }
   try { cookGame = createCookGame({ scene, camera, controls, dom: renderer.domElement, mochi, life, ZONES, music, walk, skills, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches,
@@ -391,6 +396,11 @@ async function init() {
   try { skateGame = createSkateGame({ scene, camera, controls, dom: renderer.domElement, mochi, life, ZONES, music, walk, skills, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches,
     onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
     onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; } }); } catch (e) { console.warn('skate game failed', e); }
+  if (params.get('nightgen') !== '0') try { gen = createNightGen({ scene, camera, mochi, walk, skills, say: (s, d) => say(s, d), music, sky, controls, params, tier: Q.tier ?? 2, lite, isMobile,
+    avoid: (a, b) => avoid(new THREE.Vector2(a.x, a.z ?? a.y), new THREE.Vector2(b.x, b.z ?? b.y)), miniOn: gameOn, isBusy: () => !!(life?.current && life.current.user) || !!wild.lock,
+    onRunStart: () => { trainerBusyCancel(); if (walk.on) { /* you keep walking; Mochi goes alone */ } brain.path = []; brain.busy = 0; life?.cancel?.(); },
+    onRunEnd: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; brain.path = []; } }); } catch (e) { console.warn('night generator failed', e); }
+  function trainerBusyCancel() { /* a running training session keeps going; nothing to cancel */ }
   if (params.get('cook')) setTimeout(() => cookGame?.start(), 300);
   if (params.get('skate')) setTimeout(() => skateGame?.start(), 300);
   if (params.get('fish')) setTimeout(() => fishGame?.start(params.get('fish')), 300);
@@ -448,7 +458,7 @@ async function init() {
   const envMaps = {}; let envInfo = null;
   if ((Q.tier ?? 2) >= 1 && params.get('hdri') !== '0') {
     const res = (Q.tier ?? 2) >= 2 ? 512 : 256; const pm = new THREE.PMREMGenerator(renderer); const hl = new HDRLoader(); const base = import.meta.env.BASE_URL || './';
-    Promise.all(['day', 'golden'].map((n) => hl.loadAsync(`${base}hdri/${n}_${res}.hdr`).then((tx) => { envMaps[n] = pm.fromEquirectangular(tx).texture; tx.dispose(); })))
+    Promise.all(['day', 'golden', ...(params.get('nightgen') === '0' ? [] : ['night'])].map((n) => hl.loadAsync(`${base}hdri/${n === 'night' ? 'night_512' : `${n}_${res}`}.hdr`).then((tx) => { envMaps[n] = pm.fromEquirectangular(tx).texture; tx.dispose(); })))
       .then(() => { pm.dispose(); envInfo = { res }; skyTimer = 0; }).catch((e) => console.warn('hdri failed', e));
   }
   function applyEnv() {
@@ -457,6 +467,8 @@ async function init() {
     scene.environmentIntensity = Math.max(0.04, day * (0.62 - weather.cloudiness * 0.22) * (weather.rain || weather.snow ? 0.8 : 1));
     const a = Math.atan2(st.lightDir.z, st.lightDir.x); scene.environmentRotation.y = a - (scene.environment === envMaps.golden ? 0.63 : 0.6);
     sky.hemi.intensity *= 1 - 0.35 * day; // the HDRI now carries part of the sky fill
+    if (envMaps.night && st.night > 0.02) { /* night: a moonless-sky HDRI (CC0, Poly Haven) gives the shadows a cool bounce instead of black. nightEye (Astronomy) brightens it */
+      if (st.night > 0.5) scene.environment = envMaps.night; scene.environmentIntensity = Math.max(scene.environmentIntensity, st.night * 0.5 * (1 + Math.min(0.5, skills.perk('nightEye') || 0))); }
   }
   // ── real pass: CC0 glTF trees / rocks / logs / fire pit (Medium+, ?real=0 to compare) ──
   let realInfo = null;
@@ -536,6 +548,7 @@ async function init() {
     try { frameBody(); } catch (e) { console.warn('frame error (skipped)', e); }
     if (!raf && !paused && !document.hidden) raf = requestAnimationFrame(frame);
   }
+  const _devC = new THREE.Vector3();
   const _sunV = new THREE.Vector3(), _sunF = new THREE.Vector3();
   function frameBody() {
     const now = performance.now(); const dt = Math.min((now - lastNow) / 1000, 0.05); lastNow = now; t += dt; ENV.uTime.value = t;
@@ -550,7 +563,7 @@ async function init() {
     ENV.uRim.value = night; updateSigns(night); details.update(sky);
     if (features.lanternLight) features.lanternLight.intensity = night * 2.4; { const w = 0.4 + ENV.uWind.value * 2; if (features.sock) features.sock.rotation.y = Math.sin(t * 1.7) * 0.45 * w; if (features.flag) features.flag.rotation.y = Math.sin(t * 3.1) * 0.35 * w; if (features.pulley) features.pulley.rotation.z = Math.sin(t * 1.3) * 0.06 * w; }
     // tight shadow box that follows what you're looking at (crisper, softer-edged shadows)
-    { const c = walk.on ? camera.position : follow ? mochi.root.position : controls.target; const hiS = (Q.tier ?? 0) >= 2; const span = walk.on || follow ? (hiS ? 13 : 15) : THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * (hiS ? 0.4 : 0.45), hiS ? 13 : 14, 46);
+    { const c = devfly?.on ? _devC.copy(camera.getWorldDirection(_devC).multiplyScalar(18)).add(camera.position).setY(0) : walk.on ? camera.position : follow ? mochi.root.position : controls.target; const hiS = (Q.tier ?? 0) >= 2; const span = devfly?.on ? THREE.MathUtils.clamp(camera.position.y * 0.5 + 14, 14, 46) : walk.on || follow ? (hiS ? 13 : 15) : THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * (hiS ? 0.4 : 0.45), hiS ? 13 : 14, 46);
       const sc = sun.shadow.camera; if (sc.right !== span) { sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.updateProjectionMatrix(); }
       const tex = (2 * span) / sun.shadow.mapSize.x;
       // bias + softness scale with the texel size: no acne when the box is wide, no peter-panning when it's tight; ~constant world-space penumbra
@@ -570,6 +583,7 @@ async function init() {
     if (fishGame?.on || cookGame?.on || skateGame?.on) { const gm = fishGame?.on ? fishGame : cookGame?.on ? cookGame : skateGame; // 🎣 player fishing: the game parks + poses Mochi at the station
       gm.update(dt, t); brain.path = []; brain.wait = Math.max(brain.wait, 2); const want = gm.face ?? brain.heading; let dh = want - brain.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); brain.heading += dh * Math.min(1, dt * 6);
     }
+    else if (gen?.runOn) { gen.heading = brain.heading; const r = gen.drive(dt, t, brain.speed); brain.heading = r.heading; moving = r.moving; brain.path = []; brain.wait = Math.max(brain.wait, 2); if (life.current) life.cancel(); } // 🪵 Mochi's wood run (nightgen.js)
     else if (WL) { // wildlife standoff: stop, face it, watch nervously
       if (life.current) life.cancel(); brain.path = [];
       let dh = WL.face - brain.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); brain.heading += dh * Math.min(1, dt * 4); brain.wait = Math.max(brain.wait, 4); brain.acted = true;
@@ -599,13 +613,13 @@ async function init() {
     }
     if (!life.current) life.update(dt, t);
     trainer?.update(dt);
-    { const ry = life.rideY, mp = mochi.root.position; mp.y = fishGame?.on && fishGame.y != null ? fishGame.y : (ry ? ry(mp.x, mp.z) : groundY(mp.x, mp.z)) + life.lift; }
+    { const ry = life.rideY, mp = mochi.root.position; mp.y = fishGame?.on && fishGame.y != null ? fishGame.y : gen?.runOn ? (walkH(mp.x, mp.z) ?? groundY(mp.x, mp.z)) : (ry ? ry(mp.x, mp.z) : groundY(mp.x, mp.z)) + life.lift; }
     mochi.root.rotation.y = brain.heading;
     if (skateGame?.on) skateGame.pose(); // 🛹 on the board: the skate game owns Mochi's position + lean while it runs
     if (features.plane?.applyPilot(mochi.root, brain)) { /* seated in the cockpit: pose already applied */ }
     mochi.update(dt, moving); extras?.update(dt); nightSky?.update(t, dt, sky.state.night || 0, camera);
     squirrel.update(dt); elk.update(dt, t); blobs?.update();
-    island.update(t, dt, night); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
+    island.update(t, dt, night); gen?.update(dt, t, night, (v) => { if (walk.on) v.copy(camera.position); else v.copy(controls.target); }); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
     for (const g of glow) g.m.emissiveIntensity = g.day + (g.night - g.day) * night;
     if (lifeDirty && document.querySelector('#pane-life')) { lifeDirty = 0; ui.renderLife(lifeHtml()); }
     promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn && !cookGame?.walkupOn && !skateGame?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
@@ -620,7 +634,9 @@ async function init() {
       const by = (-head.y * 0.5 + 0.5) * innerHeight; const minY = (innerWidth > 640 ? 52 : 70) + bubbleEl.offsetHeight; if (by < minY) bubbleEl.style.transform = `translate(${(head.x * 0.5 + 0.5) * innerWidth}px, ${minY}px) translate(-50%, -100%)`; }
 
     // camera
-    if (walk.on) walk.update(dt);
+    if (devfly?.on && miniOn()) devfly.set(false);
+    if (devfly?.on) devfly.update(dt);
+    else if (walk.on) { walk.update(dt); gen?.afterWalk?.(); }
     else {
       if (follow && features.plane?.piloting) {
         const c = features.plane.followCam();
@@ -647,8 +663,9 @@ async function init() {
     raf = requestAnimationFrame(frame);
   }
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
+  if (devfly) devfly.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { fishGame, cookGame, skateGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { gen, devfly, fishGame, cookGame, skateGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {

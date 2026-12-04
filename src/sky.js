@@ -31,6 +31,18 @@ export function sunPosition(date, lat = DARBY.lat, lon = DARBY.lon) {
 // az from north clockwise -> world dir (north = -z, east = +x)
 export function dirFromAltAz(alt, az) { return new THREE.Vector3(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)); }
 
+// J2000 RA (hours) / Dec (degrees) -> altitude, azimuth (radians) as seen from Darby
+export const STAR_R = 3500;
+export function altAz(raH, decD, date, lat = DARBY.lat, lon = DARBY.lon) {
+  const rad = Math.PI / 180;
+  const d = date.getTime() / 86400000 - 10957.5;
+  const gmst = ((18.697374558 + 24.06570982441908 * d) % 24 + 24) % 24;
+  const ha = (gmst * 15 + lon - raH * 15) * rad, dec = decD * rad, la = lat * rad;
+  const alt = Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha));
+  const az = Math.atan2(-Math.sin(ha), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(ha));
+  return [alt, az];
+}
+
 const skyVert = `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.); gl_Position = p; }`;
 const skyFrag = `
 uniform vec3 uZenith, uHorizon, uGround, uSunDir, uSunColor, uMoonDir; uniform float uNight, uCloudy, uTime, uGolden;
@@ -129,21 +141,39 @@ export function createSky(scene, { hour = null, cloudy = 0, storm = 0, hq = fals
   const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 24), new THREE.ShaderMaterial({ uniforms, defines: hq ? { HQ: 1 } : {}, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false }));
   dome.renderOrder = -1; dome.frustumCulled = false; scene.add(dome);
 
-  // stars
+  // field stars: real RA/Dec on the same Darby sky as the constellations (no independent spin)
   let sg_tw;
-  const r = rng(77); const N = 1800; const sp = new Float32Array(N * 3); const sc = new Float32Array(N * 3);
+  const r = rng(77); const N = 2400; const sp = new Float32Array(N * 3); const sc = new Float32Array(N * 3);
+  const sRA = new Float32Array(N), sDec = new Float32Array(N), sVis = new Float32Array(N);
+  // dec > -44°: never-rising stars from Darby stay out, so the up-sky stays about as dense as before
   for (let i = 0; i < N; i++) {
-    const u = r() * 2 - 1, th = r() * 6.283; const y = Math.abs(u) * 0.95 + 0.03; const rr = Math.sqrt(1 - y * y);
-    sp.set([Math.cos(th) * rr * 3500, y * 3500, Math.sin(th) * rr * 3500], i * 3);
-    const b = 0.5 + r() * 1.8; const warm = r(); sc.set([b * (warm > 0.8 ? 1.2 : 0.9), b * 0.95, b * (warm < 0.3 ? 1.3 : 1.0)], i * 3);
+    sRA[i] = r() * 24;
+    const sinDec = -Math.sin(44 * Math.PI / 180) + r() * (1 + Math.sin(44 * Math.PI / 180));
+    sDec[i] = Math.asin(Math.min(1, Math.max(-1, sinDec))) * 180 / Math.PI;
+    const b = 0.32 + Math.pow(r(), 2.4) * 1.35; const warm = r();
+    sc.set([b * (warm > 0.8 ? 1.2 : 0.9), b * 0.95, b * (warm < 0.3 ? 1.3 : 1.0)], i * 3);
   }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
   const tw = new Float32Array(N); for (let i = 0; i < N; i++) tw[i] = r() * 6.28; sg_tw = tw;
   const starMat = new THREE.ShaderMaterial({ uniforms: { uTime: ENV.uTime, opacity: { value: 0 } }, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec3 color; attribute float tw; uniform float uTime; varying vec3 vC; varying float vT; void main(){ vC = color; vT = 0.65 + 0.35 * sin(uTime * (1.5 + fract(tw) * 2.5) + tw * 7.0); vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = (1.4 + length(color) * 0.9) * ${window.devicePixelRatio > 1.5 ? '1.5' : '1.0'}; }`,
+    vertexShader: `attribute vec3 color; attribute float tw; attribute float vis; uniform float uTime; varying vec3 vC; varying float vT; void main(){ vC = color; vT = (0.65 + 0.35 * sin(uTime * (1.5 + fract(tw) * 2.5) + tw * 7.0)) * vis; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = (1.4 + length(color) * 0.9) * vis * ${window.devicePixelRatio > 1.5 ? '1.5' : '1.0'}; }`,
     fragmentShader: `uniform float opacity; varying vec3 vC; varying float vT; void main(){ vec2 c = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(c)); gl_FragColor = vec4(vC * vT * a, a * opacity); }` });
   Object.defineProperty(starMat, 'opacity', { get() { return this.uniforms.opacity.value; }, set(v) { if (this.uniforms) this.uniforms.opacity.value = v; } });
-  sg.setAttribute('tw', new THREE.BufferAttribute(sg_tw, 1)); const stars = new THREE.Points(sg, starMat); stars.frustumCulled = false; scene.add(stars);
+  sg.setAttribute('tw', new THREE.BufferAttribute(sg_tw, 1));
+  sg.setAttribute('vis', new THREE.BufferAttribute(sVis, 1));
+  const stars = new THREE.Points(sg, starMat); stars.frustumCulled = false; scene.add(stars);
+  const _sd = new THREE.Vector3();
+  function placeFieldStars(date) {
+    for (let i = 0; i < N; i++) {
+      const [alt, az] = altAz(sRA[i], sDec[i], date);
+      const vis = alt < 0 ? 0 : Math.min(1, alt / 0.06);
+      sVis[i] = vis;
+      _sd.set(Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)).multiplyScalar(STAR_R);
+      sp.set([_sd.x, _sd.y, _sd.z], i * 3);
+    }
+    sg.attributes.position.needsUpdate = true; sg.attributes.vis.needsUpdate = true;
+  }
+  placeFieldStars(darbyInstant(hour));
 
   const sun = new THREE.DirectionalLight(0xffffff, 3);
   sun.castShadow = true;
@@ -190,7 +220,7 @@ export function createSky(scene, { hour = null, cloudy = 0, storm = 0, hq = fals
     if (dawnFog > 0.02) state.fogColor.lerp(new THREE.Color(0xd8e4ee), dawnFog * 0.55);
     state.sunDir.copy(dir);
     state.dayLight = 1 - night;
-    stars.rotation.y = time * 0.002;
+    placeFieldStars(date);
   }
   return { dome, stars, sun, hemi, state, update, uniforms };
 }

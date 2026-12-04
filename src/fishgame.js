@@ -99,10 +99,45 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   bob.visible = false; scene.add(bob);
   const LN = 14; const lineGeo = new THREE.BufferGeometry(); lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LN * 3), 3));
   const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf6f2e6, transparent: true, opacity: 0.85 })); line.frustumCulled = false; line.visible = false; scene.add(line);
-  const aim = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.42, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85, depthWrite: false })); aim.visible = false; scene.add(aim);
+  // cast target: a bright reticle (ring + cross + beam) shows where the bait will land, plus a dotted path out to max range. visible while idle AND charging,
+  // moves with the aim and the charge power. Orange/yellow + a vertical beam so it never reads like the big white splash-zone rings.
+  const aim = new THREE.Group(); aim.name = 'cast-target'; aim.visible = false; scene.add(aim);
+  const tgtMat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide });
+  const tgt = { ring: new THREE.Mesh(new THREE.RingGeometry(0.44, 0.66, 32).rotateX(-Math.PI / 2), tgtMat(0xffc83a)), core: new THREE.Mesh(new THREE.CircleGeometry(0.11, 14).rotateX(-Math.PI / 2), tgtMat(0xffffff)), cross: [], beam: null, dots: [] };
+  aim.add(tgt.ring, tgt.core);
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.3).rotateX(-Math.PI / 2), tgtMat(0xffc83a)); const a = i * Math.PI / 2; m.position.set(Math.sin(a) * 0.78, 0, Math.cos(a) * 0.78); m.rotation.y = -a; aim.add(m); tgt.cross.push(m); }
+  tgt.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6, 1, true), tgtMat(0xfff0b0, 0.7)); tgt.beam.position.y = 0.75; aim.add(tgt.beam);
+  tgt.ring.renderOrder = tgt.core.renderOrder = tgt.beam.renderOrder = 999; tgt.cross.forEach((m) => { m.renderOrder = 999; });
+  const dotGroup = new THREE.Group(); dotGroup.name = 'cast-path'; dotGroup.visible = false; scene.add(dotGroup);
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.1, 10).rotateX(-Math.PI / 2), tgtMat(0xffe08a, 0.7)); m.renderOrder = 998; dotGroup.add(m); tgt.dots.push(m); }
+  const _tc = new THREE.Color();
+  function updateTarget(t) {
+    const show = G.on && !G.paused && (G.phase === 'idle' || G.phase === 'charge') && !G.card && !el.j.innerHTML && !el.choose.innerHTML && !el.shop.innerHTML;
+    aim.visible = show; dotGroup.visible = show;
+    const bubbleEl = document.querySelector('#bubbles .bubble');
+    if (!show) { if (bubbleEl?._fg) { bubbleEl.style.opacity = ''; bubbleEl._fg = false; } for (const tg of tagEls) if (tg._fg) { tg.style.opacity = ''; tg._fg = false; } return; }
+    const charging = G.phase === 'charge', pw = charging ? (G.fixedPow ?? G.power) : 0.55, m = M();
+    const to = landing(pw), ok = isWater(to.x, to.z); to.y = WATER_Y + 0.05; aim.position.copy(to);
+    const dcam = camera.position.distanceTo(to), sc = THREE.MathUtils.clamp(dcam / 5, 1, 3.2) * (charging ? 1 + Math.sin(t * 14) * 0.06 : 1 + Math.sin(t * 4) * 0.08); aim.scale.setScalar(sc);
+    { /* the spot labels + Mochi's speech bubble are HTML and can sit right on the target: fade whatever overlaps the ring so it always reads (labels/bubbles are untouched outside fishing) */
+      _v.copy(to).project(camera); const cx = (_v.x * 0.5 + 0.5) * innerWidth, cy = (-_v.y * 0.5 + 0.5) * innerHeight;
+      _v.copy(to).addScaledVector(_f.setFromMatrixColumn(camera.matrixWorld, 0), 0.75 * sc).project(camera); const rr = Math.max(34, Math.abs((_v.x * 0.5 + 0.5) * innerWidth - cx)) + 16;
+      const hit = (node) => { if (!node) return false; const b = node.getBoundingClientRect(); return b.width > 0 && b.right > cx - rr && b.left < cx + rr && b.bottom > cy - rr * 0.8 - 40 && b.top < cy + rr * 0.8; };
+      if (bubbleEl) { const h = hit(bubbleEl); bubbleEl.style.opacity = h ? '0.08' : ''; bubbleEl._fg = h; }
+      for (const tg of tagEls) { const h = !tg.hidden && hit(tg); tg.style.opacity = h ? '0.1' : ''; tg._fg = h; } }
+    _tc.set(ok ? 0xffc83a : 0xff5a4a); tgt.ring.material.color.copy(_tc); tgt.cross.forEach((x) => x.material.color.copy(_tc));
+    tgt.ring.material.opacity = charging ? 1 : 0.8; tgt.beam.material.opacity = charging ? 0.8 : 0.5; { const bh = charging ? 1.1 : 0.7; tgt.beam.scale.set(1, bh / (1.5 * sc), 1); tgt.beam.position.y = bh / 2 / sc; } tgt.ring.rotation.y = t * (charging ? 2.4 : 0.6);
+    const y = G.aimYaw, sx = Math.sin(y), cz = Math.cos(y), d0 = castDist(0), d1 = castDist(1);
+    tgt.dots.forEach((dm, i) => { const u = i / (tgt.dots.length - 1), d = d0 + (d1 - d0) * u; const x = m.x + sx * d, z = m.z + cz * d;
+      dm.position.set(x, WATER_Y + 0.05, z); dm.scale.setScalar(THREE.MathUtils.clamp(camera.position.distanceTo(dm.position) / 8, 0.9, 2.2));
+      const w = isWater(x, z); dm.material.color.set(w ? 0xffe08a : 0xff6a5a); dm.material.opacity = (charging ? (u <= pw + 0.04 ? 0.9 : 0.3) : 0.65) * (Math.abs(u - pw) < 0.07 ? 0 : 1); });
+  }
   const fxRings = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; m.userData.t = 9; scene.add(m); fxRings.push(m); }
   const wake = []; for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; m.userData.t = 9; scene.add(m); wake.push(m); }
   const ripple = (x, z, s = 0.5, col) => { const m = fxRings.find((r) => r.userData.t > 1) || fxRings[0]; m.position.set(x, WATER_Y + 0.035, z); m.userData = { t: 0, s }; if (col) m.material.color.set(col); else m.material.color.set(0xffffff); m.visible = true; };
+  // the dock/perch decoration rods lean right across the camera while you fish (huge black bars): hide them for the mode
+  let decorRods = null;
+  const setDecor = (v) => { if (!decorRods) { decorRods = []; scene.traverse((o) => { if (o.userData?.decorRod) decorRods.push(o); }); } decorRods.forEach((o) => { o.visible = v; }); };
   let wakeAcc = 0;
   const spawnWake = (x, z, s = 0.9) => { const m = wake.find((r) => r.userData.t > 1) || wake[0]; m.position.set(x, WATER_Y + 0.045, z); m.userData = { t: 0, s }; m.material.color.set(0xffffff); m.visible = true; };
 
@@ -117,7 +152,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   const crank = new THREE.Group(); crank.position.x = 0.045; reel.add(crank);
   { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.13, 0.018), metal); arm.position.y = 0.05; crank.add(arm); const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.04, 8), wrapMat); knob.rotation.z = Math.PI / 2; knob.position.set(0.025, 0.11, 0); crank.add(knob); }
   const segs = []; { let parent = rodRoot, y0 = 0.07;
-    for (let i = 0; i < ROD_SEG; i++) { const r0 = 0.024 - i * 0.0026, r1 = r0 - 0.0026; const g = new THREE.Group(); g.position.y = i ? SEG_L : y0; parent.add(g);
+    for (let i = 0; i < ROD_SEG; i++) { const r0 = 0.03 - i * 0.0032, r1 = r0 - 0.0032; const g = new THREE.Group(); g.position.y = i ? SEG_L : y0; parent.add(g);
       const m = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(0.006, r1), Math.max(0.007, r0), SEG_L, 6), rodMat); m.position.y = SEG_L / 2; g.add(m);
       if (i % 2 === 1) { const w = new THREE.Mesh(new THREE.TorusGeometry(Math.max(0.012, r0 + 0.006), 0.004, 4, 8), wrapMat); w.rotation.x = Math.PI / 2; w.position.y = SEG_L * 0.9; g.add(w); }
       segs.push(g); parent = g; } }
@@ -130,7 +165,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     const wantF = 0.08 + (G.phase === 'fight' ? 0.14 + ten * 0.007 : G.phase === 'retrieve' ? 0.18 : G.phase === 'charge' ? 0.2 : 0);
     const wantL = (F ? THREE.MathUtils.clamp(F.lat * 0.22, -0.7, 0.7) * (0.45 + ten / 100) : 0) + steer * 0.55;
     rodView.bendF += (wantF - rodView.bendF) * Math.min(1, dt * 8); rodView.bendL += (wantL - rodView.bendL) * Math.min(1, dt * 8);
-    rodRoot.position.set(-steer * 0.3, 0, 0);
+    rodRoot.scale.setScalar(1.25); rodRoot.position.set(-steer * 0.3, 0, 0);
     rodRoot.rotation.set(0.92 - rodView.bendF * 0.28, rodView.yaw, steer * 0.9);
     for (let i = 0; i < ROD_SEG; i++) { const k = (i + 1) / ROD_SEG; segs[i].rotation.set(rodView.bendF * k * 0.48, 0, -rodView.bendL * k * 0.7); }
     if (input.reelOn && (G.phase === 'fight' || G.phase === 'retrieve')) rodView.crank -= dt * (F?.tired ? 16 : 9) * (REEL_MUL[gear.reel - 1] || 1); crank.rotation.x = rodView.crank;
@@ -139,6 +174,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
 
   // ── the hooked fish, visible thrashing at the surface ──
   let fishVis = null; let fishVisKey = '';
+  const fishHalo = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe8f6ff, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false })); fishHalo.visible = false; fishHalo.scale.set(1.6, 1, 1.1); scene.add(fishHalo);
   const fishArrow = document.createElement('div');
 
   // ── state ──
@@ -174,7 +210,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   #fishHud .grp { display: flex; gap: 6px; flex-wrap: wrap; }
   #fishHud.busy #fgTop .grp:first-child, #fishHud.busy #fgBaits { opacity: .35; pointer-events: none; }
   #fishHud.fighting #fgTop { display: none; }
-  @media (max-width: 520px) { #fishHud .long { display: none; } #fishHud button { padding: 7px 10px; font-size: 12px; } }
+  @media (max-width: 520px) { #fishHud .long { display: none; } #fishHud button { padding: 7px 10px; font-size: 12px; } #fishHud #fgBaits .lbl { display: none; } #fishHud #fgBaits button { padding: 6px 9px; } }
   #fishHud .lbl { pointer-events: none; align-self: center; background: #2a1a10aa; color: #fff8ec; border-radius: 99px; padding: 4px 9px; font-size: 11px; }
   #fishHud .hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--fgHintB, 150px) + env(safe-area-inset-bottom)); background: #2a1a10c8; color: #fff8ec; padding: 6px 12px; border-radius: 12px; font-size: 13px; text-align: center; max-width: 90vw; }
   #fishHud.fighting { --fgHintB: 196px; }
@@ -212,6 +248,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   #fishHud .fishArrow { position: absolute; transform: translate(-50%, -140%); font-size: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.55)); pointer-events: none; }
   #fishHud .tag { position: absolute; transform: translate(-50%, -100%); background: #fff8ecdd; border-radius: 10px; padding: 4px 8px; font-size: 11px; white-space: nowrap; box-shadow: 0 3px 10px rgba(40,20,5,.2); }
   #fishHud .tag b { display: block; font-size: 12px; }
+  @media (max-width: 520px) { #fishHud .tag { white-space: normal; width: max-content; max-width: 138px; text-align: center; font-size: 10px; padding: 3px 6px; } #fishHud .tag b { font-size: 11px; } #fishHud #fgBaits button { padding: 5px 8px; font-size: 11px; } #fishHud .meter b { gap: 8px; } }
   #fishHud .card, #fishHud .journal, #fishHud .chooser { pointer-events: auto; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, 92vw); background: #fff8ec; border-radius: 22px; padding: 16px; box-shadow: 0 14px 40px rgba(40,20,5,.4); text-align: center; border: 4px solid #e8c88a; }
   #fishHud .chooser h3 { margin: 0 0 4px; } #fishHud .chooser p { margin: 0 0 10px; font-size: 12px; font-weight: 600; }
   #fishHud .chooser button { display: block; width: 100%; margin: 6px 0; border-radius: 14px; text-align: left; padding: 10px 12px; }
@@ -259,11 +296,13 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   const hint = (t) => { if (el.hint.textContent !== t) el.hint.textContent = t; el.hint.hidden = !t; };
   const act = (html, cls = '') => { if (el.act._h !== html + cls) { el.act.innerHTML = html; el.act.className = cls; el.act._h = html + cls; } };
 
+  const placeLevels = () => { const b = document.getElementById('levelsMiniBtn'), t = hud.querySelector('#fgTop'); if (!b || !t) return; if (!G.on) { b.style.top = ''; return; } const r = t.getBoundingClientRect(); if (r.height) b.style.top = `${Math.round(r.bottom + 8)}px`; };
+  addEventListener('resize', () => placeLevels());
   function renderChips() {
     el.stations.innerHTML = Object.entries(STATIONS).map(([k, s]) => `<button data-st="${k}" title="fish from the ${s.name}" class="${G.station === k ? 'on' : ''}" ${s.ok && !s.ok() ? 'disabled' : ''}>${s.icon} ${s.short}</button>`).join('');
     const worms = life?.inv?.worms ?? 0;
     const lockedB = (k) => !!(skills && BAITS[k].gate && !skills.gateOpen(BAITS[k].gate));
-    el.baits.innerHTML = '<span class="lbl">bait</span>' + Object.entries(BAITS).map(([k, b]) => `<button data-bait="${k}" title="${lockedB(k) ? `unlocks at fishing level ${skills.gateLevel(b.gate)}` : b.pred ? 'predators: cast into a splash zone, then reel at a steady pace' : 'peaceful fish: keep the bait still and wait'}" class="${G.bait === k ? 'on' : ''}" ${(k === 'worm' && !worms) || lockedB(k) ? 'disabled' : ''}>${lockedB(k) ? '🔒' : b.icon} ${b.name}${k === 'worm' ? ` ×${worms}` : ''}${lockedB(k) ? ` · lvl ${skills.gateLevel(b.gate)}` : ''}</button>`).join('');
+    el.baits.innerHTML = '<span class="lbl">bait</span>' + Object.entries(BAITS).map(([k, b]) => `<button data-bait="${k}" title="${lockedB(k) ? `unlocks at fishing level ${skills.gateLevel(b.gate)}` : b.pred ? 'predators: cast into a splash zone, then reel at a steady pace' : 'peaceful fish: keep the bait still and wait'}" class="${G.bait === k ? 'on' : ''}" ${(k === 'worm' && !worms) || lockedB(k) ? 'disabled' : ''}>${lockedB(k) ? '🔒' : b.icon} ${lockedB(k) ? `<span class="bn">lvl ${skills.gateLevel(b.gate)}</span>` : b.name}${k === 'worm' ? ` ×${worms}` : ''}</button>`).join('');
   }
   el.stations.addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b && !b.disabled && G.phase === 'idle') goStation(b.dataset.st); });
   el.baits.addEventListener('click', (e) => { const b = e.target.closest('[data-bait]'); if (b && !b.disabled && G.phase === 'idle') { G.bait = b.dataset.bait; G.pickedBait = true; renderChips(); sfx('click'); hint(baitHint()); } });
@@ -272,7 +311,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   $('fgCtl').addEventListener('click', () => openChooser());
   $('fgShop').addEventListener('click', () => toggleShop());
   const baitHint = () => (BAITS[G.bait].pred ? `${BAITS[G.bait].icon} ${BAITS[G.bait].name} = predators: hold anywhere to charge, let go to throw into a splash zone, then reel at a steady pace` : `${BAITS[G.bait].icon} ${BAITS[G.bait].name} = peaceful fish: hold anywhere to charge, let go to throw, then keep still`);
-  const aimHint = () => coarse ? 'drag to aim · hold still anywhere to charge, let go to throw · or use CAST / Space' : 'right-drag to aim · hold left-click anywhere to charge, let go to throw · or use CAST / Space';
+  const aimHint = () => coarse ? '🎯 yellow ring = where it lands · drag to aim · hold to charge, let go to throw' : '🎯 yellow ring = where it lands · right-drag to aim · hold left-click (or Space) to charge, let go to throw';
 
 
   // ── controls ──
@@ -414,10 +453,10 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     const f = new THREE.Vector3(Math.sin(o), 0, Math.cos(o)); const py = k === 'boat' ? WATER_Y + 0.3 : topH(p.x, p.z); const tall = innerHeight > innerWidth;
     controls.target.copy(focus(p, o));
     camera.position.set(p.x, py, p.z).addScaledVector(f, tall ? -5.6 : -4.4).add(new THREE.Vector3(-f.z * 1.3, tall ? 4.4 : 3.1, f.x * 1.3)); controls.update();
-    renderChips(); G.phase = 'idle'; hint(aimHint() + ' · ' + baitHint());
+    renderChips(); G.phase = 'idle'; hint(aimHint() + ' · ' + baitHint()); placeLevels(); requestAnimationFrame(placeLevels);
   }
   function parkBoat() { const c = C(); if (!c) return; Object.assign(c.boatState, { x: c.moor.x, z: c.moor.z, yaw: c.yawOut, row: 0 }); }
-  function hideFish() { if (fishVis) fishVis.visible = false; fishArrow.hidden = true; for (const r of wake) { r.visible = false; r.userData.t = 9; } }
+  function hideFish() { fishHalo.visible = false; if (fishVis) fishVis.visible = false; fishArrow.hidden = true; for (const r of wake) { r.visible = false; r.userData.t = 9; } }
   function resetLine() {
     hud.classList.remove('fighting', 'busy'); if (mochi.pose) mochi.pose.sway = 0; bob.visible = false; line.visible = false; aim.visible = false; hideFish();
     G.cast = null; G.fish = null; G.fight = null; G.ret = null; G.steerT = 0; G.scare = 0; G.paused = false;
@@ -425,20 +464,23 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     Object.assign(input, { a: false, d: false, keyReel: false, mReel: false, btnReel: false, btnL: false, btnR: false, drag: null, hold: null, reelOn: false });
     line.material.color.set(0xf6f2e6); controls.enabled = true; if (document.pointerLockElement === dom) document.exitPointerLock?.();
   }
+  /* self-light the hooked fish so it stays colourful at night. whitefish/sucker/brook get their 3D model loaded a moment later (wildmodels), so this runs every frame and only touches meshes it hasn't seen */
+  function litFish(root) { root.traverse((o) => { if (!o.isMesh || o.name === 'fish-rim' || !o.material || o.material.userData?.fgLit) return; const ms = Array.isArray(o.material) ? o.material : [o.material];
+    const out = ms.map((m) => { if (!m.isMeshStandardMaterial) return m; const c = m.clone(); c.userData = { ...c.userData, fgLit: true }; if (c.map) { c.emissiveMap = c.map; c.emissive = new THREE.Color(0xffffff); c.emissiveIntensity = 1.1; } else { c.emissive = c.color.clone().multiplyScalar(0.9); c.emissiveIntensity = 1; } return c; }); o.material = Array.isArray(o.material) ? out : out[0]; }); }
   function ensureFish(k, inches) {
     if (fishVisKey !== k) {
       if (fishVis) scene.remove(fishVis);
       fishVis = fishMesh(k); fishVisKey = k;
       // keep the real species paint from fishMesh (rainbow band, spots, slash…). a thin dark rim + a tiny pin above help it read at range, without a giant halo
       const body = fishVis.children.find((o) => o.isMesh);
-      if (body) { const rim = new THREE.Mesh(body.geometry, new THREE.MeshBasicMaterial({ color: 0x1c140c, side: THREE.BackSide })); rim.scale.setScalar(1.14); rim.name = 'fish-rim'; body.add(rim); }
+      if (body) { const rim = new THREE.Mesh(body.geometry, new THREE.MeshBasicMaterial({ color: 0xcfe9ff, side: THREE.BackSide, toneMapped: false })); rim.scale.setScalar(1.1); rim.name = 'fish-rim'; body.add(rim); }
       const pin = new THREE.Group(); pin.name = 'fish-loc';
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 5), new THREE.MeshBasicMaterial({ color: 0xf4efe6 })); stem.position.y = 0.42; pin.add(stem);
       const bead = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xe8463c, toneMapped: false })); bead.position.y = 0.58; pin.add(bead);
       fishVis.add(pin);
       scene.add(fishVis);
     }
-    fishVis.scale.setScalar(0.85 + inches * 0.04); fishVis.visible = true; return fishVis;
+    fishVis.scale.setScalar((0.85 + inches * 0.04) * 1.55); litFish(fishVis); fishVis.visible = true; return fishVis;
   }
 
   // ── cast → peaceful wait or predator retrieve ──
@@ -447,7 +489,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     if (!isWater(to.x, to.z)) { G.phase = 'idle'; say(pick(['that is grass. the fish are not in the grass', 'plonk. landed on the shore', 'aim for the wet part']), 2); el.pow.style.width = '0%'; return; }
     if (G.bait === 'worm' && !(life?.inv?.worms > 0)) { G.bait = 'fly'; renderChips(); }
     const near = nearestSpot(to.x, to.z); const inSpot = near && near.d < near.s.r * 1.6 ? near.s : null; const sweet = !!(near && near.d < near.s.r);
-    G.cast = { from: tip(), to, spot: inSpot, sweet, t: 0, dur: 0.45 + castDist(p) * 0.04, lure: !!BAITS[G.bait].pred }; G.phase = 'fly'; aim.visible = false; bob.visible = !G.cast.lure; controls.enabled = false; hud.classList.add('busy'); sfx('hop'); mochi.flap?.(0.7);
+    G.cast = { from: tip(), to, spot: inSpot, sweet, t: 0, dur: 0.45 + castDist(p) * 0.04, lure: !!BAITS[G.bait].pred }; G.phase = 'fly'; aim.visible = false; dotGroup.visible = false; bob.visible = !G.cast.lure; controls.enabled = false; hud.classList.add('busy'); sfx('hop'); mochi.flap?.(0.7);
     if (G.cast.lure) { bob.visible = true; bob.scale.setScalar(0.55); } else bob.scale.setScalar(1);
     act('…', 'still'); hint(sweet ? '✨ sweet spot! bigger + rarer fish here' : inSpot ? `${inSpot.hab.icon} ${inSpot.hab.name}` : 'open water… splash zones bite more');
   }
@@ -477,11 +519,12 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     const at = G.ret ? G.ret.pos : G.cast.to; const d0 = Math.max(3, Math.hypot(at.x - M().x, at.z - M().z));
     G.cast.to = at.clone();
     const st = styleOf(f.species); const easy = !!(st.easy || f.inches < 8);
-    G.fight = { sta: 1, heart: 1, ten: 20, dist: d0, max: d0 + 7, d: Math.random() < 0.5 ? -1 : 1, swT: 1.4 / st.flip, tired: false, tiredT: 0, staT: FT[0] * size * 2.1 * (easy ? 0.62 : 1), ag: FT[1] * st.flip, run: FT[2] * (0.8 + 0.4 * f.frac) * st.runMul, lat: 0, t: 0, bolt: 0, cycles: 0, canLand: false, q: 0, warnT: 0, st, easy };
+    G.fight = { sta: 1, heart: 1, ten: 20, dist: d0, max: d0 + 11, d: Math.random() < 0.5 ? -1 : 1, swT: 1.4 / st.flip, tired: false, tiredT: 0, staT: FT[0] * size * 1.5 * (easy ? 0.62 : 1), ag: FT[1] * st.flip, run: FT[2] * 0.7 * (0.8 + 0.4 * f.frac) * st.runMul, lat: 0, t: 0, bolt: 0, cycles: 0, canLand: false, q: 0, warnT: 0, st, easy };
     G.phase = 'fight'; G.steerT = 0; bob.visible = false; G.ret = null; el.powWrap.classList.remove('pace'); el.band.hidden = true;
     buzz(40); sfx('thunk'); mochi.flap?.(1); say(pick(['FISH ON!', 'got one! it’s pulling!', 'hooked! here we go']), 1.6);
+    if (!scheme) scheme = coarse ? 'touch' : 'keys'; /* never interrupt the fight with a menu: a sensible default per device (not saved) · 🎮 controls changes it any time */
     layoutFight();
-    if (!scheme) openChooser(true); else { hint(fightHint()); if (scheme === 'mouse' && e && e.pointerType === 'mouse') dom.requestPointerLock?.()?.catch?.(() => {}); }
+    hint(fightHint()); if (scheme === 'mouse' && e && e.pointerType === 'mouse') dom.requestPointerLock?.()?.catch?.(() => {});
   }
   function tryLand() {
     const F = G.fight; if (!F || !F.canLand) return;
@@ -551,7 +594,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
 
   // ── enter / exit ──
   function start(station) {
-    if (G.on) return; hideWalkup(); G.on = true; document.body.classList.add('fishing'); hud.hidden = false; spotGroup.visible = true; btn?.classList.add('on');
+    if (G.on) return; hideWalkup(); setDecor(false); G.on = true; document.body.classList.add('fishing'); hud.hidden = false; spotGroup.visible = true; btn?.classList.add('on');
     try { if (life?.current) life.cancel(); } catch { /* keep going */ }
     saved = { pos: camera.position.clone(), tgt: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, maxP: controls.maxPolarAngle, auto: controls.autoRotate, pan: controls.enablePan, mb: { ...controls.mouseButtons }, touches: { ...controls.touches } };
     controls.minDistance = 2.2; controls.maxDistance = 16; controls.maxPolarAngle = Math.PI * 0.49; controls.autoRotate = false; controls.enablePan = false; controls.enabled = true;
@@ -564,7 +607,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   function stop() {
     if (!G.on) return; if (G.flyMesh) { scene.remove(G.flyMesh); G.flyMesh = null; } if (held) { mochi.hold.remove(held); held = null; } mochi.hold.remove(rodRoot); rod = null;
     if (G.station === 'boat') { parkBoat(); const c = C(); if (c) { M().x = c.boardPt.x; M().z = c.boardPt.z; } }
-    resetLine(); G.on = false; G.phase = 'off'; G.card = null; G.y = null; el.card.innerHTML = ''; el.j.innerHTML = ''; el.choose.innerHTML = ''; el.shop.innerHTML = ''; hud.hidden = true; spotGroup.visible = false; tagEls.forEach((t) => { t.hidden = true; }); document.body.classList.remove('fishing'); btn?.classList.remove('on');
+    resetLine(); setDecor(true); aim.visible = false; dotGroup.visible = false; G.on = false; placeLevels(); G.phase = 'off'; G.card = null; G.y = null; el.card.innerHTML = ''; el.j.innerHTML = ''; el.choose.innerHTML = ''; el.shop.innerHTML = ''; hud.hidden = true; spotGroup.visible = false; tagEls.forEach((t) => { t.hidden = true; }); document.body.classList.remove('fishing'); btn?.classList.remove('on');
     if (saved) { controls.minDistance = saved.min; controls.maxDistance = saved.max; controls.maxPolarAngle = saved.maxP; controls.enablePan = saved.pan; if (saved.mb) Object.assign(controls.mouseButtons, saved.mb); if (saved.touches) Object.assign(controls.touches, saved.touches); camera.position.copy(saved.pos); controls.target.copy(saved.tgt); controls.update(); }
     onExit();
   }
@@ -633,13 +676,16 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
       _p.set(s.x, WATER_Y + 0.9, s.z).project(camera); if (_p.z > 1 || Math.abs(_p.x) > 1.1 || Math.abs(_p.y) > 1.1) { tg.hidden = true; return; }
       tg.hidden = false; const html = `<b>${s.hab.icon} ${s.hab.name}</b>${s.hab.fish.map((k) => (journal[k]?.n ? '✓ ' : '') + (PREDATOR[k] ? '⚡' : '') + FISH[k].name.replace('westslope ', '').replace('mountain ', '').replace('northern ', '').replace('largescale ', '').replace('slimy ', '')).join(' · ')}`;
       if (tg._h !== html) { tg.innerHTML = html; tg._h = html; } const hw = (tg.offsetWidth || 120) / 2 + 6; tg.style.left = `${THREE.MathUtils.clamp((_p.x * 0.5 + 0.5) * innerWidth, hw, innerWidth - hw)}px`; tg.style.top = `${(-_p.y * 0.5 + 0.5) * innerHeight}px`; });
+    { const vis = []; spots.forEach((s, i) => { const tg = tagEls[i]; if (!tg.hidden) vis.push({ tg, x: parseFloat(tg.style.left) || 0, y: parseFloat(tg.style.top) || 0, w: tg.offsetWidth || 120, h: tg.offsetHeight || 34 }); });
+      vis.sort((a, b) => a.y - b.y); for (let i = 1; i < vis.length; i++) for (let j = 0; j < i; j++) { const a = vis[i], b = vis[j]; if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 4 && a.y - b.y < a.h + 4) a.y = b.y + a.h + 6; } for (const v of vis) v.tg.style.top = `${v.y}px`; }
     for (const r of fxRings) { const d = r.userData; if (d.t > 1) { r.visible = false; continue; } d.t += dt * 1.2; r.scale.setScalar(0.2 + d.t * d.s * 1.6); r.material.opacity = 0.8 * (1 - d.t); }
     for (const r of wake) { const d = r.userData; if (d.t > 1) { r.visible = false; continue; } d.t += dt * 1.1; r.scale.setScalar(0.18 + d.t * d.s * 1.15); r.material.opacity = 0.7 * (1 - d.t); }
 
     poseRod(dt);
+    updateTarget(t);
     const tp = tip();
     if (G.paused) { if (G.fight) drawLine(tp, fishVis?.visible ? fishVis.position : G.cast.to, 0.05); return; }
-    if (G.phase === 'charge') { G.power = G.fixedPow ?? Math.min(1, (performance.now() - G.chargeAt) / 1000 / POWER_T); el.pow.style.width = `${(G.power * 100).toFixed(0)}%`; aim.visible = true; aim.position.copy(landing(G.power)); aim.material.color.set(isWater(aim.position.x, aim.position.z) ? 0xffe08a : 0xff6a5a); act(G.power >= 1 ? 'MAX!<br>let go' : 'let go to<br>throw'); }
+    if (G.phase === 'charge') { G.power = G.fixedPow ?? Math.min(1, (performance.now() - G.chargeAt) / 1000 / POWER_T); el.pow.style.width = `${(G.power * 100).toFixed(0)}%`; act(G.power >= 1 ? 'MAX!<br>let go' : 'let go to<br>throw'); }
     else if (G.phase === 'fly') { const c = G.cast; c.t += dt / c.dur; const u = Math.min(1, c.t); bob.position.set(c.from.x + (c.to.x - c.from.x) * u, c.from.y + (c.to.y - c.from.y) * u + Math.sin(u * Math.PI) * (1 + castDist(G.power) * 0.18), c.from.z + (c.to.z - c.from.z) * u); drawLine(tp, bob.position, 0.05); if (u >= 1) afterLanding(); }
     else if (G.phase === 'wait') waitStep(dt, t, tp);
     else if (G.phase === 'retrieve') retrieveStep(dt, t, tp);
@@ -688,19 +734,19 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
       F.swT -= dt;
       if (st.jumpy && Math.random() < dt * 0.7) { F.d = -F.d; F.swT = 0.35 + Math.random() * 0.5; } // brown trout: sudden direction flips
       if (F.swT <= 0 || (Math.abs(F.lat) >= latMax && Math.sign(F.lat) === F.d)) { F.d = -F.d; F.swT = (0.9 + Math.random() * 1.7) / Math.max(0.4, F.ag); }
-      if (q > 0.15) F.sta -= (q / F.staT) * dt; else if (q < -0.15) F.sta = Math.min(1, F.sta + -q * 0.22 * dt); // holding the old side feeds it stamina back
+      F.sta -= 0.018 * dt; /* fish slowly wear out even when you're not perfect: no endless fights */ if (q > 0.15) F.sta -= (q / F.staT) * dt; else if (q < -0.15) F.sta = Math.min(1, F.sta + -q * 0.22 * dt); // holding the old side feeds it stamina back
       const endBolt = (F.dist < 5 ? 0.55 : 0.07) * F.heart * (1 + F.cycles) * (F.easy ? 0.3 : 1);
       if (F.bolt <= 0 && Math.random() < dt * endBolt) { F.bolt = (0.75 + Math.random() * 0.85) * st.boltLen; ripple(fishVis?.position.x ?? 0, fishVis?.position.z ?? 0, 1.1, 0xfff080); }
       const bolt = F.bolt > 0; if (bolt) F.bolt -= dt;
       F.dist += F.run * (bolt ? 2.6 * st.boltMul : 1) * (1 - 0.75 * Math.max(0, q)) * (0.4 + 0.6 * F.sta) * dt;
       F.lat += F.d * (2.3 + F.ag * 0.7) * (bolt ? 1.8 : 1) * dt;
-      if (reel) { F.ten += ((st.heavy ? 52 : 42) + (bolt ? 45 : 0)) / lineK() * dt; F.dist -= 0.55 * reelK() * st.reelResist * dt; } else F.ten -= 30 * dt;
-      if (q < -0.3) F.ten += 10 / lineK() * dt;
+      if (reel) { F.ten += ((st.heavy ? 40 : 30) + (bolt ? 32 : 0)) / lineK() * dt; F.dist -= 0.95 * reelK() * st.reelResist * dt; } else F.ten -= 40 * dt;
+      if (q < -0.3) F.ten += 8 / lineK() * dt;
       if (F.dist > F.max * 0.82) F.ten += 30 / lineK() * dt;
       if (F.sta <= 0) { F.sta = 0; F.tired = true; F.tiredT = 2.2 + Math.random() * 1.6; F.cycles++; sfx('tink'); buzz(30); }
     } else {
       F.lat *= Math.max(0, 1 - dt * 0.8);
-      if (reel) { F.dist -= 1.35 * reelK() * dt; F.ten += 4 / lineK() * dt; } else F.ten -= 35 * dt;
+      if (reel) { F.dist -= 1.9 * reelK() * dt; F.ten += 4 / lineK() * dt; } else F.ten -= 40 * dt;
       F.tiredT -= dt;
       if (F.tiredT <= 0) { F.heart *= 0.62; F.sta = Math.min(1, 0.22 + F.heart * 0.6); F.tired = false; F.swT = 0.5; if (F.dist < 5 && Math.random() < 0.6) F.bolt = 1.1; say(pick(['it’s got a second wind!', 'it’s fighting again!', 'whoa, it bolted!']), 1.4); }
     }
@@ -712,8 +758,8 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     // the fish, swimming left/right in the water
     const m = M(), c = G.cast; const dx = c.to.x - m.x, dz = c.to.z - m.z, L = Math.hypot(dx, dz) || 1; const [rx, rz] = screenRight();
     const k = F.dist / L; const fx = m.x + dx * k + rx * F.lat, fz = m.z + dz * k + rz * F.lat;
-    const fv = ensureFish(fish.species, fish.inches); const vx = F.tired ? -dx : rx * F.d, vz = F.tired ? -dz : rz * F.d;
-    fv.position.set(fx, WATER_Y + (F.tired ? 0.04 : 0.08) + Math.sin(t * 9) * 0.02 + (F.bolt > 0 ? Math.max(0, Math.sin(F.t * 7)) * 0.35 : 0), fz); fv.rotation.set(0, Math.atan2(vx, vz) + Math.sin(t * (F.tired ? 4 : 16)) * (F.tired ? 0.1 : 0.32), F.tired ? 0.7 : 0);
+    const fv = ensureFish(fish.species, fish.inches); fishHalo.visible = true; fishHalo.position.set(fx, WATER_Y + 0.05, fz); fishHalo.scale.setScalar(0.85 + fish.inches * 0.04); fishHalo.scale.multiply(new THREE.Vector3(1.5, 1, 1)); const vx = F.tired ? -dx : rx * F.d, vz = F.tired ? -dz : rz * F.d;
+    fv.position.set(fx, WATER_Y + (F.tired ? 0.1 : 0.17) + Math.sin(t * 9) * 0.02 + (F.bolt > 0 ? Math.max(0, Math.sin(F.t * 7)) * 0.35 : 0), fz); fv.rotation.set(0, Math.atan2(vx, vz) + Math.sin(t * (F.tired ? 4 : 16)) * (F.tired ? 0.1 : 0.32), F.tired ? 0.7 : 0.55 * F.d);
     wakeAcc += dt; if (wakeAcc > (F.tired ? 0.2 : 0.09)) { wakeAcc = 0; spawnWake(fx, fz, F.bolt > 0 ? 0.85 : 0.5); ripple(fx, fz, F.tired ? 0.28 : 0.45); }
     drawLine(tp, fv.position, Math.max(0, 0.22 - F.ten * 0.0022));
     line.material.color.setRGB(1, 1 - F.ten * 0.0065, 1 - F.ten * 0.0085);

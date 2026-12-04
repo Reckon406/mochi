@@ -70,7 +70,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     { d: 2.6, start() { P.line.visible = false; if (!fz.mesh) { drop(); return; } features.group.remove(fz.mesh); const f = fz.catch, F = FISH[f.species]; hold(fz.mesh, [0, Math.PI / 2, 0.2], 0.2 + f.inches * 0.016);
         fishLog.push({ species: F.name, inches: f.inches, kept: F.keep, at: 'dock', date: new Date().toLocaleDateString('en-CA') }); emit('fish', { species: f.species, inches: f.inches, bait: !!fz.bait }); xpCatch(f, 'dock');
         say(`${F.name}! ${f.inches} in. ${F.keep ? 'into the bucket 🪣' : F.why}`, 3.2); changed(); } },
-    { d: 1.2, start() { if (!fz.catch) return; const F = FISH[fz.catch.species]; if (F.keep) { inv.fish[fz.catch.species] = (inv.fish[fz.catch.species] || 0) + 1; } else { mochi.flap(0.8); fx.rings(fz.bob.x, fz.bob.z); } drop(); changed(); },
+    { d: 1.2, start() { if (!fz.catch) return; const F = FISH[fz.catch.species]; if (F.keep) { const extra = bonus('fish'); inv.fish[fz.catch.species] = (inv.fish[fz.catch.species] || 0) + 1 + extra; if (extra) say(`+${extra} bonus fish 🐟 (fishing perks)`, 2); } else { mochi.flap(0.8); fx.rings(fz.bob.x, fz.bob.z); } drop(); changed(); },
       end() { drop(); face = null; } } ] };
   A.cook = { zone: 'campfire', label: '🔥 cooking', steps: [
     { d: 1.2, start() { const k = Object.keys(inv.fish).find((s) => inv.fish[s] > 0); const crop = !k && Object.keys(inv.crops).find((c) => ['potato', 'carrot', 'kale', 'garlic', 'pumpkin'].includes(c) && inv.crops[c] > 0);
@@ -273,7 +273,7 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     { d: 0.8, start() { if (fz.catch) { const F = FISH[fz.catch.species]; if (F.keep) inv.fish[fz.catch.species] = (inv.fish[fz.catch.species] || 0) + 1; else fx.rings(fz.bob.x, fz.bob.z); } drop(); fz.mesh = null; changed(); } },
     rowPath(() => [...ROUTE].reverse().concat([moorV()]), 16),
     { d: 0.8, start() { mochi.hop(0.5); }, end() { const C = CR(); rideY = null; const p = M(); p.x = C.boardPt.x; p.z = C.boardPt.z; C.boatState.yaw = C.yawOut; face = null; } } ] };
-  const GAZE = { Orion: 'that is orion. three stars for a belt. he is a hunter. i am a kiwi. we are not the same', 'Big Dipper': 'the big dipper. a giant soup ladle. the two end stars point to polaris', Cassiopeia: 'cassiopeia. the W. or an M if you lie the other way', Pleiades: 'the pleiades. the seven sisters. i count six. classic', Polaris: 'polaris. the north star. it never moves. respect' };
+  const GAZE = { Orion: 'that is orion. three stars for a belt. he is a hunter. i am a kiwi. we are not the same', 'Big Dipper': 'the big dipper. a giant soup ladle. the two end stars point to polaris', 'Little Dipper': 'the little dipper. polaris is the end of the handle. it stays put', Cassiopeia: 'cassiopeia. the W. or an M if you lie the other way', Cygnus: 'cygnus. the northern cross. deneb is the bright tail of the swan', Leo: 'leo. the sickle is his mane, denebola is the tuft on his tail', Scorpius: 'scorpius. antares is the red heart. i would not wrestle a scorpion', Pleiades: 'the pleiades. the seven sisters. i count six. classic', Polaris: 'polaris. the north star. it never moves. respect' };
   A.stargaze = { zone: 'knoll', label: '🌌 stargazing', ok: () => (sky.state.night || 0) > 0.55,
     onCancel() { world.nightSky?.setGaze(false); pose.sleep = 0; },
     steps: [
@@ -353,7 +353,10 @@ export function createLife({ state, mochi, features, say, music, sky, feel, worl
     const tag = (wasQ && queuedTag) || (pendingTag && performance.now() - pendingTag.t < 90000 ? pendingTag.v : null); if (wasQ) queuedTag = null; pendingTag = null;
     cur = { id, def, k: -1, el: 0, steps: def.steps.map((s) => ({ ...s })), bag: {}, user, tag }; face = null; posTarget = null; last = def.label; next(); onChange(inv, fishLog, def.label); return true;
   }
-  function next() { const c = cur; if (c.k >= 0) c.steps[c.k].end?.call(c.bag); c.k++; c.el = 0; if (c.k >= c.steps.length) { c.def.end?.(); drop(); pose.peck = pose.sway = 0; try { onXp(c.id, Object.assign({}, c.bag, c.id === 'treehouse' ? { done: features.treehouse?.stage >= 6 } : null), { user: !!c.user, tag: c.tag }); } catch (e) { /* never break the sim */ } cur = null; posTarget = null; onChange(inv, fishLog, ''); return; } c.steps[c.k].start?.call(c.bag); }
+  /* level perk 'find': a chance of a small bonus item after any finished activity (skills.js, every skill has some) */
+  const LOOT = [['worms', '🪱 a worm'], ['acorns', '🌰 an acorn'], ['firewood', '🪵 a bit of firewood'], ['honey', '🍯 a dab of honey'], ['shells', '🐚 a shell']];
+  function lootRoll(id) { const ch = Math.min(0.8, perk('find') || 0); if (!(ch > 0) || Math.random() >= ch) return; const [k, t] = LOOT[Math.floor(Math.random() * LOOT.length)]; inv[k] = (inv[k] || 0) + 1; say(`found ${t}! (level perk)`, 2.4); changed(); }
+  function next() { const c = cur; if (c.k >= 0) c.steps[c.k].end?.call(c.bag); c.k++; c.el = 0; if (c.k >= c.steps.length) { c.def.end?.(); drop(); pose.peck = pose.sway = 0; lootRoll(c.id); try { onXp(c.id, Object.assign({}, c.bag, c.id === 'treehouse' ? { done: features.treehouse?.stage >= 6 } : null), { user: !!c.user, tag: c.tag }); } catch (e) { /* never break the sim */ } cur = null; posTarget = null; onChange(inv, fishLog, ''); return; } c.steps[c.k].start?.call(c.bag); }
   function update(dt, t) {
     ctx.t = t;
     // garden grows while you watch (slower in the cold)

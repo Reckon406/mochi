@@ -3,6 +3,7 @@
 // ~7 draw calls per machine, same on every quality tier. Local frame: machine body 0.9 x 1.7 x 0.6 centred at x=0, front face z=0.3.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { drawGunSide } from './gunshapes.js';
 
 export const TRINKETS = ['tiny rubber duck', 'glow-in-the-dark star', 'googly eye (single)', 'mini compass', 'cursed marble', 'sticker of a moose', 'whistle', 'tiny sunglasses', 'bouncy ball', 'plastic gold coin'];
 
@@ -12,7 +13,7 @@ const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x 
 const fit = (g, s, max, px, weight = 'bold') => { let p = px; do { g.font = `${weight} ${p}px ${FONT}`; p--; } while (g.measureText(s).width > max && p > 8); };
 
 // little item drawings, centred at (x, y), size s
-function drawItem(g, kind, x, y, s, col, k) {
+function drawItem(g, kind, x, y, s, col, k, gun, cw) {
   g.save(); g.translate(x, y);
   if (kind === 'cap') { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 42; i++) { const a = i / 42 * Math.PI * 2, r = s * (i % 2 ? 0.42 : 0.47); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill();
     g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.arc(-s * 0.1, -s * 0.12, s * 0.22, 0, 7); g.fill(); g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, s * 0.33, 0, 7); g.stroke(); }
@@ -23,23 +24,27 @@ function drawItem(g, kind, x, y, s, col, k) {
     g.fillStyle = '#c8c8d0'; g.fillRect(-s * 0.2, -s * 0.46, s * 0.4, s * 0.06); g.fillStyle = '#fff'; g.font = `bold ${Math.round(s * 0.16)}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(['FIZZ', 'POP', 'SODA'][k % 3], 0, 0); }
   else if (kind === 'ball') { const gr = g.createRadialGradient(-s * 0.12, -s * 0.14, s * 0.04, 0, 0, s * 0.4); gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, col); gr.addColorStop(1, '#1a1a1a'); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, s * 0.36, 0, 7); g.fill();
     g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-s * 0.36, 0); g.lineTo(s * 0.36, 0); g.stroke(); }
-  else if (kind === 'gun') { g.rotate(-0.25); g.fillStyle = '#6b4426'; rr(g, -s * 0.46, -s * 0.06, s * 0.36, s * 0.16, 4); g.fill(); g.fillStyle = '#3a3d44'; g.fillRect(-s * 0.12, -s * 0.07, s * 0.6, s * 0.09); g.fillStyle = col; g.fillRect(-s * 0.12, s * 0.02, s * 0.1, s * 0.14); }
+  else if (kind === 'gun') { drawGunSide(g, gun, 0, 0, cw * 0.96, s * 0.9); }
+  else if (kind === 'muffs') { g.lineWidth = s * 0.06; g.strokeStyle = '#2d2d33'; g.beginPath(); g.arc(0, s * 0.05, s * 0.34, Math.PI * 1.08, Math.PI * 1.92); g.stroke();
+    for (const sx of [-1, 1]) { const q = g.createRadialGradient(sx * s * 0.34 - s * 0.04, s * 0.02, s * 0.02, sx * s * 0.34, s * 0.08, s * 0.2); q.addColorStop(0, '#ff9a55'); q.addColorStop(1, '#a8400f'); g.fillStyle = q; rr(g, sx * s * 0.34 - s * 0.13, -s * 0.12, s * 0.26, s * 0.36, s * 0.1); g.fill(); g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 2; g.stroke(); } }
   g.restore();
 }
 
 /* opts: { title, sub, items: [{ label, price, kind, color, sold }], cols, rows, accent, header } */
 export function vendFront(opts) {
-  const { title, sub, items, cols = 4, rows = 4, accent = '#f2c23a', header = '#c62f2f' } = opts;
+  const { title, sub, items, cols = 4, rows = 4, accent = '#f2c23a', header = '#c62f2f', res = 1 } = opts;
   const grp = new THREE.Group(); grp.name = 'vend-front';
   // interior: back panel + coils + goods + tags
-  const inner = tex(512, 640, (g, W, H) => {
+  const inner = tex(512 * res, 640 * res, (g, W, H) => { g.scale(res, res); W /= res; H /= res;
     const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#2b2f38'); bg.addColorStop(1, '#14161b'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    const cw = W / cols, rh = H / rows;
-    for (let r = 0; r < rows; r++) { const y0 = r * rh;
+    const padT = 22, cw = W / cols, rh = (H - padT) / rows;
+    for (let r = 0; r < rows; r++) { const y0 = padT + r * rh;
       g.fillStyle = 'rgba(255,240,200,0.06)'; g.fillRect(0, y0 + 4, W, rh * 0.62); // shelf back-light
       for (let c = 0; c < cols; c++) { const i = r * cols + c, it = items[i % items.length], x = c * cw + cw / 2;
         g.strokeStyle = 'rgba(200,205,215,0.55)'; g.lineWidth = 3; for (let t = 0; t < 4; t++) { g.beginPath(); g.ellipse(x - cw * 0.3 + t * cw * 0.2, y0 + rh * 0.6, cw * 0.06, rh * 0.06, 0, 0, 7); g.stroke(); } // spiral coil
-        if (!it.sold) drawItem(g, it.kind, x, y0 + rh * 0.34, Math.min(cw, rh) * 0.6, it.color, i);
+        // guns sit in the open pocket above the coil (not flush with the glass lip, so tall pistols aren't cropped)
+        const itemY = y0 + rh * (it.kind === 'gun' || it.kind === 'muffs' ? 0.30 : 0.34);
+        if (!it.sold) drawItem(g, it.kind, x, itemY, Math.min(cw, rh) * 0.52, it.color, i, it.gun, cw * 0.88);
         else { g.fillStyle = 'rgba(255,255,255,0.18)'; g.font = `bold ${Math.round(rh * 0.14)}px ${FONT}`; g.textAlign = 'center'; g.fillText('SOLD OUT', x, y0 + rh * 0.42); }
         // price tag on the shelf lip
         const tw = cw * 0.92, th = rh * 0.27, tx = x - tw / 2, ty = y0 + rh * 0.71; g.fillStyle = it.sold ? '#9a9a9a' : '#fffbe8'; rr(g, tx, ty, tw, th, 6); g.fill();
