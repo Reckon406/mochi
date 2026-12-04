@@ -293,7 +293,7 @@ export function createCrush(scene, { state, tier = 2 }) {
     rideY(x, z) { return onHerDock(x, z) ? home.y + DK.y + 0.035 : terrainH(x, z); },
     update(t, dt, night, mochiPos) {
       // boat: bob at the mooring or wherever the visit put it
-      boatState.bob = t; boat.position.set(boatState.x, WATER_Y - 0.13 + Math.sin(t * 1.3) * 0.025, boatState.z); boat.rotation.set(Math.sin(t * 1.1) * 0.02, boatState.yaw, Math.sin(t * 0.9) * 0.03);
+      boatState.bob = t; boat.position.set(boatState.x, WATER_Y - 0.13 + Math.sin(t * 1.3) * 0.025, boatState.z); boat.rotation.set(Math.sin(t * 1.1) * 0.02, boatState.yaw, Math.sin(t * 0.9) * 0.03 + (boatState.roll || 0)); /* roll: the river run banks the boat into a turn */
       for (const [i, o] of api.oars.entries()) { const s = i ? 1 : -1; const r = boatState.row; if (r) o.rotation.set(0, s * Math.sin(t * 5) * 0.55 * -1, -s * (0.25 + 0.2 * Math.cos(t * 5))); else o.rotation.set(0, s * Math.PI / 2, 0); /* shipped along the gunwale when tied up, so they don't poke under the dock */ }
       if (wakeOn) { wakeT -= dt; if (wakeT < 0) { wakeT = 0.28; const w = wakes.find((q) => q.userData.t > 1.6); if (w) { const by = boatState.yaw; w.position.set(boatState.x - Math.sin(by) * 1.25, WATER_Y + 0.03, boatState.z - Math.cos(by) * 1.25); w.rotation.z = by + Math.PI; w.userData.t = 0; w.visible = true; } } }
       for (const w of wakes) if (w.visible) { const u = (w.userData.t += dt); w.scale.set(1 + u * 1.6, 1 + u * 0.9, 1); w.material.opacity = Math.max(0, 0.38 * (1 - u / 1.6)); if (u > 1.6) w.visible = false; }

@@ -1,24 +1,17 @@
-// 📰 newspaper box by the picnic lawn: the 'Bitterroot Kiwi Gazette'. The front page shows through the box window; tap it to read.
+// 📰 newspaper box at the island crossroads: the 'Bitterroot Kiwi Gazette'. The front page shows through the box window; tap it to read.
 // Mochi can sit and read it (the 'read' activity). STATE: world.paper = { date, headline, stories: [{ title, blurb }] } (all optional).
-// The full gazette also opens from a walk-up / area button at the picnic laptop, or by clicking the laptop itself.
+// A walk-up "read the gazette" button appears only when you are standing next to the box — not at the picnic laptop.
 import * as THREE from 'three';
-import { topH, SP, mv, K } from './layout.js';
+import { topH, SP } from './layout.js';
 import { openCard, escHtml } from './overlay.js';
 
-// Picnic table lives at mv(-3.2, 1.6) with yaw 0.3 (island.js / features.js). The box used to be
-// {-3.5*SP, 3.5*SP} and drifted off the laptop when the island spread (SP / mv). Sit it on the
-// grass in front of the laptop side of the table so the gazette is clearly part of that area.
-const TABLE_RY = 0.3;
-const [TABLE_X, TABLE_Z] = mv(-3.2, 1.6);
-const picnicAt = (lx, lz) => {
-  const c = Math.cos(TABLE_RY), s = Math.sin(TABLE_RY);
-  return [TABLE_X + lx * c + lz * s, TABLE_Z - lx * s + lz * c];
-};
-const [PAPER_X, PAPER_Z] = picnicAt(-0.55, 1.35);
-const [LAPTOP_X, LAPTOP_Z] = picnicAt(-0.35, -0.05);
-export const PAPER = { x: PAPER_X, z: PAPER_Z };
-PAPER.yaw = Math.atan2(PAPER.x - TABLE_X, PAPER.z - TABLE_Z); // front page faces people walking up to the table
+// Own spot: east of the central crossroads signpost (signs.js CROSS = {0.2*SP, 2.8*SP}), on open grass,
+// well away from the picnic laptop (~9 units west). Front page faces the signpost so you see it walking up.
+const CROSS_X = 0.2 * SP, CROSS_Z = 2.8 * SP;
+export const PAPER = { x: 2.40, z: 3.00 };
+PAPER.yaw = Math.atan2(CROSS_X - PAPER.x, CROSS_Z - PAPER.z);
 const READ_SPOT = new THREE.Vector3(PAPER.x + Math.sin(PAPER.yaw) * 0.95, 0, PAPER.z + Math.cos(PAPER.yaw) * 0.95);
+const NEAR = 2.0; // standing next to the box, not merely in the same area
 
 const DEFAULT = { headline: 'LOCAL KIWI STILL ROUND, SOURCES CONFIRM', stories: [
   { title: 'Squirrel Denies Everything', blurb: 'The squirrel by the music stage declined to comment on the missing acorns, then ran up a tree.' },
@@ -77,18 +70,12 @@ body.fishing #paperWalkup, body.cooking #paperWalkup, body.skating #paperWalkup 
   const nearXZ = (p, x, z, r) => Math.hypot((p.x ?? p[0]) - x, (p.z ?? p.y ?? p[1]) - z) < r;
   function update() {
     const m = window.__mochi;
-    const busy = !m || m.fishGame?.on || m.cookGame?.on || m.skateGame?.on || m.devfly?.on || document.querySelector('.mcard-bg') || document.body.classList.contains('fishing') || document.body.classList.contains('cooking') || document.body.classList.contains('skating');
+    const busy = !m || m.fishGame?.on || m.cookGame?.on || m.skateGame?.on || m.boatGame?.on || m.devfly?.on || document.querySelector('.mcard-bg') || document.body.classList.contains('fishing') || document.body.classList.contains('cooking') || document.body.classList.contains('skating');
     if (busy) { walkBtn.hidden = true; return; }
-    const walk = m.walk, cam = m.camera, tgt = m.controls?.target;
-    const atArea = (p) => p && (nearXZ(p, PAPER.x, PAPER.z, 4.4) || nearXZ(p, LAPTOP_X, LAPTOP_Z, 4.4) || nearXZ(p, TABLE_X, TABLE_Z, 4.4));
-    let show = false;
-    if (walk?.on) show = atArea(walk.pos || cam?.position);
-    else if (tgt && cam) {
-      const closeLook = atArea(tgt) && cam.position.distanceTo(tgt) < 13;
-      const closeCam = atArea(cam.position);
-      show = closeLook || closeCam;
-    }
-    walkBtn.hidden = !show;
+    // Prompt only when the player is actually next to the box (walk feet, otherwise the camera itself).
+    // Looking at it from across the lawn, or standing at the laptop, must not count.
+    const p = m.walk?.on ? (m.walk.pos || m.camera?.position) : m.camera?.position;
+    walkBtn.hidden = !nearXZ(p, PAPER.x, PAPER.z, NEAR);
   }
   const tick = setInterval(update, 200);
   update();
@@ -112,16 +99,6 @@ export function createPaper(scene, { state, tier = 2 }) {
   { const c = document.createElement('canvas'); c.width = 256; c.height = 48; const k = c.getContext('2d'); k.clearRect(0, 0, 256, 48); k.fillStyle = '#fff6e0'; k.font = 'bold 20px Georgia,serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('TAP TO READ', 128, 25); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.40, 0.075), new THREE.MeshBasicMaterial({ map: t, transparent: true })); m.position.set(0, 0.48, 0.226); g.add(m); }
   void win;
-  // invisible click target over the picnic laptop, so clicking the laptop also opens the gazette
-  { const hit = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.46, 0.50), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
-    hit.name = 'laptop-gazette-hit';
-    const hy = topH(LAPTOP_X, LAPTOP_Z) - 0.03 + 0.90;
-    hit.position.set(LAPTOP_X, hy, LAPTOP_Z);
-    // laptop faces the picnic stand (same yaw as features.js)
-    const standX = (-2.2 + (K - 1) * -3.2) * SP, standZ = (3.0 + (K - 1) * 1.6) * SP;
-    hit.rotation.y = Math.atan2(standX - LAPTOP_X, standZ - LAPTOP_Z);
-    scene.add(hit); clickables.push(hit);
-  }
   function html() {
     const [lead, ...rest] = P.stories;
     return `<div class="paper"><div class="mast"><b>The Bitterroot Kiwi Gazette</b><div style="font-size:11px;font-style:italic">"All the news that fits in a beak"</div></div>

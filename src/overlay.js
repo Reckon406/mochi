@@ -21,7 +21,7 @@ export function openCard(html, { wide = false } = {}) {
 .paper .meta{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid #1d1a16;padding:4px 0;margin-bottom:10px}
 .paper h1{font-size:clamp(22px,6vw,34px);line-height:1.08;margin:6px 0 12px;text-align:center}
 .paper .cols{columns:2 210px;column-gap:20px;column-rule:1px solid #bbb}.paper .st{break-inside:avoid;margin-bottom:12px}.paper .st h3{font-size:16px;margin:0 0 4px;line-height:1.2}.paper .st p{margin:0;font-size:13.5px;line-height:1.45}
-.paper .lead p:first-letter{float:left;font-size:42px;line-height:.9;padding-right:4px}.paper .foot{border-top:1px solid #1d1a16;margin-top:8px;padding-top:4px;font-size:11px;text-align:center;font-style:italic}
+.paper .drop{float:left;font-size:42px;line-height:.78;padding:0 2px 0 0;margin:1px 0 0;font-weight:700}.paper .foot{border-top:1px solid #1d1a16;margin-top:8px;padding-top:4px;font-size:11px;text-align:center;font-style:italic}
 `; document.head.appendChild(st); }
   el = document.createElement('div'); el.className = 'mcard-bg'; el.innerHTML = `<div class="mcard"><button class="mcard-x" aria-label="close">✕</button>${html}</div>`;
   el.addEventListener('click', (e) => { if (e.target === el || e.target.classList.contains('mcard-x')) closeCard(); });
