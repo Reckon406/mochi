@@ -270,7 +270,7 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
     return best || { x: FIRE.x + want.x, z: FIRE.z + want.z };
   }
   function start() {
-    if (G.on) return; hideWalkup(); G.on = true; document.body.classList.add('cooking'); hud.hidden = false; rig.visible = true; btn?.classList.add('on');
+    if (G.on || document.body.classList.contains('chopping')) return; hideWalkup(); G.on = true; document.body.classList.add('cooking'); hud.hidden = false; rig.visible = true; btn?.classList.add('on');
     try { if (life?.current) life.cancel(); } catch { /* keep going */ }
     saved = { pos: camera.position.clone(), tgt: controls.target.clone(), en: controls.enabled, auto: controls.autoRotate };
     controls.autoRotate = false; controls.enabled = false; onEnter(); layoutRig();

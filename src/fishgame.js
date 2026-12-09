@@ -594,7 +594,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
 
   // ── enter / exit ──
   function start(station) {
-    if (G.on) return; hideWalkup(); setDecor(false); G.on = true; document.body.classList.add('fishing'); hud.hidden = false; spotGroup.visible = true; btn?.classList.add('on');
+    if (G.on || document.body.classList.contains('chopping')) return; hideWalkup(); setDecor(false); G.on = true; document.body.classList.add('fishing'); hud.hidden = false; spotGroup.visible = true; btn?.classList.add('on');
     try { if (life?.current) life.cancel(); } catch { /* keep going */ }
     saved = { pos: camera.position.clone(), tgt: controls.target.clone(), min: controls.minDistance, max: controls.maxDistance, maxP: controls.maxPolarAngle, auto: controls.autoRotate, pan: controls.enablePan, mb: { ...controls.mouseButtons }, touches: { ...controls.touches } };
     controls.minDistance = 2.2; controls.maxDistance = 16; controls.maxPolarAngle = Math.PI * 0.49; controls.autoRotate = false; controls.enablePan = false; controls.enabled = true;

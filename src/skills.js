@@ -15,7 +15,7 @@ export const SKILLS = {
   cooking:    { name: 'Cooking',    icon: '🔥', color: '#e8743a', blurb: 'roasting fish + veggies on the campfire skewer.' },
   farming:    { name: 'Farming',    icon: '🌱', color: '#6bc46b', blurb: 'planting, watering and harvesting the garden plots.' },
   foraging:   { name: 'Foraging',   icon: '🧺', color: '#c8a050', blurb: 'worms, river shells, honey and acorn swaps.' },
-  woodcutting:{ name: 'Woodcutting',icon: '🪓', color: '#a0703a', blurb: 'chop trees across the river and carry the logs back to the wood generator. treehouse offcuts still become firewood.' },
+  woodcutting:{ name: 'Woodcutting',icon: '🪓', color: '#a0703a', blurb: 'chop trees across the river and carry the logs back to the wood generator. play the 🪓 chop game yourself at any tree in the wood yard. treehouse offcuts still become firewood.' },
   music:      { name: 'Music',      icon: '🎸', color: '#b06ad8', blurb: 'jamming at the music spot and making beats on the laptop.' },
   art:        { name: 'Art',        icon: '🎨', color: '#e8609a', blurb: 'painting at the market and curating the gallery.' },
   agility:    { name: 'Agility',    icon: '🛹', color: '#f0a030', blurb: 'the skate ramp, the treehouse swing, skipping rocks.' },
@@ -170,7 +170,7 @@ const NEW_ITEMS = {
    speed = that skill's activities finish faster · xp = +% xp · lucky = chance a finished activity pays DOUBLE xp
    perks.* = fish (bonus fish) · worm · cook (extra serving) · farm (+crops) · shell · honey · wood (treehouse offcuts) · find (chance of a bonus item after any activity)
    · run (Mochi + walk-mode move faster) · wade (wade the river faster) · nightEye (brighter nights) · bite/cast/net (fishing game)
-   · chop (chop faster) · cutyield (+logs per tree) · carry (carry more logs) · burn (generator burns longer)
+   · chop (chop faster; chop game: quicker swings + wider sweet spot) · sweet (chop game: wider sweet spot) · cutyield (+logs per tree) · carry (carry more logs) · burn (generator burns longer)
    · steer (river run: snappier steering) · hull (river run: +hearts) · calm (river run: weaker eddies). */
 const MS = {
   fishing: [
@@ -204,13 +204,18 @@ const MS = {
   ],
   woodcutting: [
     [5, '🧤', 'work gloves', 'tough hands, tougher grip.', { perks: { carry: 1 } }],
+    [8, '📏', 'chalk line', 'mark the cut first: the 🪓 chop game sweet spot is 10% wider.', { perks: { sweet: 0.1 } }],
     [12, '🪓', 'bronze axe', 'a proper chopping axe.', { perks: { chop: 0.1 } }],
     [15, '🛷', 'log sled', 'drag more logs home.', { perks: { carry: 1 } }],
     [25, '🔥', 'seasoned logs', 'dried by the fire. burn longer.', { perks: { burn: 0.15 } }],
+    [22, '🎯', 'steady grip', 'the chop game sweet spot is another 10% wider.', { perks: { sweet: 0.1 } }],
     [30, '🪓', 'iron axe', 'bites deep.', { perks: { chop: 0.15 }, lucky: 0.05 }],
+    [35, '🪚', 'splitting wedge', 'a 25% chance of an extra log from every tree.', { perks: { cutyield: 0.25 } }],
+    [40, '👁️', 'lumberjack eye', 'the chop game sweet spot is another 15% wider.', { perks: { sweet: 0.15 } }],
     [45, '🛒', 'wheelbarrow', 'a barrow of logs at once.', { perks: { carry: 2 } }],
     [50, '🪓', 'steel axe', 'one clean swing.', { perks: { chop: 0.2, cutyield: 0.5 } }],
     [65, '🔥', 'iron grate', 'logs burn slow and steady.', { perks: { burn: 0.25 } }],
+    [70, '🌲', "timber cruiser's eye", 'the chop game sweet spot is another 15% wider.', { perks: { sweet: 0.15 } }],
     [75, '🪓', 'mithril axe', 'glows faintly blue.', { perks: { chop: 0.25, cutyield: 1 } }],
     [90, '🌲', "forester's blessing", 'the trees hold still for you.', { perks: { burn: 0.25 }, lucky: 0.1 }],
   ],
@@ -291,7 +296,7 @@ export function benefitText(fx) {
   const TXT = { fish: (n) => `🐟 ${pc(n)} chance of a bonus fish`, worm: (n) => `🪱 ${pc(n)} chance of an extra worm`, cook: (n) => `🍢 ${pc(n)} chance of an extra serving`, farm: (n) => `🥕 +${n} crop per harvest`,
     shell: (n) => `🐚 +${n} shell per hunt`, honey: (n) => `🍯 +${n} honey per harvest`, wood: (n) => `🪵 +${n} treehouse offcut`, find: (n) => `🎁 ${pc(n)} chance of a bonus find after an activity`,
     run: (n) => `👟 move ${pc(n)} faster`, wade: (n) => `🌊 wade the river ${pc(n)} faster`, nightEye: (n) => `🌙 nights look ${pc(n)} brighter`, bite: (n) => `🐠 bites ${pc(n)} sooner`, cast: (n) => `🎯 casts ${pc(n)} farther`,
-    net: (n) => `🥅 +${n} m landing reach`, chop: (n) => `🪓 chop ${pc(n)} faster`, cutyield: (n) => `🪵 +${n} log per tree`, carry: (n) => `🎒 carry +${n} log${n > 1 ? 's' : ''}`, burn: (n) => `🔥 generator burns ${pc(n)} longer`,
+    net: (n) => `🥅 +${n} m landing reach`, chop: (n) => `🪓 chop ${pc(n)} faster (chop game: quicker swings + a wider sweet spot)`, sweet: (n) => `🎯 chop game sweet spot ${pc(n)} wider`, cutyield: (n) => `🪵 +${n} log per tree`, carry: (n) => `🎒 carry +${n} log${n > 1 ? 's' : ''}`, burn: (n) => `🔥 generator burns ${pc(n)} longer`,
     steer: (n) => `🚣 river run steering ${pc(n)} snappier`, hull: (n) => `🛟 river run +${n} heart${n > 1 ? 's' : ''}`, calm: (n) => `🌊 river run currents ${pc(n)} calmer` };
   for (const k in P) if (P[k] && TXT[k]) out.push(TXT[k](P[k]));
   if (fx.gate) out.push('🔓 unlocks gear/bait');

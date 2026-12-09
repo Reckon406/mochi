@@ -322,7 +322,7 @@ export function createBoatGame({ scene, camera, controls, dom, mochi, life, feat
   /* ── enter / leave ── */
   let saved = null, btn = null;
   function start() {
-    if (G.on) return; if (document.body.classList.contains('fishing') || document.body.classList.contains('cooking') || document.body.classList.contains('skating')) return;
+    if (G.on) return; if (document.body.classList.contains('fishing') || document.body.classList.contains('cooking') || document.body.classList.contains('skating') || document.body.classList.contains('chopping')) return;
     hideWalkup(); if (!built) { buildFixed(); built = true; }
     G.on = true; document.body.classList.add('boating'); hud.hidden = false; course.visible = true; btn?.classList.add('on');
     try { if (life?.current) life.cancel(); } catch { /* keep going */ }

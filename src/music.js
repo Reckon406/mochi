@@ -343,6 +343,9 @@ export function createMusic(state, settings) {
     else if (kind === 'tink') { tone(1650, t, 0.18, { wave: 'triangle', vol: 0.08, bus: sfxBus, cutoff: 6000 }); noiseHit(t, 0.05, 0.05, 5000, sfxBus); }
     else if (kind === 'clay') noiseHit(t, 0.12, 0.12, 6000, sfxBus);
     else if (kind === 'thunk') { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(70, t + 0.09); g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14); o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.16); track(o); o.onended = () => { drop(o, g); liveNodes = Math.max(0, liveNodes - 1); }; noiseHit(t, 0.04, 0.06, 1800, sfxBus); }
+    else if (kind === 'chop') { tone(330, t, 0.09, { wave: 'triangle', vol: 0.2, bus: sfxBus, cutoff: 1500 }); tone(165, t, 0.14, { wave: 'sine', vol: 0.16, bus: sfxBus, cutoff: 900 }); noiseHit(t, 0.06, 0.09, 1100, sfxBus); } // axe bites wood: woody knock + chip crackle
+    else if (kind === 'crack') { noiseHit(t, 0.3, 0.1, 2600, sfxBus); noiseHit(t + 0.09, 0.12, 0.08, 1600, sfxBus); tone(520, t, 0.2, { wave: 'sawtooth', vol: 0.03, bus: sfxBus, cutoff: 1400 }); } // timber! the trunk splinters
+    else if (kind === 'thud') { noiseHit(t, 0.35, 0.16, 140, sfxBus); const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.32); g.gain.setValueAtTime(0.42, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + 0.45); track(o); o.onended = () => { drop(o, g); liveNodes = Math.max(0, liveNodes - 1); }; } // the tree hits the ground
   }
   // looping bush-plane engine (prop rumble + band-passed noise)
   let eng = null;

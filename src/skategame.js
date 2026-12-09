@@ -319,7 +319,7 @@ export function createSkateGame({ scene, camera, controls, dom, mochi, life, ZON
   /* ── enter / leave ── */
   let saved = null, btn = null;
   function start() {
-    if (G.on) return; hideWalkup(); G.on = true; document.body.classList.add('skating'); hud.hidden = false; rig.visible = true; btn?.classList.add('on');
+    if (G.on || document.body.classList.contains('chopping')) return; hideWalkup(); G.on = true; document.body.classList.add('skating'); hud.hidden = false; rig.visible = true; btn?.classList.add('on');
     try { if (life?.current) life.cancel(); } catch { /* keep going */ }
     saved = { pos: camera.position.clone(), tgt: controls.target.clone(), en: controls.enabled, auto: controls.autoRotate, order: mochi.root.rotation.order, scale: mochi.root.scale.x }; mochi.root.scale.setScalar(saved.scale * RIDE_SCALE);
     controls.autoRotate = false; controls.enabled = false; onEnter();

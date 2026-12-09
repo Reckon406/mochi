@@ -192,7 +192,7 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
   /* ═════════ chop / feed (shared by the player and Mochi) ═════════ */
   const chopTime = (T) => Math.max(0.9, 3.2 * T.def.t * (1 - Math.min(0.6, skills?.speed?.('woodcutting') || 0)) / (1 + Math.min(1.5, perk('chop'))));
   const canChop = (T) => T.standing && lv() >= T.def.lvl;
-  function fellTree(T, fromX, fromZ) { T.standing = false; T.fell = 0.0001; T.regrow = 55 + T.def.t * 25; T.lean = Math.atan2(T.x - fromX, T.z - fromZ); burst(T.x, T.root.position.y + 1.0, T.z); try { music?.sfx?.('thunk'); } catch { /* sfx optional */ } }
+  function fellTree(T, fromX, fromZ) { T.standing = false; T.fell = 0.0001; T.lie = 0; T.regrow = 55 + T.def.t * 25; T.lean = Math.atan2(T.x - fromX, T.z - fromZ); burst(T.x, T.root.position.y + 1.0, T.z); try { music?.sfx?.('thunk'); } catch { /* sfx optional */ } }
   function yieldFor(T, who) {
     const extra = Math.floor(perk('cutyield') + Math.random()); const n = 1 + extra; let got = 0; const room = Math.max(0, carryMax() - S.carried.length);
     for (let i = 0; i < n && i < Math.max(room, 0); i++) { S.carried.push({ fuel: T.def.fuel, id: T.def.id }); got++; }
@@ -226,7 +226,8 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
   function startRun(opts = {}) {
     if (run.on || miniOn() || isBusy()) return false; run.on = true; run.who = opts.user ? 'order' : 'auto'; run.onDone = opts.onDone || null; run.t = 0; run.wait = 0; run.tree = null;
     run.route = [...routeFromHere(dockLand), dockTip, ...ford, { x: G.land.x + dirx * 2.5 + perx * -2.0, z: G.land.z + dirz * 2.5 + perz * -2.0 }]; run.k = 0; run.phase = 'out';
-    say(S.fuel > 0 ? 'topping up the generator. back soon 🪵' : 'the lights are out. wood run across the river!', 3); mochi.mods.hurry = 1; onRunStart(); syncCarried(); hudDirty = true; return true;
+    if (opts.home) { run.route = [{ x: G.land.x + dirx * 2, z: G.land.z + dirz * 2 }, ...ford.slice().reverse(), dockTip, dockLand, ...avoidFrom(dockLand, genFront)]; run.phase = 'back'; } // already on the far bank (the chop game): straight home with the logs
+    say(opts.home ? 'hauling the logs home 🪵' : S.fuel > 0 ? 'topping up the generator. back soon 🪵' : 'the lights are out. wood run across the river!', 3); mochi.mods.hurry = 1; onRunStart(); syncCarried(); hudDirty = true; return true;
   }
   function endRun(done) { const cb = run.onDone; run.on = false; run.phase = ''; run.tree = null; run.cd = 60; try { mochi.hold.remove(mochiAxe); } catch { /* not held */ } mochi.pose.peck = 0; syncCarried(); hudDirty = true; onRunEnd(done); if (done && cb) try { cb(); } catch { /* trainer hook */ } }
   const cancelRun = () => { if (run.on) endRun(false); };
@@ -266,12 +267,13 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
   let btn = null; { const tools = document.getElementById('tools'); if (tools) { btn = document.createElement('button'); btn.id = 'genBtn'; btn.title = 'send Mochi on a wood run to the generator'; btn.innerHTML = '🪵<span class="fl"> wood run</span>'; btn.setAttribute('aria-label', 'send Mochi across the river for wood');
     btn.addEventListener('click', (e) => { e.currentTarget.blur(); if (run.on) { cancelRun(); say('ok, wood run cancelled', 2); } else if (!startRun({ user: true })) say(miniOn() ? 'finish what you are playing first' : 'busy right now', 2); }); const cb = document.getElementById('cookBtn') || document.getElementById('fishBtn'); tools.insertBefore(btn, cb ? cb.nextSibling : tools.firstChild); } }
   const P = { chop: null, t: 0, need: 1, action: null, key: '' };
+  const hooks = { land: null, chop: null }; // chopgame.js plugs in here: hooks.chop(tree) starts the chop mini-game instead of the hold-to-chop bar; hooks.land(tree) fires when a felled tree hits the ground
   let hudDirty = true, hudKey = '';
   const near = (x, z, r) => { const c = walk.pos || camera.position; return Math.hypot(c.x - x, c.z - z) < r; };
   function target() { // what could the player do right here?
     if (!walk?.on || run.on) return null; const c = walk.pos || camera.position;
     if (near(GEN.x, GEN.z, 3.6)) return S.carried.length ? { kind: 'feed', text: `🔥 feed the generator`, sub: `E · ${S.carried.length} log${S.carried.length > 1 ? 's' : ''} → +${mmss(S.carried.reduce((a, l) => a + l.fuel, 0) * (1 + Math.min(1, perk('burn'))))} power` } : { kind: 'hint', text: '⚙ wood generator', sub: S.fuel > 0 ? `running · ${mmss(S.fuel)} left · bring wood from across the river` : 'out of wood · fetch logs from the wood yard across the ford' };
-    let best = null, bd = 3.6; for (const T of trees) { if (!T.standing) continue; const d = Math.hypot(c.x - T.x, c.z - T.z); if (d < bd) { bd = d; best = T; } }
+    let best = null, bd = 3.6; for (const T of trees) { if (!T.standing || T.grow != null) continue; const d = Math.hypot(c.x - T.x, c.z - T.z); if (d < bd) { bd = d; best = T; } } /* a sapling still growing back is not choppable (the chop game used to be blocked by it) */
     if (best) { const ok = lv() >= best.def.lvl; return ok ? { kind: 'chop', tree: best, text: `🪓 chop ${best.def.name}`, sub: `E · ${best.def.xp} xp · ${(chopTime(best)).toFixed(1)}s · burns ${mmss(best.def.fuel)}` } : { kind: 'locked', text: `🔒 ${best.def.name} tree`, sub: `needs Woodcutting level ${best.def.lvl} (you are ${lv()})` }; }
     if (near(PILE.x, PILE.z, 2.6)) return { kind: 'pile', text: '🪵 take a log', sub: `E · carrying ${S.carried.length}/${carryMax()} · no xp, always stocked` };
     return null;
@@ -280,6 +282,7 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
     if (!tg || tg.kind === 'hint' || tg.kind === 'locked') return;
     if (tg.kind === 'feed') { feed('player'); return; }
     if (tg.kind === 'pile') { if (takeFromPile()) say(`${S.carried.length}/${carryMax()} logs`, 1.2); return; }
+    if (tg.kind === 'chop' && hooks.chop) { hooks.chop(tg.tree); return; }
     if (tg.kind === 'chop') { if (S.carried.length >= carryMax()) { say(`arms full (${carryMax()} logs). feed the generator first`, 2.4); return; } if (P.chop === tg.tree) { P.chop = null; return; } P.chop = tg.tree; P.t = 0; P.need = chopTime(tg.tree); }
   }
   addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return; if (/input|textarea|select/i.test(e.target?.tagName || '') || e.target?.isContentEditable) return; if ((e.key === 'e' || e.key === 'E') && !prompt.hidden) act(P.action); });
@@ -315,8 +318,9 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
     // trees: shake, fall, regrow
     for (const T of trees) {
       if (T.shake > 0) { T.shake = Math.max(0, T.shake - dt * 2); T.top.rotation.z = Math.sin(t * 38) * 0.02 * T.shake; }
-      if (!T.standing) { if (T.fell > 0 && T.fell < 1) { T.fell = Math.min(1, T.fell + dt * 1.15); const e = T.fell * T.fell; T.top.rotation.set(0, 0, 0); T.top.rotation.order = 'YXZ'; T.top.rotation.y = T.lean; T.top.rotation.x = e * 1.5; if (T.fell >= 1) { T.top.visible = false; T.stump.visible = true; } }
-        T.regrow -= dt; if (T.regrow <= 0 && T.fell >= 1) { T.standing = true; T.fell = 0; T.top.visible = true; T.stump.visible = false; T.top.rotation.set(0, 0, 0); T.grow = 0.05; T.top.scale.setScalar(0.05); } }
+      if (!T.standing) { if (T.fell > 0 && T.fell < 1) { T.fell = Math.min(1, T.fell + dt * 1.15); const e = T.fell * T.fell; T.top.rotation.set(0, 0, 0); T.top.rotation.order = 'YXZ'; T.top.rotation.y = T.lean; T.top.rotation.x = e * 1.5; if (T.fell >= 1) { T.lie = 0.9; try { hooks.land?.(T); } catch { /* optional */ } } }
+        if (T.lie > 0) { T.lie -= dt; T.top.rotation.x = 1.5 - 0.06 * Math.sin((0.9 - T.lie) * 15) * Math.max(0, T.lie / 0.9); if (T.lie <= 0) { T.top.visible = false; T.stump.visible = true; } } // the felled tree lies there for a moment (thud + bounce) before it is cleared
+        T.regrow -= dt; if (T.regrow <= 0 && T.fell >= 1 && !(T.lie > 0)) { T.standing = true; T.fell = 0; T.top.visible = true; T.stump.visible = false; T.top.rotation.set(0, 0, 0); T.grow = 0.05; T.top.scale.setScalar(0.05); } }
       else if (T.grow != null && T.grow < 1) { T.grow = Math.min(1, T.grow + dt * 0.35); T.top.scale.setScalar(T.grow); if (T.grow >= 1) T.grow = null; } }
     for (const c of chips) if (c.m.visible) { c.t -= dt; c.v.y -= 7 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += dt * 8; if (c.t <= 0) c.m.visible = false; }
     // player: prompt + chopping progress
@@ -331,7 +335,7 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
         if (u >= 1) { const r = yieldFor(T, 'player'); fellTree(T, camera.position.x, camera.position.z); P.chop = null; say(r.got ? `+${r.got} ${T.def.name} log${r.got > 1 ? 's' : ''} 🪵 (${S.carried.length}/${carryMax()})` : 'arms full', 2); } } }
     if (!P.chop) axeCam.visible = false;
     handCam.visible = !!walk?.on; logsCam.visible = S.carried.length > 0;
-    { const key = tg ? tg.kind + (P.chop ? '1' : '0') + tg.text + tg.sub : ''; prompt.hidden = !tg || miniOn(); if (tg) { prompt.classList.toggle('dim', tg.kind === 'hint' || tg.kind === 'locked'); const w = prompt.querySelector('.wt'), s = prompt.querySelector('small'); if (P.chop) { w.textContent = `🪓 chopping ${P.chop.def.name}…`; s.textContent = 'E to stop'; } else if (key !== P.key) { w.textContent = tg.text; s.textContent = tg.sub; } P.key = key; prompt.querySelector('.gp').style.width = P.chop ? `${Math.min(100, P.t / P.need * 100)}%` : '0'; } }
+    { const key = tg ? tg.kind + (P.chop ? '1' : '0') + tg.text + tg.sub : ''; prompt.hidden = !tg || miniOn() || (!!hooks.chop && tg.kind === 'chop'); if (tg) { prompt.classList.toggle('dim', tg.kind === 'hint' || tg.kind === 'locked'); const w = prompt.querySelector('.wt'), s = prompt.querySelector('small'); if (P.chop) { w.textContent = `🪓 chopping ${P.chop.def.name}…`; s.textContent = 'E to stop'; } else if (key !== P.key) { w.textContent = tg.text; s.textContent = tg.sub; } P.key = key; prompt.querySelector('.gp').style.width = P.chop ? `${Math.min(100, P.t / P.need * 100)}%` : '0'; } }
     // Mochi's wood run state + autonomy
     if (run.cd > 0) run.cd -= dt;
     if (run.on && miniOn()) cancelRun();
@@ -352,7 +356,8 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
   }
   drawStatus(true); syncCarried();
   return {
-    update, afterWalk, drive, startRun, cancelRun, takeFromPile, feed, chopTree: (i, who = 'player') => { const T = trees[i]; if (!T || !T.standing) return null; fellTree(T, T.x + 1, T.z + 1); return yieldFor(T, who); },
+    update, afterWalk, drive, startRun, hooks, canChop, stand, fy, beside, burst, syncCarried, save, fellTree,
+    /* chop game: add n logs of this tree's wood to what is carried (up to cap) */ addLogs: (T, n, cap = 12) => { let got = 0; for (let i = 0; i < n && S.carried.length < cap; i++) { S.carried.push({ fuel: T.def.fuel, id: T.def.id }); got++; } S.chopped++; syncCarried(); save(); return got; }, cancelRun, takeFromPile, feed, chopTree: (i, who = 'player') => { const T = trees[i]; if (!T || !T.standing) return null; fellTree(T, T.x + 1, T.z + 1); return yieldFor(T, who); },
     get runOn() { return run.on; }, get runPhase() { return run.phase; }, get heading() { return heading; }, set heading(v) { heading = v; }, get speedMul() { return 1; },
     state: S, TREES, trees, lamps: LAMPS, GEN, PILE, ford, dockTip, G, FUEL_MAX, setFuel: (s) => { S.fuel = Math.max(0, Math.min(FUEL_MAX, s)); drawStatus(true); }, carryMax, burnRate,
     group, lights, moonFill, headM, poolM, run, P,
