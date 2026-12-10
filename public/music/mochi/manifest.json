@@ -12,7 +12,19 @@
       "seed": 386181,
       "prompt": "calm night ambient piano, soft warm pads, gentle slow melody, peaceful starry night, sparse and airy, quiet snowy stillness, crisp cozy air, clear open sky, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2026-12-10-woolly-sunbeam",
+      "file": "mochi-2026-12-10-woolly-sunbeam.mp3",
+      "title": "woolly sunbeam",
+      "slot": "day",
+      "style": "chiptune",
+      "mood": "chill",
+      "created": "2026-12-10T06:35-07:00",
+      "seed": 976012,
+      "prompt": "cute upbeat chiptune, 8-bit synth lead, bouncy square wave melody, bright and gentle, major key, light playful melody, cheerful but relaxed, quiet snowy stillness, crisp cozy air, soft overcast light, feels like a snug little nest, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-10T04:23-07:00"
+  "updated": "2026-12-10T06:35-07:00"
 }
