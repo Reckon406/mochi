@@ -78,4 +78,8 @@ When **Mochi's voice** is on in Settings, he speaks his *chat replies* out loud 
 The default day / evening / night ambient bed is instrumental music generated with [ACE-Step](https://github.com/ACE-Step/ACE-Step) v1.5 (`ACE-Step/acestep-v15-xl-turbo`) on Corey's request (Dec 2026). Tracks were produced via the free Hugging Face Space `victor/ace-step-jam`, then loudness-normalized and faded for playlist playback. They are not from a commercial library.
 
 - Model: ACE-Step v1.5 xl-turbo (Space license MIT; ACE-Step v1 was Apache-2.0)
-- Files: `day-01-sunny-porch.mp3`, `day-02-garden-stroll.mp3`, `day-03-lakeside.mp3`, `evening-01-dusk-piano.mp3`, `night-01-starry-piano.mp3`, `night-02-moonlit-pads.mp3`, `night-03-island-lullaby.mp3`, `night-04-midnight-still.mp3`
+- Files: `day-01-sunny-porch.mp3`, `day-02-garden-stroll.mp3`, `day-03-lakeside.mp3`, `day-04-cottage-windows.mp3`, `day-05-meadow-breeze.mp3`, `evening-01-dusk-piano.mp3`, `night-01-starry-piano.mp3`, `night-02-moonlit-pads.mp3`, `night-03-island-lullaby.mp3`, `night-04-midnight-still.mp3`
+
+### Tracks Mochi makes himself (`public/music/mochi/`)
+
+Every 3 days the `Mochi writes a new track` GitHub Action (`.github/workflows/mochi-music.yml`, script `scripts/mochi-music/make_mochi_track.py`) generates one ~1 min instrumental track with the same free ACE-Step Hugging Face Space, using a prompt built from Mochi's brain state (mood, weather, season, time-of-day slot) and a style picked from a varied pool (acoustic guitar folk, lo-fi hip hop, synthwave, Montana fiddle/bluegrass, ambient pads, jazzy keys, chiptune, music box, banjo, cello, marimba, soft rock, ukulele, piano), never repeating the previous track's style. Mp3s (96 kbps) and `manifest.json` live in `public/music/mochi/`; only the newest 12 are kept. Needs a free Hugging Face token as the repo secret `HF_TOKEN`; if the free quota is out the run skips.

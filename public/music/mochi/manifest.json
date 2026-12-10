@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "tracks": [
+    {
+      "id": "mochi-2026-12-10-frozen-blanket-fort",
+      "file": "mochi-2026-12-10-frozen-blanket-fort.mp3",
+      "title": "frozen blanket fort",
+      "slot": "night",
+      "style": "piano",
+      "mood": "chill",
+      "created": "2026-12-10T04:23-07:00",
+      "seed": 386181,
+      "prompt": "calm night ambient piano, soft warm pads, gentle slow melody, peaceful starry night, sparse and airy, quiet snowy stillness, crisp cozy air, clear open sky, instrumental, no vocals",
+      "dur": 60.0
+    }
+  ],
+  "updated": "2026-12-10T04:23-07:00"
+}

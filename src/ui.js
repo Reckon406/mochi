@@ -141,7 +141,13 @@ export function buildUI(state, weather, { onZone, onFollow, onWalk, onSettings, 
     renderLife(html) { root.querySelector('#pane-life').innerHTML = html; },
     openArt(i) { const k = artThumbs.findIndex((t) => t.i === i); if (k >= 0) showLb(k); },
     get lightboxOpen() { return !lb.hidden; },
-    setSong(song) { np.hidden = !song; if (song) np.innerHTML = `<span class="eq"><i></i><i></i><i></i></span> ${esc(song.title)} <em>by mochi · skip ⏭</em>`; },
+    setSong(song) { np.hidden = !song; if (song) np.innerHTML = `<span class="eq"><i></i><i></i><i></i></span> ${esc(song.title)} <em>${song.mochi ? 'mochi\'s new track' : 'by mochi'} · skip ⏭</em>`; },
+    // little credit when one of the tracks Mochi makes on his own starts playing
+    musicToast(song) {
+      if (!song) return; let t = root.querySelector('.musictoast');
+      if (!t) { t = document.createElement('div'); t.className = 'musictoast'; root.appendChild(t); }
+      t.textContent = `♪ Mochi's new track: ${song.title}`; t.classList.remove('gone'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('gone'), 6000);
+    },
     openTab(name) { root.querySelector(`.tabs button[data-tab="${name}"]`)?.click(); },
     syncState(s) {
       if (!s) return;

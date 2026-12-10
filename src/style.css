@@ -145,6 +145,8 @@ body.walking #app::after { content: ""; position: fixed; left: 50%; top: 50%; wi
 .settings .songs button { text-align: left; border: 0; background: rgba(255,255,255,.75); border-radius: 12px; padding: 6px 10px; font: 700 12.5px var(--font); color: var(--ink); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
 .settings .songs em { font-style: normal; opacity: .55; font-weight: 600; }
 .nowplaying { position: absolute; left: 132px; bottom: 16px; border: 0; border-radius: 99px; padding: 7px 12px; background: rgba(40,25,12,.66); color: #fff8ec; font: 700 12px var(--font); cursor: pointer; display: flex; align-items: center; gap: 8px; max-width: 46vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.musictoast { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; background: #fff3e0; color: #4a2f17; border-radius: 99px; padding: 8px 16px; font: 700 13px var(--font); box-shadow: 0 6px 20px rgba(60,30,10,.18); transition: opacity .8s; pointer-events: none !important; white-space: nowrap; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; }
+.musictoast.gone { opacity: 0; }
 .nowplaying em { font-style: normal; opacity: .65; font-weight: 600; }
 .nowplaying .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
 .nowplaying .eq i { width: 3px; background: #ffd34d; animation: eq .9s ease-in-out infinite; }

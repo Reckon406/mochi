@@ -325,7 +325,8 @@ async function init() {
   const music = createMusic(state, settings);
   try { features.plane = createPlane(scene, { state, tier: Q.tier ?? 2, music, mochi }); } catch (e) { console.warn('plane failed', e); }
   audioCtl.suspend = () => music.suspend(); audioCtl.resume = () => music.resume();
-  music.onChange((song) => { ui.setSong(song); island.music.setPlaying(!!song); });
+  const _mochiToasted = new Set();
+  music.onChange((song) => { ui.setSong(song); island.music.setPlaying(!!song); if (song?.mochi && !_mochiToasted.has(song.id)) { _mochiToasted.add(song.id); ui.musicToast(song); } });
   const setPanel = buildSettingsPanel(document.getElementById('ui'), settings, { music });
   music.onLibrary?.(() => setPanel.refreshSongs?.());
   settings.on((st, patch) => {

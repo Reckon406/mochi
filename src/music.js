@@ -1,5 +1,5 @@
 import { isBeat, kitUrl, steps16, bassNotes, chordBars } from './beatkit.js';
-import { SOUNDTRACK, playlistForSky, nextIndex, fileUrl } from './soundtrack.js';
+import { SOUNDTRACK, playlistForSky, nextIndex, fileUrl, loadMochiTracks } from './soundtrack.js';
 // Mochi's music. Default ambient bed is the ACE-Step day/evening/night playlists in soundtrack.js
 // (files in public/music/). STATE.music = { songs: [{ id, title, mood, bpm?, key?, notes?, file? }], playing?: id }
 // Songs without `file` are generated live with Web Audio from the song itself (title seeds the melody, mood picks scale/tempo/sound),
@@ -66,6 +66,7 @@ export function createMusic(state, settings) {
   // ACE-Step ambient bed (separate from audioEl, which is only for a song.file on a written track)
   let bedMode = true, bedList = 'day', bedIndex = { day: 0, evening: 0, night: 0 };
   let bedEl = null, bedFade = null, skyHint = null, prefetchKey = null, prefetchAltKey = null;
+  loadMochiTracks(); // tracks Mochi makes on his own (public/music/mochi/manifest.json); silently built-ins only if missing
   function loadSamples() {
     if (SF || !ctx) return; SF = import('smplr').then(({ Soundfont }) => {
       const mk = (instrument, volume) => { const x = Soundfont(ctx, { instrument, kit: 'FluidR3_GM', destination: musicBus, volume }); return x.ready.then(() => x); };

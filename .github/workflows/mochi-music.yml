@@ -1,0 +1,67 @@
+name: Mochi writes a new track
+# Every 3 days Mochi makes one ~1 min instrumental track (Mochi picks the style: guitar folk, lo-fi, synthwave, fiddle, piano, ...) with the FREE ACE-Step Hugging Face Space (ZeroGPU quota),
+# prompt picked from his brain state (mood / weather / season / time-of-day slot). Free tier only: if the quota
+# is out the run just skips (green) and tries again next time. Needs ONE repo secret: HF_TOKEN
+# (a free Hugging Face read token). Without it the run skips with a notice.
+on:
+  schedule:
+    - cron: '23 16 */3 * *' # ~9:23am MT every 3rd day of the month
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'time-of-day playlist for the track (auto picks the least-filled one)'
+        type: choice
+        default: auto
+        options: [auto, day, evening, night]
+permissions:
+  contents: write # commit the new mp3 + manifest
+  actions: write  # re-run the Pages deploy (pushes made with GITHUB_TOKEN do not trigger it)
+concurrency:
+  group: mochi-music
+  cancel-in-progress: false
+jobs:
+  make-track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      HF_TOKEN_2: ${{ secrets.HF_TOKEN_2 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install gradio_client + ffmpeg
+        run: |
+          pip install --quiet gradio_client
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - name: Check for HF_TOKEN
+        id: tok
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::notice::HF_TOKEN repo secret is not set - skipping (add a free Hugging Face token as secret HF_TOKEN)."
+            echo "have=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Make the track (skips cleanly if the free quota is out)
+        id: make
+        if: steps.tok.outputs.have == 'true'
+        run: python scripts/mochi-music/make_mochi_track.py --keep 12 --slot "${{ inputs.slot || 'auto' }}"
+      - name: Commit the new track
+        id: commit
+        if: steps.make.outputs.generated == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public/music/mochi
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -m "Mochi made a new track: ${{ steps.make.outputs.title }}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+      - name: Redeploy Pages so the new track goes live
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
