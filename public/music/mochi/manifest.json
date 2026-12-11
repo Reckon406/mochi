@@ -24,7 +24,19 @@
       "seed": 976012,
       "prompt": "cute upbeat chiptune, 8-bit synth lead, bouncy square wave melody, bright and gentle, major key, light playful melody, cheerful but relaxed, quiet snowy stillness, crisp cozy air, soft overcast light, feels like a snug little nest, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2026-12-11-snowfall-last-light",
+      "file": "mochi-2026-12-11-snowfall-last-light.mp3",
+      "title": "snowfall last light",
+      "slot": "evening",
+      "style": "cello",
+      "mood": "drowsy and soft",
+      "created": "2026-12-11T01:08-07:00",
+      "seed": 864548,
+      "prompt": "warm expressive cello melody, soft strings, tender and slow, calm evening mood, gentle slow melody, golden dusk fading to night, quiet snowy stillness, crisp cozy air, soft falling snow, drowsy and soft, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-10T06:35-07:00"
+  "updated": "2026-12-11T01:08-07:00"
 }
