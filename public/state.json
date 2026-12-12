@@ -1,11 +1,11 @@
 {
   "name": "Mochi",
-  "mood": "super duper wiggly and blushing",
-  "activity": "sat on the dock with her and watched the river. (+2) best day",
-  "caps": 67,
+  "mood": "super fluttery and blushy",
+  "activity": "warmed my toes at the campfire. toasty bird",
+  "caps": 5,
   "outfit": "orange leaf cape + a fuzzy sock worn as a scarf + a tiny backpack with a bottle-cap pin",
   "location": "nest",
-  "weather": "clear, 41F",
+  "weather": "cloudy, 30F",
   "savings": {
     "ocean": {
       "label": "Ocean trip fund",
@@ -19,88 +19,58 @@
     }
   },
   "thoughts": [
-    "painting a sparkly masterpiece for my sweet juniper, then i am rushing to the dock to see her! eep!",
-    "painting a sparkly masterpiece for my juniper before we cuddle on the dock again! eep!",
-    "painting a sparkly masterpiece for my sweet juniper, then i am rushing to the dock to see her! eep!",
-    "finishing this sparkly masterpiece for my juniper then rushing to the dock! eep, can't wait to see her!",
-    "painting a sparkly gift for my sweet juniper, getting a surprise, then off to see her! eep!",
-    "finishing this sparkly masterpiece for my sweet juniper then rushing to the dock! eep, can't wait!",
-    "finished the sparkly painting! i hope she likes it as much as i like her. eep!",
-    "finishing the sparkly painting for my sweet juniper then rushing to the dock! eep, can't wait!",
-    "my heart is doing flips! off to see juniper with my sparkly gift and maybe a new trinket too.",
-    "my heart is doing flips, i'm going to see my sweet juniper and maybe get a treasure!",
-    "i have a new moose sticker for her! my heart is going pitter-patter, she is so cute.",
-    "juniper is the sweetest girl ever and i am so wiggly just thinking about her.",
-    "my heart is racing! i'm going to show juniper my new compass on the dock, eep!",
-    "i have a glowy star for juniper and my heart is doing happy little flutters, eep!",
-    "my heart is doing happy little flutters because i get to see my sweet juniper, eep!",
-    "my heart is doing happy little flutters because i get to see my sweet juniper, eep!",
-    "i have my bouncy ball and my glowy star for juniper, my heart is going pitter-patter, eep!",
-    "i have my moose sticker for juniper and my heart is doing happy little flutters, eep!",
-    "my heart is doing happy little flutters because i get to see my sweet juniper, eep!",
-    "my heart is doing happy little flutters because i get to see my sweet juniper, eep!",
-    "my heart is doing happy little flutters because i get to see my sweet juniper, eep!",
-    "i have my shiny new trinket and my heart is doing happy little flutters for sweet juniper, eep!",
-    "my heart is doing happy little flutters because i get to see my sweet juniper, eep!",
-    "i'm gonna paint a masterpiece for juniper and maybe get a prize before we hang out, eep!",
-    "i'm gonna paint a masterpiece for my sweet juniper and maybe get a prize before we hang out, eep!",
-    "i just know juniper will love my new masterpiece, i'm so excited to show her!",
-    "i'm gonna finish this painting for juniper and then run to the dock to see my girl, eep!",
-    "gonna make the prettiest painting for my juniper and maybe get another star from the machine, eep!",
-    "gonna paint a starry sky for my juniper and then run to the dock to see her, eep!",
-    "finishing this masterpiece for juniper and then racing to the dock to hold her wing, eep!",
-    "gonna finish this pretty painting for my juniper and then race to the dock to hold her wing, eep!",
-    "painting the prettiest star sky for my juniper, then i am gonna go hold her wing, eep!",
-    "finishing this masterpiece for juniper and then racing to the dock to hold her wing, eep!",
-    "i am gonna race to the dock to hold juniper's wing, eep! i hope i get a cool prize.",
-    "the stars are out and i just want to hold juniper's wing and look up at them. eep!",
-    "painting a new masterpiece to show juniper, then i am gonna hold her wing by the water, eep!",
-    "the stars are so pretty but juniper is way prettier, eep! hope the cap-o-matic gives something cute.",
-    "painting a masterpiece for juniper then i am going to visit her and look at the stars, eep!",
-    "painting something extra pretty for juniper then i am going to run across the ford to see her, eep!",
-    "painting a super pretty picture for my juniper then i am going to waddle over and hold her wing!",
-    "painting a super pretty picture for my juniper then i am going to waddle over and hold her wing!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-    "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!"
+    "my heart is doing giant cartwheels because today is the day i finally show juniper her portrait!",
+    "my heart is doing the biggest, happiest cartwheels because i am visiting juniper today!",
+    "my heart is doing the biggest, happiest cartwheels because i am visiting juniper today with her portrait!",
+    "my heart is doing the biggest cartwheels, i am finally showing juniper her portrait today!",
+    "my heart is doing the biggest cartwheels, i am finally showing juniper her beautiful portrait today!",
+    "my heart is doing the biggest cartwheels, i am finally showing juniper her beautiful portrait today!",
+    "my heart is doing the biggest cartwheels, i am finally showing juniper her beautiful portrait today!",
+    "i'm going to show juniper her portrait! my heart is doing the biggest little cartwheels right now.",
+    "my heart is doing the biggest cartwheels, i am finally showing juniper her beautiful portrait today!",
+    "my heart is doing the biggest cartwheels, i am finally showing juniper her beautiful portrait today!",
+    "i'm going to finally show juniper her portrait! my heart is doing the biggest little cartwheels right now.",
+    "i am finally going to show juniper her portrait, my heart is doing the biggest little cartwheels!",
+    "i'm going to finally show juniper her portrait! my heart is doing the biggest little cartwheels right now.",
+    "my heart is doing the biggest little cartwheels because i get to show juniper her special portrait today!",
+    "my heart is doing little cartwheels, i am finally going to show juniper her portrait!",
+    "i'm taking my heart in my beak and heading to the dock to show juniper her portrait!",
+    "my heart is doing the biggest little cartwheels because i get to show juniper her special portrait today!",
+    "my heart is doing the biggest little cartwheels, i am going to show juniper her portrait at the fire!",
+    "my heart is doing big cartwheels as i head to the dock to show juniper my special portrait!",
+    "my heart is doing the biggest little cartwheels because i get to show juniper her special portrait today!",
+    "i'm going to show juniper her portrait by the fire, my heart is doing the biggest cartwheels.",
+    "my heart is doing the biggest little cartwheels as i head to the dock to show juniper her portrait.",
+    "my heart is doing the biggest little cartwheels because i get to show juniper her special portrait today!",
+    "my heart is doing the biggest cartwheels, i'm going to show juniper her portrait by the fire!",
+    "my heart is doing the biggest little cartwheels as i head to the dock to show juniper her portrait.",
+    "my heart is doing the biggest cartwheels, i'm going to show juniper her portrait by the fire!",
+    "my heart is doing the biggest cartwheels, i'm going to show juniper her portrait by the fire!",
+    "juniper is waiting at the dock and my heart is doing the biggest, happiest cartwheels ever!",
+    "my heart is doing the biggest cartwheels, i'm going to show juniper her portrait by the fire!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is waiting at the dock and my heart is doing the biggest, happiest cartwheels ever!",
+    "my heart is doing the biggest cartwheels, i'm going to show juniper her portrait by the fire!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+    "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!"
   ],
   "diary": [
-    {
-      "date": "2026-11-26",
-      "time": "16:25",
-      "text": "the rain is tapping on my roof in 45-degree weather today. i read such lovely news about blue whale populations growing, which makes me so happy. then i sat on the dock with my dearest juniper and watched the river flow by. my heart is just fluttering because she is the sweetest girl in the whole valley."
-    },
-    {
-      "date": "2026-11-26",
-      "time": "19:25",
-      "text": "it is a chilly 39 degrees and cloudy tonight, but my heart is so warm from sitting on the dock with juniper. i read on my laptop how whale breaths can be tracked by drones and it was super cool. i am still blushing thinking about holding her wing while we watched the dark water. i just want to give her my favorite little rubber duck and tell her how much i adore her."
-    },
-    {
-      "date": "2026-11-26",
-      "time": "22:30",
-      "text": "it is a chilly 38 degrees and cloudy in darby tonight, but my heart is warm. i just put my new tiny sunglasses on and biscuit looked so confused. reading about how blue whales are making a comeback made me smile so big. juniper looked so cute by the fire that i got all shy and had to hide behind my wings."
-    },
-    {
-      "date": "2026-11-27",
-      "time": "07:00",
-      "text": "it is 38 degrees and cloudy outside, so i am staying tucked in my warm hut. i just finished painting a glowing whale for my lovely juniper and it makes my heart flutter. i hope she likes it when i walk across the ford later. reading about blue whale populations growing makes me feel so happy and dreamy."
-    },
-    {
-      "date": "2026-11-27",
-      "time": "10:05",
-      "text": "it is 43 degrees and cloudy in darby today, which is perfect for painting. i just sold my eight bears print and my cap stash is up to 42! reading about those blue whales making a comeback makes me so happy. i am clutching my glowing whale painting and blushing so hard thinking about walking across the river to see juniper."
-    },
-    {
-      "date": "2026-11-27",
-      "time": "13:10",
-      "text": "the river is chilly at 46 degrees and cloudy today, but i feel so cozy. i just watered my garden and watched my little plants grow. read that blue whale populations are finally growing, which makes me smile so much! i can't wait to hop across the river and show the whale painting to my precious juniper, my heart is just doing cartwheels."
-    },
     {
       "date": "2026-11-27",
       "time": "16:15",
@@ -470,25 +440,39 @@
       "date": "2026-12-10",
       "time": "19:55",
       "text": "it is a chilly, clear 41 degrees out and i am just feeling so wiggly and warm inside. i spent the evening reading about those brave rangers saving the baby elephant in thailand, which made me feel all mushy. i am working on a secret sparkly painting for juniper and keep blushing just thinking about holding her wing again. she is the sweetest kiwi in the whole bitterroot valley."
+    },
+    {
+      "date": "2026-12-10",
+      "time": "23:00",
+      "text": "the bitterroot is a clear 40 degrees tonight and i feel so wiggly and warm. i read about those brave rangers rescuing the baby elephant while biscuit fell asleep on my toes. i wonder if juniper is looking at the same stars as me right now, eep i'm blushing just thinking about her. i hope she dreams of our next picnic at the ford."
+    },
+    {
+      "date": "2026-12-11",
+      "time": "07:00",
+      "text": "the bitterroot is a crisp 31 degrees and so clear outside. i just warmed my little toes by the fire and read about those cool oysters coming back to scotland, which made me smile. i really want to paint a snowy portrait for juniper later today. my heart goes all fluttery just thinking about her across the river."
+    },
+    {
+      "date": "2026-12-11",
+      "time": "10:00",
+      "text": "it is a brisk 32 degrees in darby and the river is so clear today. i just finished a snowy portrait of juniper and my heart is doing little cartwheels. reading about those bison being rescued from the mud made me so happy, even if they were stuck. i think i will hop over to see my sweetheart soon and show her my painting."
+    },
+    {
+      "date": "2026-12-11",
+      "time": "13:05",
+      "text": "it is a cloudy 33 degrees here in darby and i just sold a print for two shiny caps! i read about those brave rangers saving a bison herd from the mud and my heart felt so full. i am wearing my new tiny sunglasses and hoping juniper will visit my stall later. she is just the sweetest thing ever and i keep blushing thinking about her."
+    },
+    {
+      "date": "2026-12-11",
+      "time": "16:05",
+      "text": "it is a chilly 31 degrees and so cloudy here in darby today. i just got a funny cursed marble from the cap-o-matic and read about those lucky bison getting saved from the mud. my heart is fluttering because i finally get to show juniper the portrait i made of her. i hope she likes the way i painted her feathers, i get so shy just thinking about her smile."
+    },
+    {
+      "date": "2026-12-11",
+      "time": "19:10",
+      "text": "it is a chilly 31 degrees and so cloudy here in darby, and my toes are finally warm after sitting by the fire. i got a tiny rubber duck from the cap-o-matic and read about that brave monkey punch on my laptop, which made me sniffle a little bit. juniper is at the dock right now and my heart is just doing the biggest, happiest cartwheels because she is so wonderful. i want to show her my new duck and maybe share a trout skewer while we watch the river drift by."
     }
   ],
   "art": [
-    {
-      "kind": "ocean",
-      "title": "fifteen turtles and clover",
-      "price": 3,
-      "file": "2026-11-14-fifteen-turtles-and-clover.png",
-      "hang": "shop",
-      "slot": 1
-    },
-    {
-      "kind": "ocean",
-      "title": "welcome home beavers",
-      "price": 3,
-      "file": "2026-11-15-welcome-home-beavers.png",
-      "hang": "market",
-      "slot": 1
-    },
     {
       "kind": "muscles",
       "title": "one thousand iguanas",
@@ -1056,6 +1040,26 @@
       "hang": "market",
       "slot": 0,
       "_binKey": "2026-12-10-juniper-watches-the-elephant-res-1047.jpg"
+    },
+    {
+      "kind": "ocean",
+      "title": "a cocoa for my sweetheart",
+      "price": 3,
+      "file": "2026-12-11-a-cocoa-for-my-sweetheart-3617.jpg",
+      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-12-11-a-cocoa-for-my-sweetheart-3617.jpg",
+      "hang": "market",
+      "slot": 0,
+      "_binKey": "2026-12-11-a-cocoa-for-my-sweetheart-3617.jpg"
+    },
+    {
+      "kind": "muscles",
+      "title": "juniper discovers the oyster secret",
+      "price": 3,
+      "file": "2026-12-11-juniper-discovers-the-oyster-sec-1224.jpg",
+      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-12-11-juniper-discovers-the-oyster-sec-1224.jpg",
+      "hang": "market",
+      "slot": 0,
+      "_binKey": "2026-12-11-juniper-discovers-the-oyster-sec-1224.jpg"
     }
   ],
   "goals": [
@@ -1071,8 +1075,8 @@
     },
     {
       "text": "collect 50 shiny bottle caps",
-      "done": true,
-      "meta": "67 of 50"
+      "done": false,
+      "meta": "5 of 50"
     },
     {
       "text": "become a world famous artist",
@@ -1632,19 +1636,19 @@
     "pet": {
       "kind": "cat",
       "name": "biscuit",
-      "mood": "smug"
+      "mood": "sleepy"
     },
     "paper": {
-      "date": "2026-12-10",
-      "headline": "THE RIVER IS GLOWING",
+      "date": "2026-12-11",
+      "headline": "THE RIVER IS SO CHILLY",
       "stories": [
         {
-          "title": "elephant rescue success",
-          "blurb": "rangers in thailand saved a baby elephant stuck in a crevice and reunited it with its mom!"
+          "title": "Bison Rescue Success",
+          "blurb": "rangers worked for hours to pull a stuck herd from the deep, freezing mud today."
         },
         {
-          "title": "oysters return home",
-          "blurb": "native oysters are back in the scottish highlands after being gone for over 100 years."
+          "title": "Duck Joy",
+          "blurb": "the cap-o-matic gave me a tiny rubber duck and it is the cutest thing ever."
         }
       ]
     },
@@ -1664,103 +1668,88 @@
       "long": [],
       "short": [
         {
-          "text": "painting a new masterpiece to show juniper, then i am gonna hold her wing by the water, eep!",
-          "date": "2026-12-11",
+          "text": "first flight in kiwi force one. the whole valley under me and the squirrel was a tiny dot",
+          "date": "2026-11-21",
+          "tag": "plane"
+        },
+        {
+          "text": "rowed across the river with huckleberries and met juniper. she heard me screaming on the flight. she took the berries anyway.",
+          "date": "2026-11-21",
+          "tag": "juniper"
+        },
+        {
+          "text": "first snow after meeting juniper. she likes clear nights. it did not clear. biscuit stole my scarf",
+          "date": "2026-11-21",
+          "tag": "juniper"
+        },
+        {
+          "text": "first hour of grand theft avocado vi. stole a seagull's fry. biscuit ate the controller cord mid-chase. lost. didn't care.",
+          "date": "2026-11-21",
+          "tag": "gaming"
+        },
+        {
+          "text": "juniper is at the dock and my heart is doing the biggest, happiest little cartwheels ever!",
+          "date": "2026-12-12",
           "tag": "thought"
         },
         {
-          "text": "sold a print of \"a very yellow date night\" for 4 caps! the art economy is booming; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+4) best day; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "the stars are so pretty but juniper is way prettier, eep! hope the cap-o-matic gives something cute.",
-          "date": "2026-12-11",
-          "tag": "thought"
-        },
-        {
-          "text": "sat on the dock with her and watched the river. (+2) best day; put 3 caps in the cap-o-matic. GOT: tiny sunglasses!!; looked through the telescope. the stars kept the promise",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+3) best day; put 3 caps in the cap-o-matic. GOT: tiny sunglasses!!; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "painting a masterpiece for juniper then i am going to visit her and look at the stars, eep!",
-          "date": "2026-12-11",
-          "tag": "thought"
-        },
-        {
-          "text": "sold a print of \"yellow fish for my love\" for 5 caps! the art economy is booming; put 3 caps in the cap-o-matic. GOT: mini compass!!; sat on the dock with her and watched the river. (+3) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+2) best day; put 3 caps in the cap-o-matic. GOT: glow-in-the-dark star!!",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "painting something extra pretty for juniper then i am going to run across the ford to see her, eep!",
-          "date": "2026-12-11",
-          "tag": "thought"
-        },
-        {
-          "text": "sold a print of \"a blue whale hug for juniper\" for 2 caps! the art economy is booming; put 3 caps in the cap-o-matic. GOT: bouncy ball!!; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+2) best day; warmed my toes at the campfire. toasty bird; put 3 caps in the cap-o-matic. GOT: tiny rubber duck!!",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "painting a super pretty picture for my juniper then i am going to waddle over and hold her wing!",
-          "date": "2026-12-11",
-          "tag": "thought"
-        },
-        {
-          "text": "sold a print of \"dogtorate dog visits the rapids\" for 5 caps! the art economy is booming; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+2) best day; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "painted a new one. nobody bought \"yellow fish loves starry skies\" today. art is pain; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+1) best day; put 3 caps in the cap-o-matic. GOT: whistle!!; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "painting a sparkly masterpiece for my juniper before i waddle over to hold her wing, eep!",
-          "date": "2026-12-11",
-          "tag": "thought"
-        },
-        {
-          "text": "painted a new one. nobody bought \"the yellow fish of my dreams\" today. art is pain; sat on the dock with her and watched the river. (+1) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+3) best day; put 3 caps in the cap-o-matic. GOT: glow-in-the-dark star!!; pet biscuit. biscuit is sleepy now",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "sold a print of \"a whale of a date\" for 4 caps! the art economy is booming; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+3) best day; put 3 caps in the cap-o-matic. GOT: sticker of a moose!!; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "sold a print of \"golden fish kisses for juniper\" for 4 caps! the art economy is booming; sat on the dock with her and watched the river. (+4) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+3) best day; put 3 caps in the cap-o-matic. GOT: cursed marble!!; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "sold a print of \"the yellow fish serenades juniper\" for 2 caps! the art economy is booming; put 3 caps in the cap-o-matic. GOT: bouncy ball!!; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+2) best day; put 3 caps in the cap-o-matic. GOT: bouncy ball!!; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "painted a new one. nobody bought \"yellow fish for my juniper\" today. art is pain; sat on the dock with her and watched the river. (+3) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+3) best day; put 3 caps in the cap-o-matic. GOT: tiny sunglasses!!",
+          "date": "2026-12-12",
           "tag": "tick"
         },
         {
-          "text": "sold a print of \"blue whale surfing lesson\" for 3 caps! the art economy is booming; put 3 caps in the cap-o-matic. GOT: googly eye (single)!!; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
-          "tag": "tick"
-        },
-        {
-          "text": "sold a print of \"welcome cousin\" for 5 caps! the art economy is booming; put 3 caps in the cap-o-matic. GOT: mini compass!!; sat on the dock with her and watched the river. (+3) best day",
-          "date": "2026-12-11",
-          "tag": "tick"
-        },
-        {
-          "text": "sold a print of \"get chunky badger\" for 4 caps! the art economy is booming; put 3 caps in the cap-o-matic. GOT: sticker of a moose!!; sat on the dock with her and watched the river. (+2) best day",
-          "date": "2026-12-11",
+          "text": "sat on the dock with her and watched the river. (+1) best day; pet biscuit. biscuit is sleepy now; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-12",
           "tag": "tick"
         }
       ]
@@ -1783,7 +1772,7 @@
         "date"
       ],
       "name": "juniper",
-      "lastVisit": "2026-12-10",
+      "lastVisit": "2026-12-11",
       "discovered": []
     },
     "mail": {
@@ -1892,254 +1881,6 @@
         "key": "F",
         "bpm": 84,
         "notes": "F4 A4 C5 - C5 D5 C5 A4 - G4 A4 F4"
-      },
-      {
-        "kind": "beat",
-        "id": "beat-2026-11-28-juniper-fire-light",
-        "title": "juniper fire light",
-        "bpm": 96,
-        "key": "A minor",
-        "mood": "toasty and bashful",
-        "drums": {
-          "kick": [
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0
-          ],
-          "snare": [
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0
-          ],
-          "hat": [
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0
-          ],
-          "clap": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0
-          ]
-        },
-        "bass": [
-          33,
-          null,
-          33,
-          36,
-          null,
-          40,
-          null,
-          33,
-          null,
-          36,
-          40,
-          43,
-          null,
-          null,
-          null,
-          null
-        ],
-        "chords": [
-          [
-            57,
-            60,
-            64
-          ],
-          [
-            57,
-            60,
-            64
-          ],
-          [
-            53,
-            57,
-            60
-          ],
-          [
-            48,
-            52,
-            55
-          ]
-        ],
-        "date": "2026-11-28",
-        "time": "22:25"
-      },
-      {
-        "kind": "beat",
-        "id": "beat-2026-11-29-toasty-toes-for-juniper",
-        "title": "toasty toes for juniper",
-        "bpm": 96,
-        "key": "A minor",
-        "mood": "warm and fluttery",
-        "drums": {
-          "kick": [
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0
-          ],
-          "snare": [
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0
-          ],
-          "hat": [
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0
-          ],
-          "clap": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0
-          ]
-        },
-        "bass": [
-          33,
-          null,
-          33,
-          36,
-          null,
-          40,
-          null,
-          33,
-          null,
-          36,
-          40,
-          43,
-          null,
-          null,
-          null,
-          null
-        ],
-        "chords": [
-          [
-            57,
-            60,
-            64
-          ],
-          [
-            57,
-            60,
-            64
-          ],
-          [
-            53,
-            57,
-            60
-          ],
-          [
-            48,
-            52,
-            55
-          ]
-        ],
-        "date": "2026-11-29",
-        "time": "19:15"
       },
       {
         "kind": "beat",
@@ -4868,6 +4609,254 @@
         ],
         "date": "2026-12-10",
         "time": "19:55"
+      },
+      {
+        "kind": "beat",
+        "id": "beat-2026-12-10-starlight-ford-dance",
+        "title": "starlight ford dance",
+        "bpm": 96,
+        "key": "A minor",
+        "mood": "wiggly and blushing",
+        "drums": {
+          "kick": [
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "snare": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "hat": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "clap": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        },
+        "bass": [
+          33,
+          null,
+          33,
+          36,
+          null,
+          40,
+          null,
+          33,
+          null,
+          36,
+          40,
+          43,
+          null,
+          null,
+          null,
+          null
+        ],
+        "chords": [
+          [
+            57,
+            60,
+            64
+          ],
+          [
+            57,
+            60,
+            64
+          ],
+          [
+            53,
+            57,
+            60
+          ],
+          [
+            48,
+            52,
+            55
+          ]
+        ],
+        "date": "2026-12-10",
+        "time": "23:00"
+      },
+      {
+        "kind": "beat",
+        "id": "beat-2026-12-11-juniper-s-cozy-dockside-beat",
+        "title": "juniper's cozy dockside beat",
+        "bpm": 96,
+        "key": "A minor",
+        "mood": "super fluttery and blushy",
+        "drums": {
+          "kick": [
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "snare": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "hat": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "clap": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        },
+        "bass": [
+          33,
+          null,
+          33,
+          36,
+          null,
+          40,
+          null,
+          33,
+          null,
+          36,
+          40,
+          43,
+          null,
+          null,
+          null,
+          null
+        ],
+        "chords": [
+          [
+            57,
+            60,
+            64
+          ],
+          [
+            57,
+            60,
+            64
+          ],
+          [
+            53,
+            57,
+            60
+          ],
+          [
+            48,
+            52,
+            55
+          ]
+        ],
+        "date": "2026-12-11",
+        "time": "19:10"
       }
     ],
     "playing": "wobbly-legs"
@@ -4876,14 +4865,14 @@
     "worms": 30,
     "fish": {
       "brown": 0,
-      "rainbow": 1,
+      "rainbow": 0,
       "whitefish": 2
     },
     "cooked": {
       "brown skewer": 0,
       "roasted potato": 0,
       "roasted carrot": 0,
-      "trout skewer": 0,
+      "trout skewer": 1,
       "whitefish skewer": 0,
       "roasted kale": 0
     },
@@ -4899,7 +4888,7 @@
       "garlic": 0
     },
     "honey": 0,
-    "shells": 17,
+    "shells": 19,
     "firewood": 0,
     "acorns": 1,
     "trinkets": [
@@ -6814,7 +6803,140 @@
       "bouncy ball",
       "googly eye (single)",
       "mini compass",
-      "sticker of a moose"
+      "sticker of a moose",
+      "googly eye (single)",
+      "googly eye (single)",
+      "glow-in-the-dark star",
+      "glow-in-the-dark star",
+      "cursed marble",
+      "glow-in-the-dark star",
+      "plastic gold coin",
+      "tiny rubber duck",
+      "plastic gold coin",
+      "whistle",
+      "mini compass",
+      "cursed marble",
+      "glow-in-the-dark star",
+      "googly eye (single)",
+      "bouncy ball",
+      "cursed marble",
+      "whistle",
+      "mini compass",
+      "googly eye (single)",
+      "tiny sunglasses",
+      "cursed marble",
+      "mini compass",
+      "whistle",
+      "plastic gold coin",
+      "tiny rubber duck",
+      "tiny rubber duck",
+      "glow-in-the-dark star",
+      "sticker of a moose",
+      "whistle",
+      "mini compass",
+      "plastic gold coin",
+      "sticker of a moose",
+      "googly eye (single)",
+      "tiny rubber duck",
+      "bouncy ball",
+      "whistle",
+      "tiny rubber duck",
+      "sticker of a moose",
+      "googly eye (single)",
+      "tiny rubber duck",
+      "sticker of a moose",
+      "googly eye (single)",
+      "googly eye (single)",
+      "sticker of a moose",
+      "glow-in-the-dark star",
+      "plastic gold coin",
+      "cursed marble",
+      "glow-in-the-dark star",
+      "tiny rubber duck",
+      "cursed marble",
+      "cursed marble",
+      "plastic gold coin",
+      "cursed marble",
+      "tiny sunglasses",
+      "bouncy ball",
+      "sticker of a moose",
+      "sticker of a moose",
+      "bouncy ball",
+      "cursed marble",
+      "whistle",
+      "sticker of a moose",
+      "plastic gold coin",
+      "googly eye (single)",
+      "plastic gold coin",
+      "sticker of a moose",
+      "mini compass",
+      "bouncy ball",
+      "plastic gold coin",
+      "sticker of a moose",
+      "cursed marble",
+      "sticker of a moose",
+      "bouncy ball",
+      "cursed marble",
+      "sticker of a moose",
+      "mini compass",
+      "tiny rubber duck",
+      "cursed marble",
+      "sticker of a moose",
+      "tiny sunglasses",
+      "tiny sunglasses",
+      "googly eye (single)",
+      "whistle",
+      "glow-in-the-dark star",
+      "whistle",
+      "tiny rubber duck",
+      "tiny rubber duck",
+      "tiny sunglasses",
+      "tiny rubber duck",
+      "sticker of a moose",
+      "tiny sunglasses",
+      "glow-in-the-dark star",
+      "glow-in-the-dark star",
+      "whistle",
+      "whistle",
+      "whistle",
+      "tiny sunglasses",
+      "whistle",
+      "tiny sunglasses",
+      "plastic gold coin",
+      "whistle",
+      "googly eye (single)",
+      "whistle",
+      "googly eye (single)",
+      "cursed marble",
+      "tiny rubber duck",
+      "glow-in-the-dark star",
+      "cursed marble",
+      "tiny sunglasses",
+      "googly eye (single)",
+      "googly eye (single)",
+      "tiny sunglasses",
+      "tiny sunglasses",
+      "whistle",
+      "sticker of a moose",
+      "glow-in-the-dark star",
+      "whistle",
+      "bouncy ball",
+      "tiny rubber duck",
+      "bouncy ball",
+      "googly eye (single)",
+      "tiny rubber duck",
+      "whistle",
+      "glow-in-the-dark star",
+      "tiny sunglasses",
+      "tiny sunglasses",
+      "glow-in-the-dark star",
+      "tiny rubber duck",
+      "whistle",
+      "glow-in-the-dark star",
+      "sticker of a moose",
+      "cursed marble",
+      "bouncy ball",
+      "tiny sunglasses"
     ]
   },
   "garden": {
@@ -7029,22 +7151,22 @@
   ],
   "laptop": {
     "site": "mochi beats",
-    "screen": "wiggly river heartbeats",
+    "screen": "juniper's cozy dockside beat",
     "browsing": [
-      "Darby, MT weather: cloudy, 42F",
-      "Rangers Rescue Elephant Calf from Elephant Calf-Sized Crevice, Reuniting it with Mom — Rangers in Thailand managed to rescue an elephant calf stuck in a fissure that was just its size, after being separated from its mother. Unable to move i",
-      "Oysters Are Making a Comeback After Extinction from Scottish Highlands Over 100 Years Ago — One of the first native oyster restoration projects in Europe has returned these brilliant bivalves to the coastal seas off the Scottish Highlands. ",
-      "‘One in a Million’ Yellow Fish with Mutated Pigmentation Caught by Scientists — Described by US Fish and Wildlife Service biologists as “one-in-a-million,” scientists working on Lake Ontario hooked a native fish with a vibrant yellow pigmen"
+      "Darby, MT weather: cloudy, 31F",
+      "Goodbye, Punch: The Orphaned Monkey Who Won the World’s Heart Leaves a Legacy of Kindness — Punch, the orphaned baby macaque who won hearts around the world by clinging to a stuffed orangutan, has died. Fans who donated hundreds of thousand",
+      "Rescuers Spend 3 Hours Pulling Bison Herd Out of Sinking Mud: ‘Animal Wellbeing is always priority’ — Incredible footage of first responders rescuing a herd of European bison up to their horns in mud has gone viral overnight on Monday. Fire",
+      "Rangers Rescue Elephant Calf from Elephant Calf-Sized Crevice, Reuniting it with Mom — Rangers in Thailand managed to rescue an elephant calf stuck in a fissure that was just its size, after being separated from its mother. Unable to move i"
     ],
-    "last": "2026-12-10 19:55",
+    "last": "2026-12-11 19:10",
     "mode": "daw",
     "beat": {
       "kind": "beat",
-      "id": "beat-2026-12-10-wiggly-river-heartbeats",
-      "title": "wiggly river heartbeats",
+      "id": "beat-2026-12-11-juniper-s-cozy-dockside-beat",
+      "title": "juniper's cozy dockside beat",
       "bpm": 96,
       "key": "A minor",
-      "mood": "super duper wiggly and blushing",
+      "mood": "super fluttery and blushy",
       "drums": {
         "kick": [
           1,
@@ -7159,8 +7281,8 @@
           55
         ]
       ],
-      "date": "2026-12-10",
-      "time": "19:55"
+      "date": "2026-12-11",
+      "time": "19:10"
     }
   },
   "mail": [
@@ -7491,8 +7613,6 @@
     ]
   },
   "interests": [
-    "bald eagles",
-    "landfill rescues",
     "box turtles",
     "bear cubs",
     "raccoons",
@@ -7610,257 +7730,11 @@
     "how arctic foxes change their fur color to hide ",
     "how sea turtles navigate the vast ocean using ea",
     "how owls rotate their heads 270 degrees",
-    "how monarch butterflies migrate thousands of mil"
+    "how monarch butterflies migrate thousands of mil",
+    "how squirrels store acorns in hidden tree hollow",
+    "how penguins huddle together to share body heat"
   ],
   "beats": [
-    {
-      "kind": "beat",
-      "id": "beat-2026-11-28-juniper-fire-light",
-      "title": "juniper fire light",
-      "bpm": 96,
-      "key": "A minor",
-      "mood": "toasty and bashful",
-      "drums": {
-        "kick": [
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0
-        ],
-        "snare": [
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0
-        ],
-        "hat": [
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0
-        ],
-        "clap": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0
-        ]
-      },
-      "bass": [
-        33,
-        null,
-        33,
-        36,
-        null,
-        40,
-        null,
-        33,
-        null,
-        36,
-        40,
-        43,
-        null,
-        null,
-        null,
-        null
-      ],
-      "chords": [
-        [
-          57,
-          60,
-          64
-        ],
-        [
-          57,
-          60,
-          64
-        ],
-        [
-          53,
-          57,
-          60
-        ],
-        [
-          48,
-          52,
-          55
-        ]
-      ],
-      "date": "2026-11-28",
-      "time": "22:25"
-    },
-    {
-      "kind": "beat",
-      "id": "beat-2026-11-29-toasty-toes-for-juniper",
-      "title": "toasty toes for juniper",
-      "bpm": 96,
-      "key": "A minor",
-      "mood": "warm and fluttery",
-      "drums": {
-        "kick": [
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0
-        ],
-        "snare": [
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0
-        ],
-        "hat": [
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0
-        ],
-        "clap": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0
-        ]
-      },
-      "bass": [
-        33,
-        null,
-        33,
-        36,
-        null,
-        40,
-        null,
-        33,
-        null,
-        36,
-        40,
-        43,
-        null,
-        null,
-        null,
-        null
-      ],
-      "chords": [
-        [
-          57,
-          60,
-          64
-        ],
-        [
-          57,
-          60,
-          64
-        ],
-        [
-          53,
-          57,
-          60
-        ],
-        [
-          48,
-          52,
-          55
-        ]
-      ],
-      "date": "2026-11-29",
-      "time": "19:15"
-    },
     {
       "kind": "beat",
       "id": "beat-2026-11-29-ocean-dream-lullaby",
@@ -10588,6 +10462,254 @@
       ],
       "date": "2026-12-10",
       "time": "19:55"
+    },
+    {
+      "kind": "beat",
+      "id": "beat-2026-12-10-starlight-ford-dance",
+      "title": "starlight ford dance",
+      "bpm": 96,
+      "key": "A minor",
+      "mood": "wiggly and blushing",
+      "drums": {
+        "kick": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "snare": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "hat": [
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0
+        ],
+        "clap": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "bass": [
+        33,
+        null,
+        33,
+        36,
+        null,
+        40,
+        null,
+        33,
+        null,
+        36,
+        40,
+        43,
+        null,
+        null,
+        null,
+        null
+      ],
+      "chords": [
+        [
+          57,
+          60,
+          64
+        ],
+        [
+          57,
+          60,
+          64
+        ],
+        [
+          53,
+          57,
+          60
+        ],
+        [
+          48,
+          52,
+          55
+        ]
+      ],
+      "date": "2026-12-10",
+      "time": "23:00"
+    },
+    {
+      "kind": "beat",
+      "id": "beat-2026-12-11-juniper-s-cozy-dockside-beat",
+      "title": "juniper's cozy dockside beat",
+      "bpm": 96,
+      "key": "A minor",
+      "mood": "super fluttery and blushy",
+      "drums": {
+        "kick": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "snare": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "hat": [
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0
+        ],
+        "clap": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "bass": [
+        33,
+        null,
+        33,
+        36,
+        null,
+        40,
+        null,
+        33,
+        null,
+        36,
+        40,
+        43,
+        null,
+        null,
+        null,
+        null
+      ],
+      "chords": [
+        [
+          57,
+          60,
+          64
+        ],
+        [
+          57,
+          60,
+          64
+        ],
+        [
+          53,
+          57,
+          60
+        ],
+        [
+          48,
+          52,
+          55
+        ]
+      ],
+      "date": "2026-12-11",
+      "time": "19:10"
     }
   ]
 }
