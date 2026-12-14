@@ -22,7 +22,7 @@ import { createMailNotes } from './mailnotes.js';
 import { createPlane } from './plane.js';
 import { createSquirrel, createElk } from './creatures.js';
 import { parseWeather, createWeather } from './weather.js';
-import { ZONES, matchZone, groundY, onIslet, BRIDGE, bridgeParam, OBSTACLES, CLIFF, PROP_SPOTS } from './layout.js';
+import { ZONES, matchZone, groundY, onIslet, BRIDGE, bridgeParam, OBSTACLES, CLIFF, PROP_SPOTS, KNOLL } from './layout.js';
 import { createBlobShadows } from './blobs.js';
 import { buildUI } from './ui.js';
 import { createWalk, walkH } from './controls.js';
@@ -47,6 +47,9 @@ import { createSkateGame } from './skategame.js';
 import { createBoatGame } from './boatgame.js';
 import { createNightGen } from './nightgen.js';
 import { createChopGame } from './chopgame.js';
+import { createLetters } from './letters.js';
+import { createMineGame } from './minegame.js';
+import { createForage } from './forage.js';
 import { createSkills } from './skills.js';
 import { createSkillsUI } from './skillsui.js';
 import { createTrainer } from './skilltrain.js';
@@ -239,14 +242,14 @@ async function init() {
   controls.addEventListener('end', () => { lastInteract = performance.now(); });
 
   // keep the pan target near the island
-  const clampTarget = () => { const t = controls.target; const fly = !!(features.plane && features.plane.piloting); const r = fly ? 900 : document.body.classList.contains('boating') || document.body.classList.contains('chopping') ? 260 : 72; /* the river run goes ~180 m downstream */ t.x = THREE.MathUtils.clamp(t.x, -r, r); t.z = THREE.MathUtils.clamp(t.z, -r, r); t.y = THREE.MathUtils.clamp(t.y, -3, fly ? 220 : 6); };
+  const clampTarget = () => { const t = controls.target; const fly = !!(features.plane && features.plane.piloting); const r = fly ? 900 : document.body.classList.contains('boating') || document.body.classList.contains('chopping') || document.body.classList.contains('mining') ? 260 : 72; /* the river run goes ~180 m downstream */ t.x = THREE.MathUtils.clamp(t.x, -r, r); t.z = THREE.MathUtils.clamp(t.z, -r, r); t.y = THREE.MathUtils.clamp(t.y, -3, fly ? 220 : 6); };
 
   // ── Mochi brain ──
   const favored = matchZone(state.location) || ZONES[0];
   let life = null; // activity engine (created once music/ui exist)
   let skillsUI = null, trainer = null;
   const skills = createSkills({ mult: Math.max(1, +params.get('xpx') || 1) }); /* RuneScape-style skills: local to this visitor, saved in their browser */
-  let cookGame = null, skateGame = null, boatGame = null, chopGame = null, gen = null; const gameOn = () => !!(fishGame?.on || cookGame?.on || skateGame?.on || boatGame?.on || chopGame?.on); const miniOn = () => gameOn() || !!gen?.runOn; let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
+  let cookGame = null, skateGame = null, boatGame = null, chopGame = null, mineGame = null, gen = null; const gameOn = () => !!(fishGame?.on || cookGame?.on || skateGame?.on || boatGame?.on || chopGame?.on || mineGame?.on); const miniOn = () => gameOn() || !!gen?.runOn; let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
   const brain = { zone: favored, path: [], wait: 3, speed: 2.1, heading: 0, busy: 0 };
   // the world gets to him (Pino-style): weather + mood nudge how he moves and where he goes
   const moodS = String(state.mood || '').toLowerCase();
@@ -409,10 +412,20 @@ async function init() {
   if (gen) try { chopGame = createChopGame({ camera, controls, dom: renderer.domElement, mochi, life, scene, music, walk, skills, gen, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches, // 🪓 Woodcutting chop mini-game at the wood yard (chopgame.js)
     onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
     onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; brain.path = []; } }); } catch (e) { console.warn('chop game failed', e); }
+  try { mineGame = createMineGame({ scene, camera, controls, dom: renderer.domElement, mochi, life, music, walk, skills, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches, // ⛏️ Mining mini-game at the rocky outcrop on the River Overlook hill (minegame.js)
+    site: { x: KNOLL.x + 4.2, z: KNOLL.z - 4.4, yaw: Math.atan2(-4.2, 4.4) + Math.PI }, groundY: (x, z) => walkH(x, z) ?? groundY(x, z),
+    onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
+    onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; brain.path = []; } }); } catch (e) { console.warn('mine game failed', e); }
+  if (params.get('mine')) setTimeout(() => mineGame?.start(params.get('mine') === '1' ? undefined : params.get('mine')), 400);
+  let forage = null; try { forage = createForage({ scene, camera, dom: renderer.domElement, walk, walkH, zones: ZONES, skills, music, season, isBusy: miniOn, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches }); } catch (e) { console.warn('forage failed', e); } // 🫐 seasonal wild picks (forage.js)
+  let letters = null; try { const hz = ZONES.find((z) => z.id === 'hut'); const [sx, sz] = hz.spot, [px, pz] = hz.pos; const dx = sx - px, dz = sz - pz, dl = Math.hypot(dx, dz) || 1; const ox = -dz / dl, oz = dx / dl; /* beside the path in front of the hut, facing the path */
+    const lx = sx + ox * 1.7 + (dx / dl) * 0.4, lz = sz + oz * 1.7 + (dz / dl) * 0.4;
+    letters = createLetters({ scene, camera, dom: renderer.domElement, walk, groundY: (x, z) => walkH(x, z) ?? groundY(x, z), at: [lx, lz, Math.atan2(-ox, -oz)], coarse: matchMedia('(pointer: coarse)').matches, isBusy: () => miniOn(), sfx: (k) => music.sfx(k), say: (s, d) => say(s, d) });
+    if (params.get('letters') === '1') setTimeout(() => letters.open(), 500); } catch (e) { console.warn('letters failed', e); } // 💌 email letters sign-up (letters.js)
   function trainerBusyCancel() { /* a running training session keeps going; nothing to cancel */ }
   if (params.get('cook')) setTimeout(() => cookGame?.start(), 300);
   if (params.get('skate')) setTimeout(() => skateGame?.start(), 300);
-  if (params.get('boat')) setTimeout(() => boatGame?.start(), 300);
+  if (params.get('boat')) setTimeout(() => boatGame?.start(params.get('boat')), 300); // ?boat=1 (last/highest tier you've unlocked) or ?boat=creek|riffles|white|canyon|runoff (if unlocked)
   if (params.get('chop')) setTimeout(() => chopGame?.start(['pine', 'birch', 'oak', 'cedar', 'yew'].includes(params.get('chop')) ? params.get('chop') : undefined), 400);
   if (params.get('fish')) setTimeout(() => fishGame?.start(params.get('fish')), 300);
   const voice = createVoice(settings);
@@ -590,8 +603,8 @@ async function init() {
     // brain
     let moving = 0;
     const WL = wild.lock;
-    if (fishGame && !fishGame.on) fishGame.update(dt, t); if (cookGame && !cookGame.on) cookGame.update(dt, t); if (skateGame && !skateGame.on) skateGame.update(dt, t); if (boatGame && !boatGame.on) boatGame.update(dt, t); if (chopGame && !chopGame.on) chopGame.update(dt, t); /* walk-up prompt while walking near a station */
-    if (fishGame?.on || cookGame?.on || skateGame?.on || boatGame?.on || chopGame?.on) { const gm = fishGame?.on ? fishGame : cookGame?.on ? cookGame : skateGame?.on ? skateGame : boatGame?.on ? boatGame : chopGame; // 🎣 player fishing: the game parks + poses Mochi at the station
+    if (fishGame && !fishGame.on) fishGame.update(dt, t); if (cookGame && !cookGame.on) cookGame.update(dt, t); if (skateGame && !skateGame.on) skateGame.update(dt, t); if (boatGame && !boatGame.on) boatGame.update(dt, t); if (chopGame && !chopGame.on) chopGame.update(dt, t); if (mineGame && !mineGame.on) mineGame.update(dt, t); letters?.update(dt, t); forage?.update(dt, t); /* walk-up prompt while walking near a station */
+    if (fishGame?.on || cookGame?.on || skateGame?.on || boatGame?.on || chopGame?.on || mineGame?.on) { const gm = fishGame?.on ? fishGame : cookGame?.on ? cookGame : skateGame?.on ? skateGame : boatGame?.on ? boatGame : chopGame?.on ? chopGame : mineGame; // 🎣 player fishing: the game parks + poses Mochi at the station
       gm.update(dt, t); brain.path = []; brain.wait = Math.max(brain.wait, 2); const want = gm.face ?? brain.heading; let dh = want - brain.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); brain.heading += dh * Math.min(1, dt * 6);
     }
     else if (gen?.runOn) { gen.heading = brain.heading; const r = gen.drive(dt, t, brain.speed); brain.heading = r.heading; moving = r.moving; brain.path = []; brain.wait = Math.max(brain.wait, 2); if (life.current) life.cancel(); } // 🪵 Mochi's wood run (nightgen.js)
@@ -627,6 +640,7 @@ async function init() {
     { const ry = life.rideY, mp = mochi.root.position; mp.y = fishGame?.on && fishGame.y != null ? fishGame.y : gen?.runOn ? (walkH(mp.x, mp.z) ?? groundY(mp.x, mp.z)) : (ry ? ry(mp.x, mp.z) : groundY(mp.x, mp.z)) + life.lift; }
     mochi.root.rotation.y = brain.heading;
     if (boatGame?.on) boatGame.pose(); // 🚣 river run: the boat game owns Mochi's seat + the rowboat while it runs
+    if (mineGame?.on) mineGame.pose(); // ⛏️ mining: the mine game parks Mochi at the rock and swings his pickaxe
     if (chopGame?.on) chopGame.pose(); // 🪓 chopping: the chop game parks Mochi beside the tree and swings his axe
     if (skateGame?.on) skateGame.pose(); // 🛹 on the board: the skate game owns Mochi's position + lean while it runs
     if (features.plane?.applyPilot(mochi.root, brain)) { /* seated in the cockpit: pose already applied */ }
@@ -635,7 +649,7 @@ async function init() {
     island.update(t, dt, night); gen?.update(dt, t, night, (v) => { if (walk.on) v.copy(camera.position); else v.copy(controls.target); }); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
     for (const g of glow) g.m.emissiveIntensity = g.day + (g.night - g.day) * night;
     if (lifeDirty && document.querySelector('#pane-life')) { lifeDirty = 0; ui.renderLife(lifeHtml()); }
-    promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn && !cookGame?.walkupOn && !skateGame?.walkupOn && !boatGame?.walkupOn && !chopGame?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
+    promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn && !cookGame?.walkupOn && !skateGame?.walkupOn && !boatGame?.walkupOn && !chopGame?.walkupOn && !mineGame?.walkupOn && !letters?.walkupOn && !forage?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
 
     // bubble
     bubbleT -= dt; if (bubbleT < 0) { if (!miniOn()) randomThought(); bubbleT = 9 + Math.random() * 7; }
@@ -649,7 +663,7 @@ async function init() {
     // camera
     if (devfly?.on && miniOn()) devfly.set(false);
     if (devfly?.on) devfly.update(dt);
-    else if (walk.on) { walk.update(dt); gen?.afterWalk?.(); }
+    else if (walk.on) { walk.update(dt); gen?.afterWalk?.(); if (mineGame?.walkupOn) { const back = innerHeight > innerWidth ? 3.4 : 2.6; camera.position.x += Math.sin(walk.yaw) * back; camera.position.z += Math.cos(walk.yaw) * back; camera.position.y += back * 0.22; } } /* ⛏️ mine walk-up: pull the first-person camera back so the boulder isn't a wall of rock */
     else {
       if (follow && features.plane?.piloting) {
         const c = features.plane.followCam();
@@ -678,7 +692,7 @@ async function init() {
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   if (devfly) devfly.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {

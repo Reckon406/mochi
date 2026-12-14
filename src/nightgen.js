@@ -327,8 +327,8 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
     const tg = target(); P.action = tg;
     if (walk?.on && (tg?.kind === 'chop' || tg?.kind === 'locked')) {
       const T = tg.tree, c = walk.pos, dx = c.x - T.x, dz = c.z - T.z, d = Math.hypot(dx, dz) || 1;
-      if (!P.framed) { if (walk.pitch > 0.05) walk.pitch = -0.08; /* if you were looking up into the leaves, tip back to a level trunk-and-crown view */
-        if (d < 2.25) P.push = { x: T.x + (dx / d) * 2.55, z: T.z + (dz / d) * 2.55 }; P.framed = true; }
+      if (!P.framed) { walk.pitch = 0.1; /* frame the whole tree: trunk at the bottom, crown at the top, not a wall of bark */
+        if (d < 3.1) P.push = { x: T.x + (dx / d) * 3.35, z: T.z + (dz / d) * 3.35 }; P.framed = true; } /* step back to ~3.3 m (still inside the 3.6 m chop range) */
     } else if (tg?.kind !== 'chop' && tg?.kind !== 'locked') P.framed = false;
     if (P.chop) { const keep = walk?.on && tg?.kind === 'chop' && tg.tree === P.chop && P.chop.standing; if (!keep) { P.chop = null; } else { P.t += dt; const u = P.t / P.need; const T = P.chop; T.shake = Math.max(T.shake, 0.6); axeCam.visible = true; axeCam.rotation.set(0, 0, 0.5 - Math.abs(Math.sin(P.t * 6)) * 1.1);
         if (Math.random() < dt * 5) burst(T.x + (camera.position.x - T.x) * 0.25, T.root.position.y + 1.0, T.z + (camera.position.z - T.z) * 0.25);
@@ -353,6 +353,8 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
     }
     if (P.push) { c.x += (P.push.x - c.x) * 0.4; c.z += (P.push.z - c.z) * 0.4; moved = true; if (Math.hypot(c.x - P.push.x, c.z - P.push.z) < 0.08) P.push = null; }
     if (moved) { const g = walkH(c.x, c.z); if (g != null) c.y = g; camera.position.set(c.x, c.y + 1.75, c.z); }
+    /* chop walk-up: the walk cam is first-person, so even at 3.3 m the trunk fills a phone screen. Pull the camera back behind the player (player stays in chop range). */
+    if (P.framed && (P.action?.kind === 'chop' || P.action?.kind === 'locked')) { const back = innerHeight > innerWidth ? 3.6 : 2.2; camera.position.x += Math.sin(walk.yaw) * back; camera.position.z += Math.cos(walk.yaw) * back; camera.position.y += back * 0.18; }
   }
   drawStatus(true); syncCarried();
   return {

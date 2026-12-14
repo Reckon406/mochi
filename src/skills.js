@@ -14,7 +14,8 @@ export const SKILLS = {
   fishing:    { name: 'Fishing',    icon: '🎣', color: '#3aa8d8', blurb: 'dock, south perch + rowboat. play it yourself in the fishing game, or send Mochi.' },
   cooking:    { name: 'Cooking',    icon: '🔥', color: '#e8743a', blurb: 'roasting fish + veggies on the campfire skewer.' },
   farming:    { name: 'Farming',    icon: '🌱', color: '#6bc46b', blurb: 'planting, watering and harvesting the garden plots.' },
-  foraging:   { name: 'Foraging',   icon: '🧺', color: '#c8a050', blurb: 'worms, river shells, honey and acorn swaps.' },
+  foraging:   { name: 'Foraging',   icon: '🧺', color: '#c8a050', blurb: 'worms, river shells, honey and acorn swaps, plus wild Montana picks around the island (huckleberries, morels, rose hips…) that change with the seasons and go in the 🔥 cooking game.' },
+  mining:     { name: 'Mining',     icon: '⛏️', color: '#8a7f9a', blurb: 'swing a pickaxe at the rocky outcrop on the River Overlook hill: stone, copper, iron, silver, gold, garnet and Yogo sapphire. play the ⛏️ mine game yourself.' },
   woodcutting:{ name: 'Woodcutting',icon: '🪓', color: '#a0703a', blurb: 'chop trees across the river and carry the logs back to the wood generator. play the 🪓 chop game yourself at any tree in the wood yard. treehouse offcuts still become firewood.' },
   music:      { name: 'Music',      icon: '🎸', color: '#b06ad8', blurb: 'jamming at the music spot and making beats on the laptop.' },
   art:        { name: 'Art',        icon: '🎨', color: '#e8609a', blurb: 'painting at the market and curating the gallery.' },
@@ -87,6 +88,13 @@ const T = {
     [30, '🥾', 'sturdy boots', 'for wading. +3% foraging xp.', { xp: 0.03 }],
     [50, '🎒', "forager's satchel", '+5% foraging xp.', { xp: 0.05 }],
     cape('foraging')],
+  mining: [
+    [1, '⛏️', 'stone pickaxe', 'a rock tied to a stick. it works!'],
+    [10, '🪖', 'hard hat', 'safety first. +3% mining xp.', { xp: 0.03 }],
+    [25, '🔦', 'headlamp', 'see every glint. +3% mining xp.', { xp: 0.03 }],
+    [40, '🧪', 'assay kit', 'know your rocks. +5% mining xp.', { xp: 0.05 }],
+    [60, '🎒', "prospector's pack", '+5% mining xp.', { xp: 0.05 }],
+    cape('mining')],
   woodcutting: [
     [1, '🔨', 'pocket hammer', 'for treehouse planks.'],
     [7, '🪓', 'hatchet', 'treehouse offcuts: +1 firewood each time you build.', { yield: 'wood', n: 1 }],
@@ -160,7 +168,23 @@ const NEW_ITEMS = {
     [20, '🧰', 'tackle box', 'everything in its place: casts go about 10% farther.', { perks: { cast: 0.1 } }],
     [40, '🔴', 'smart bobber', 'twitches at the first nibble: bites come about 10% sooner.', { perks: { bite: 0.1 } }],
   ],
+  mining: [
+    [5, '🧤', 'leather gloves', 'no blisters: the ⛏️ mine game sweet spot is 10% wider.', { perks: { vein: 0.1 } }],
+    [12, '⛏️', 'bronze pickaxe', 'a real pickaxe: quicker swings and a wider sweet spot.', { perks: { pick: 0.1 } }],
+    [20, '💎', 'loupe', 'spot the sparkle: 4% chance of a bonus gem on every perfect strike.', { perks: { gem: 0.04 } }],
+    [30, '⛏️', 'iron pickaxe', 'bites the rock.', { perks: { pick: 0.15 }, lucky: 0.05 }],
+    [35, '🪨', 'ore sack', '25% chance of an extra ore from every rock.', { perks: { oreyield: 0.25 } }],
+    [42, '🎯', 'steady stance', 'the mine game sweet spot is another 15% wider.', { perks: { vein: 0.15 } }],
+    [50, '⛏️', 'steel pickaxe', 'clean strikes.', { perks: { pick: 0.2, oreyield: 0.5 } }],
+    [65, '💎', 'gem sense', 'another 4% bonus gem chance.', { perks: { gem: 0.04 } }],
+    [75, '⛏️', 'mithril pickaxe', 'glows faintly blue.', { perks: { pick: 0.25, oreyield: 1 } }],
+    [90, '🏔️', 'mountain heart', 'the hill gives up its treasures.', { lucky: 0.1, perks: { gem: 0.05 } }],
+  ],
   foraging: [
+    [8, '🫐', 'berry rake', 'a little comb for bushes: 30% chance of an extra wild pick.', { perks: { pickyield: 0.3 } }],
+    [18, '🔪', 'mushroom knife', 'clean cuts: wild patches regrow 15% faster.', { perks: { regrow: 0.15 } }],
+    [28, '📖', 'field guide', 'you know where to look: +1 from every wild patch.', { perks: { pickyield: 1 } }],
+    [45, '🧺', 'huckleberry pail', 'the good pail. 50% chance of an extra pick, patches regrow 15% faster.', { perks: { pickyield: 0.5, regrow: 0.15 } }],
     [10, '🪣', 'worm bucket', 'a bucket with air holes: digging has a 25% chance of an extra worm.', { perks: { worm: 0.25 } }],
     [40, '🧤', 'digging gloves', 'grippy. digging has another 35% chance of an extra worm.', { perks: { worm: 0.35 } }],
   ],
@@ -297,6 +321,8 @@ export function benefitText(fx) {
     shell: (n) => `🐚 +${n} shell per hunt`, honey: (n) => `🍯 +${n} honey per harvest`, wood: (n) => `🪵 +${n} treehouse offcut`, find: (n) => `🎁 ${pc(n)} chance of a bonus find after an activity`,
     run: (n) => `👟 move ${pc(n)} faster`, wade: (n) => `🌊 wade the river ${pc(n)} faster`, nightEye: (n) => `🌙 nights look ${pc(n)} brighter`, bite: (n) => `🐠 bites ${pc(n)} sooner`, cast: (n) => `🎯 casts ${pc(n)} farther`,
     net: (n) => `🥅 +${n} m landing reach`, chop: (n) => `🪓 chop ${pc(n)} faster (chop game: quicker swings + a wider sweet spot)`, sweet: (n) => `🎯 chop game sweet spot ${pc(n)} wider`, cutyield: (n) => `🪵 +${n} log per tree`, carry: (n) => `🎒 carry +${n} log${n > 1 ? 's' : ''}`, burn: (n) => `🔥 generator burns ${pc(n)} longer`,
+    pick: (n) => `⛏️ mine game: quicker swings + a ${pc(n)} wider sweet spot`, vein: (n) => `🎯 mine game sweet spot ${pc(n)} wider`, gem: (n) => `💎 ${pc(n)} bonus gem chance per perfect strike`, oreyield: (n) => `🪨 +${n} ore per rock`,
+    pickyield: (n) => `🫐 +${n} per wild pick`, regrow: (n) => `🌱 wild patches regrow ${pc(n)} faster`,
     steer: (n) => `🚣 river run steering ${pc(n)} snappier`, hull: (n) => `🛟 river run +${n} heart${n > 1 ? 's' : ''}`, calm: (n) => `🌊 river run currents ${pc(n)} calmer` };
   for (const k in P) if (P[k] && TXT[k]) out.push(TXT[k](P[k]));
   if (fx.gate) out.push('🔓 unlocks gear/bait');
@@ -306,14 +332,14 @@ export function benefitText(fx) {
 const SPEEDUP = { 'wooden spoon': .04, 'cast-iron skillet': .06, 'brass watering can': .05, 'straw hat': .05, 'sturdy boots': .05, "forager's satchel": .06, 'sharpening stone': .06, 'lumberjack flannel': .05,
   'fresh strings': .04, 'pocket amp': .06, 'fine brush': .04, 'easel': .06, 'wrist guards': .04, 'lucky wheels': .06, 'cedar oar': .05, 'compass': .05, 'binoculars': .04, 'red flashlight': .05,
   'flight log': .04, 'headset': .06, 'controller grips': .04, 'big headphones': .06, 'birding bins': .05, 'quiet boots': .06, "chef's hat": .05, 'painter beret': .04, 'sailor cap': .04, 'helmet': .04, 'beret': .04 };
-const PERKS_ON = { 'cast-iron skillet': { cook: 0.15 }, 'spice pouch': { cook: 0.15 }, 'bamboo rod': { cast: 0.1 }, "guide's hat": { bite: 0.05 }, compass: { calm: 0.15 }, 'sailor cap': { hull: 1 } };
+const PERKS_ON = { 'cast-iron skillet': { cook: 0.15 }, 'spice pouch': { cook: 0.15 }, 'bamboo rod': { cast: 0.1 }, "guide's hat": { bite: 0.05 }, compass: { calm: 0.15 }, 'sailor cap': { steer: 0.1 } }; /* sailor cap used to add a heart too, which stacked with the dry jacket (4th heart at 25, a surprise 5th at 30). hearts are now 3 + dry jacket (25) + captain's wheel (80) */
 export const ITEMS = [];
 for (const sk of SKILL_IDS) {
   const rows = [...T[sk], ...(NEW_ITEMS[sk] || [])].sort((a, b) => a[0] - b[0]);
   for (const [lvl, icon, name, desc0, fx0] of rows) {
     let desc = desc0, fx = fx0 ? { ...fx0 } : null;
     if (SPEEDUP[name]) { fx = { ...(fx || {}), speed: SPEEDUP[name] }; desc += ` activities finish ${Math.round(SPEEDUP[name] * 100)}% faster.`; }
-    if (PERKS_ON[name]) { fx = { ...(fx || {}), perks: { ...(fx?.perks || {}), ...PERKS_ON[name] } }; const k = Object.keys(PERKS_ON[name])[0]; desc += { cook: ' +15% chance of an extra serving.', cast: ' casts go about 10% farther.', bite: ' bites come about 5% sooner.', calm: ' river run currents push you about 15% less.', hull: ' +1 heart in the river run.' }[k] || ''; }
+    if (PERKS_ON[name]) { fx = { ...(fx || {}), perks: { ...(fx?.perks || {}), ...PERKS_ON[name] } }; const k = Object.keys(PERKS_ON[name])[0]; desc += { cook: ' +15% chance of an extra serving.', cast: ' casts go about 10% farther.', bite: ' bites come about 5% sooner.', calm: ' river run currents push you about 15% less.', hull: ' +1 heart in the river run.', steer: ' river run steering 10% snappier.' }[k] || ''; }
     ITEMS.push({ id: `${sk}:${name}`, skill: sk, lvl, icon, name, desc, fx });
   }
 }

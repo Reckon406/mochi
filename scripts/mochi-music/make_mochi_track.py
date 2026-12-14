@@ -57,18 +57,34 @@ STYLE_BOOST = {
     "grumpy": {"lo-fi hip hop": 1.4, "soft rock": 1.3},
     "cozy": {"acoustic guitar folk": 1.3, "lo-fi hip hop": 1.3, "jazzy keys": 1.2},
 }
-SEASON = {
-    "winter": ("quiet snowy stillness, crisp cozy air", ["snowy", "frosty", "woolly", "hushed", "frozen"]),
+SEASON = {  # (prompt flavor, mild title words that fit any weather in that season)
+    "winter": ("crisp cold winter air, cozy and still", ["crisp", "chilly", "cozy", "wintry", "pine-scented"]),
     "spring": ("fresh blossoms, hopeful and light", ["blossom", "budding", "dewy", "fresh", "green"]),
-    "summer": ("warm lazy sunshine, buzzing meadow", ["sunny", "lazy", "golden", "warm", "buzzy"]),
-    "autumn": ("falling leaves, amber light, cozy", ["amber", "leafy", "crunchy", "cozy", "foggy"]),
+    "summer": ("warm lazy summer days, buzzing meadow", ["lazy", "golden", "warm", "buzzy", "huckleberry"]),
+    "autumn": ("falling leaves, amber light, cozy", ["amber", "leafy", "crunchy", "cozy", "harvest"]),
 }
-WEATHER = [  # (keyword in state.weather, prompt flavor, title word)
-    ("snow", "soft falling snow", "snowfall"), ("rain", "gentle rain on the roof", "raindrops"),
-    ("drizzle", "gentle rain on the roof", "drizzle"), ("fog", "misty and hushed", "mist"),
-    ("wind", "a breeze through the pines", "breeze"), ("cloud", "soft overcast light", "cloudy"),
-    ("overcast", "soft overcast light", "cloudy"), ("clear", "clear open sky", "clear sky"), ("sun", "clear open sky", "sunbeam"),
-    ("storm", "distant thunder far away, safe and snug", "storm"),
+# title words that follow the actual weather (Mochi's sunny days get sun words, not snowflakes). key = WEATHER category
+WX_WORDS = {
+    "snow": (["snowy", "frosty", "woolly", "snowflake", "hushed", "frozen"], ["snow day", "snowfall", "mitten walk", "sled hill"]),
+    "rain": (["rainy", "drizzly", "puddle", "raindrop", "rain-soaked", "pitter-patter"], ["window", "puddle jump", "umbrella", "rainfall", "tin roof"]),
+    "fog": (["misty", "foggy", "hazy", "hushed", "dreamy"], ["mist", "fog bank", "quiet river"]),
+    "wind": (["breezy", "windy", "gusty", "whistling"], ["breeze", "kite string", "pine wind"]),
+    "cloud": (["cloudy", "gray-sky", "drifting", "overcast", "soft"], ["cloud watch", "gray morning", "drift"]),
+    "clear": (["clear-sky", "bluebird", "bright", "open-sky", "crisp"], ["blue sky", "big sky", "clear day"]),
+    "sun": (["sunny", "sunlit", "golden", "bright", "sun-warmed"], ["sunbeam", "sunshine", "sunny porch"]),
+    "storm": (["thundery", "stormy", "rumbly", "snug"], ["thunder", "storm watch", "rumble"]),
+}
+# at night the sky words swap to star/moon words
+NIGHT_SKY = {"clear": (["starry", "moonlit", "clear-sky", "twinkly"], ["starlight", "big sky", "moonrise"]),
+             "sun": (["starry", "moonlit", "twinkly"], ["starlight", "moonrise"])}
+WEATHER = [  # (keyword in state.weather, prompt flavor, category in WX_WORDS); first match wins, so specific words go first
+    ("thunder", "distant thunder far away, safe and snug", "storm"), ("storm", "distant thunder far away, safe and snug", "storm"),
+    ("snow", "soft falling snow", "snow"), ("flurr", "soft falling snow", "snow"), ("sleet", "soft falling snow", "snow"),
+    ("rain", "gentle rain on the roof", "rain"), ("drizzle", "gentle rain on the roof", "rain"), ("shower", "gentle rain on the roof", "rain"),
+    ("fog", "misty and hushed", "fog"), ("mist", "misty and hushed", "fog"), ("haz", "misty and hushed", "fog"), ("smok", "misty and hushed", "fog"),
+    ("wind", "a breeze through the pines", "wind"), ("breez", "a breeze through the pines", "wind"),
+    ("cloud", "soft overcast light", "cloud"), ("overcast", "soft overcast light", "cloud"),
+    ("sun", "warm bright sunshine", "sun"), ("clear", "clear open sky", "clear"), ("fair", "clear open sky", "clear"),
 ]
 MOOD = [  # (keyword in state.mood, prompt flavor)
     ("hope", "hopeful"), ("cozy", "cozy and snug"), ("sleep", "drowsy and soft"), ("tired", "drowsy and soft"),
@@ -177,6 +193,33 @@ def pick_style(manifest, slot, season, wx, mood, rng):
     return rng.choices(ids, weights=weights, k=1)[0]
 
 
+def title_pools(season, cat, slot):
+    """(adjectives, nouns) for a title. Weather words lead (~3 of 4 picks), with a few mild season words;
+    snow/frost words only show up when it is actually snowing."""
+    sky = NIGHT_SKY.get(cat) if slot == "night" else None
+    wadj, wnoun = sky or WX_WORDS.get(cat, ([], []))
+    nouns = list(NOUN[slot])
+    if cat and cat not in ("sun", "clear"):
+        nouns = [n for n in nouns if "sun" not in n and "golden" not in n and n != "picnic"]  # no 'rainy sunbeam'
+    if cat == "sun" and slot == "night":
+        nouns = [n for n in nouns if "sun" not in n]
+    return wadj, list(SEASON[season][1]), nouns + list(wnoun)
+
+
+def make_title(season, cat, slot, used, rng):
+    wadj, sadj, nouns = title_pools(season, cat, slot)
+    title = None
+    for _ in range(60):
+        adj = rng.choice(wadj) if wadj and rng.random() < 0.75 else rng.choice(sadj)
+        noun = rng.choice(nouns)
+        if adj[:3] in noun:  # 'sunny sunbeam', 'stormy storm watch', 'golden golden hour'
+            continue
+        title = f"{adj} {noun}"
+        if title not in used:
+            break
+    return title or f"{rng.choice(sadj)} {rng.choice(nouns)}"
+
+
 def build(state, manifest, slot, now, rng, forced_style=None):
     season = season_of(now)
     wtxt = str(state.get("weather") or "").lower()
@@ -184,26 +227,23 @@ def build(state, manifest, slot, now, rng, forced_style=None):
     mtxt = str(state.get("mood") or "").lower()
     mood = next((p for k, p in MOOD if k in mtxt), None)
     place = PLACE.get(str(state.get("location") or "").lower())
-    if wx and slot == "day" and wx[1] in ("storm",):
-        wx = None  # keep day tracks bright
+    if wx and slot == "day" and wx[1] == "storm":
+        wx = (wx[0], "storm")  # still a cozy day track, but the title can say it's stormy
     style = forced_style if forced_style in STYLES else pick_style(manifest, slot, season, wx, mood, rng)
-    parts = [STYLES[style][0], SLOT_FEEL[slot], SEASON[season][0]]
+    sfeel = SEASON[season][0]
+    if season == "winter" and wx and wx[1] == "snow":
+        sfeel = "quiet snowy stillness, crisp cozy air"
+    parts = [STYLES[style][0], SLOT_FEEL[slot], sfeel]
     if wx:
-        parts.append(wx[0])
+        parts.append(wx[0] if not (slot == "night" and wx[1] == "sun") else "clear starry sky")
     if mood:
         parts.append(mood)
     if place and rng.random() < 0.5:
         parts.append(f"feels like {place}")
     parts.append("instrumental, no vocals")
     prompt = ", ".join(parts)
-    # title: lowercase, Mochi-ish
-    used = {t.get("title") for t in manifest["tracks"]}
-    for _ in range(40):
-        adj = rng.choice(SEASON[season][1] + ([wx[1]] if wx else []))
-        noun = rng.choice(NOUN[slot])
-        title = f"{adj} {noun}"
-        if title not in used:
-            break
+    # title: lowercase, Mochi-ish, and it follows the real weather/season/slot
+    title = make_title(season, wx[1] if wx else None, slot, {t.get("title") for t in manifest["tracks"]}, rng)
     return prompt, title, (mood or "chill"), style
 
 

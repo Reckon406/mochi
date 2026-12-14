@@ -219,7 +219,7 @@ export function createChopGame({ camera, controls, dom, mochi, life = null, scen
   /* ── pose + camera ── */
   /* grip point: in front of his belly on the camera-facing side, at the end of his wing ("hand"), well below and to the side of the beak.
      Local Mochi frame: +z = forward (toward the tree), +x = his right. Body ellipsoid is ~0.55 wide, ~0.58 deep, so this is just outside the feathers. */
-  const HAND = { x: 0.5, y: 0.58, z: 0.62 }; /* on the front-side of his belly at the wing, just outside the feathers */
+  const HAND = { x: 0.47, y: 0.58, z: 0.62 }; /* x 0.5 -> 0.47 (Dec 13): closes the hairline gap between wing and handle seen on phone */ void 0; /* on the front-side of his belly at the wing, just outside the feathers */
   const EDGE_Y = AXE_L, EDGE_Z = 0.31; /* the blade's cutting edge in axe space */
   const _hq = new THREE.Quaternion(), _hv = new THREE.Vector3(), _fwd = new THREE.Vector3(), _rgt = new THREE.Vector3(), _u = new THREE.Vector3(), _n = new THREE.Vector3(), _xa = new THREE.Vector3(), _bm = new THREE.Matrix4(), _inv = new THREE.Matrix4();
   const sideK = () => -(G.side || 1); /* +1 when the camera is on Mochi's right: mirror the pose so the axe is always on the camera-facing side */
@@ -269,9 +269,12 @@ export function createChopGame({ camera, controls, dom, mochi, life = null, scen
   const _cp = new THREE.Vector3(), _ct = new THREE.Vector3(), _sh = new THREE.Vector3(); let shakeOn = false;
   function camGoal() {
     const T = G.T; if (!T) return; const tall = innerHeight > innerWidth; const dx = G.dir3.x, dz = G.dir3.z, px = dz * G.side, pz = -dx * G.side; const mx = (T.x + G.mp.x) / 2, mz = (T.z + G.mp.z) / 2; const gy = T.root.position.y;
-    const res = G.phase === 'result'; const dist = (tall ? 7.2 : 8.6) + (res ? 0.6 : 0); const up = (tall ? 2.6 : 3.0) + (res ? 0.8 : 0);
-    _cp.set(mx + px * dist + dx * 1.4, gy + up, mz + pz * dist + dz * 1.4); const cg = gen.stand(_cp.x, _cp.z); if (cg != null) _cp.y = Math.max(_cp.y, cg + 1.2);
-    _ct.set(mx - dx * 0.4, gy + (tall ? 0.5 : 1.0) - (res ? (tall ? 2.0 : 1.0) : 0), mz - dz * 0.4);
+    const res = G.phase === 'result'; const down = G.phase === 'fall' || res; const H = T.def.h * T.sc;
+    /* once it falls the trunk lies along -dir3 from the stump: on a tall phone, slide the view over to include the whole felled tree and back off a bit */
+    const sh = down && tall ? H * 0.17 : 0; const cx = mx - dx * sh, cz = mz - dz * sh;
+    const dist = (tall ? 7.2 : 8.6) + (res ? 0.6 : 0) + (down && tall ? H * 0.75 : 0); const up = (tall ? 2.6 : 3.0) + (res ? 0.8 : 0) + (down && tall ? 0.8 : 0);
+    _cp.set(cx + px * dist + dx * 1.4, gy + up, cz + pz * dist + dz * 1.4); const cg = gen.stand(_cp.x, _cp.z); if (cg != null) _cp.y = Math.max(_cp.y, cg + 1.2);
+    _ct.set(cx - dx * 0.4, gy + (tall ? 0.5 : 1.0) - (res ? (tall ? 2.0 : 1.0) : 0), cz - dz * 0.4);
   }
   function snapCam() { camGoal(); camera.position.copy(_cp); controls.target.copy(_ct); camera.lookAt(_ct); shakeOn = false; }
 
@@ -279,7 +282,7 @@ export function createChopGame({ camera, controls, dom, mochi, life = null, scen
   let saved = null, btn = null;
   const best1 = () => { const ok = gen.trees.filter((T) => T.standing && T.grow == null && gen.canChop(T)); if (!ok.length) return null; ok.sort((a, b) => b.def.xp - a.def.xp || Math.hypot(a.x - gen.PILE.x, a.z - gen.PILE.z) - Math.hypot(b.x - gen.PILE.x, b.z - gen.PILE.z)); return ok[0]; };
   function start(which) {
-    if (G.on) return false; const b = document.body.classList; if (b.contains('fishing') || b.contains('cooking') || b.contains('skating') || b.contains('boating')) return false;
+    if (G.on) return false; const b = document.body.classList; if (b.contains('fishing') || b.contains('cooking') || b.contains('skating') || b.contains('boating') || b.contains('mining')) return false;
     let T = which && typeof which === 'object' ? which : typeof which === 'number' ? gen.trees[which] : typeof which === 'string' ? gen.trees.find((q) => q.def.id === which && q.standing) : null; if (!T || !T.standing || T.grow != null || !gen.canChop(T)) T = best1();
     if (!T) { _say(gen.trees.some((q) => q.standing) ? `my axe is too small for these trees. Woodcutting levels unlock bigger ones` : 'the trees are regrowing. back soon 🌱', 3); return false; }
     try { gen.cancelRun?.(); } catch { /* none running */ }

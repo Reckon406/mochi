@@ -22,6 +22,7 @@ export function createTrainer({ life, features, sky, ZONES, planTo, say, isBusy 
         if (plots.some((p) => p.crop && p.stage > 0 && p.stage < 4)) return { id: 'water' };
         return { why: 'the garden has nothing to tend right now' }; }
       case 'foraging': return { id: pick(['shells', 'honey', 'dig']) };
+      case 'mining': return { why: 'Mining is hands-on: play the ⛏️ mine game at the rocky outcrop on the River Overlook hill' };
       case 'woodcutting': return getGen() ? { id: 'woodrun', note: 'he crosses the ford, chops trees on the far bank and carries the logs back to the generator' } : { id: 'treehouse' };
       case 'music': return { id: pick(['jam', 'beats']) };
       case 'art': return { id: pick(['paint', 'curate']) };

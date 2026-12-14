@@ -3,6 +3,7 @@
 // Cooking XP goes through the shared RuneScape-style skills system (skills.grant). Nothing touches the inventory or the brain.
 import * as THREE from 'three';
 import { topH } from './layout.js';
+import { loadPantry, savePantry } from './forage.js';
 
 /* ── doneness model ── */
 export const D = { RAW: 0.45, PERFECT: 0.8, BURN: 1.15, CRISP: 1.55 }; /* per-side thresholds (1.0 = golden centre of the sweet spot) */
@@ -21,6 +22,16 @@ export const PANTRY = [
   { id: 'mushroom', name: 'mushroom', emoji: '🍄', kind: 'veg', rate: 1.1, xp: 36, lvl: 6, raw: 0xf1e8da, cooked: 0xb27b44, shape: 'mushroom' },
   { id: 'pumpkin', name: 'pumpkin', emoji: '🎃', kind: 'veg', rate: 0.7, xp: 42, lvl: 12, raw: 0xf8b44c, cooked: 0xc45f1a, shape: 'chunk' },
   { id: 'bull', name: 'bull trout', emoji: '🐡', kind: 'fish', rate: 0.55, xp: 70, lvl: 20, raw: 0xf1c6b4, cooked: 0xc98c4c, shape: 'fish', size: 1.3 },
+  // 🧺 wild picks: only cookable while you have some foraged in the pantry (forage.js → mochi.pantry.v1); used up when you pull the skewer
+  { id: 'rosehips', name: 'rose hips', emoji: '🌹', kind: 'veg', rate: 1.3, xp: 30, lvl: 1, raw: 0xd0402a, cooked: 0x7a2412, shape: 'berries', wild: true },
+  { id: 'strawberry', name: 'wild strawberry', emoji: '🍓', kind: 'veg', rate: 1.4, xp: 28, lvl: 1, raw: 0xe8384a, cooked: 0x8a1e22, shape: 'berries', wild: true },
+  { id: 'juniper', name: 'juniper berries', emoji: '🫐', kind: 'veg', rate: 1.35, xp: 34, lvl: 1, raw: 0x6f86b8, cooked: 0x34405e, shape: 'berries', wild: true },
+  { id: 'asparagus', name: 'wild asparagus', emoji: '🌱', kind: 'veg', rate: 1.2, xp: 40, lvl: 1, raw: 0x86b850, cooked: 0x6b7a26, shape: 'spear', wild: true },
+  { id: 'huckleberry', name: 'huckleberries', emoji: '🫐', kind: 'veg', rate: 1.4, xp: 50, lvl: 1, raw: 0x4a3488, cooked: 0x24183e, shape: 'berries', wild: true },
+  { id: 'pinenuts', name: 'pine nuts', emoji: '🌰', kind: 'veg', rate: 1.6, xp: 52, lvl: 1, raw: 0xe6cfa0, cooked: 0x9a6a30, shape: 'berries', wild: true },
+  { id: 'morel', name: 'morels', emoji: '🍄', kind: 'veg', rate: 1.05, xp: 66, lvl: 1, raw: 0xb39468, cooked: 0x6a4a28, shape: 'mushroom', wild: true },
+  { id: 'chokecherry', name: 'chokecherries', emoji: '🍒', kind: 'veg', rate: 1.35, xp: 72, lvl: 1, raw: 0x6a1426, cooked: 0x2e0a12, shape: 'berries', wild: true },
+  { id: 'chanterelle', name: 'chanterelles', emoji: '🍄', kind: 'veg', rate: 1.1, xp: 90, lvl: 1, raw: 0xf2b040, cooked: 0xa8641c, shape: 'mushroom', wild: true },
 ];
 const PBY = Object.fromEntries(PANTRY.map((p) => [p.id, p]));
 export const XP_FACTOR = { perfect: 1, cooking: 0.4, raw: 0.1, burnt: 0.15 };
@@ -53,6 +64,8 @@ function foodParts(def) {
     case 'carrot': return [part(new THREE.ConeGeometry(0.06, 0.28, 12).rotateZ(-Math.PI / 2), 0.0)];
     case 'potato': return [sph(0.11, 0.085, 0.08)];
     case 'kale': return [sph(0.045, 0.1, 0.08, -0.075, 0.0, 0.0), sph(0.045, 0.09, 0.075, 0.0, 0.01, 0.01), sph(0.045, 0.1, 0.08, 0.075, -0.005, -0.01)];
+    case 'berries': return [sph(0.05, 0.05, 0.05, -0.07, 0, 0), sph(0.055, 0.055, 0.055, 0, 0.015, 0.01), sph(0.05, 0.05, 0.05, 0.07, -0.005, -0.01), sph(0.045, 0.045, 0.045, 0.035, 0.05, 0.03)];
+    case 'spear': return [part(new THREE.CylinderGeometry(0.03, 0.035, 0.3, 8).rotateZ(-Math.PI / 2), 0), part(new THREE.ConeGeometry(0.04, 0.07, 8).rotateZ(-Math.PI / 2), 0.18)];
     case 'mushroom': return [sph(0.1, 0.07, 0.1, 0, 0.02), sph(0.045, 0.06, 0.045, 0, -0.07)];
     default: return [part(new THREE.BoxGeometry(0.15, 0.1, 0.11, 3, 3, 3), 0, 0, 0)];
   }
@@ -97,7 +110,8 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
   if (!G.slots.length) G.slots = ['trout', 'carrot', 'kale'];
   const lvl = () => (skills ? skills.level('cooking') : 1);
   const burnAt = () => D.BURN + Math.min(0.12, lvl() * 0.0012 + (skills?.speed ? skills.speed('cooking') * 0.4 : 0)); /* a seasoned cook gets a slightly wider sweet spot */
-  const unlocked = (p) => lvl() >= p.lvl;
+  const stock = (p) => (p.wild ? (loadPantry()[p.id] || 0) - G.slots.filter((s) => s === p.id).length : Infinity);
+  const unlocked = (p) => lvl() >= p.lvl && stock(p) > 0;
 
   /* ── 3D rig: forked stakes + skewer + halo flames. rig.rotation.y puts the skewer across the camera's view ── */
   const rig = new THREE.Group(); rig.visible = false; scene.add(rig);
@@ -163,7 +177,7 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
   .ckSlots { display: flex; gap: 8px; justify-content: center; margin: 4px 0 10px; } .ckSlot { width: 78px; height: 62px; border-radius: 14px; border: 2px dashed #c9b392; background: #f3e8d4; font-size: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
   .ckSlot small { font-size: 10px; opacity: .65; margin-top: 2px; } .ckSlot.full { border-style: solid; border-color: #e8923a; background: #fff2dd; }
   .ckPantry { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 10px; }
-  .ckChip { border: 2px solid #e2d3b6; background: #fff; border-radius: 14px; padding: 6px 10px; font-size: 13px; min-height: 40px; } .ckChip[disabled] { opacity: .45; }
+  .ckChip { border: 2px solid #e2d3b6; background: #fff; border-radius: 14px; padding: 6px 10px; font-size: 13px; min-height: 40px; } .ckChip[disabled] { opacity: .45; } .ckChip.ckWild { border-color: #a8d48a; background: #f3fbe9; } .ckChip.ckWild b { color: #4e8a32; }
   .ckGo { width: 100%; min-height: 58px; border: 3px solid #fff8ec; border-radius: 20px; background: linear-gradient(#f08a3a, #d4552a); color: #fff; font-size: 20px; font-weight: 800; box-shadow: 0 6px 16px rgba(80,30,10,.35); }
   .ckRow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #ead9bd; font-size: 14px; } .ckRow .v { margin-left: auto; padding: 2px 10px; border-radius: 10px; color: #fff; font-size: 12px; }
   .ckXpLine { font-size: 17px; margin: 8px 0 2px; } .ckXpLine b { color: #d4552a; }
@@ -182,9 +196,9 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
   /* pick screen */
   function renderPick() {
     const slot = (i) => { const id = G.slots[i]; const p = id && PBY[id]; return `<div class="ckSlot ${p ? 'full' : ''}" data-slot="${i}" role="button" aria-label="${p ? 'remove ' + p.name : 'empty slot'}">${p ? p.emoji + `<small>${esc(p.name)} ✕</small>` : '<small>empty</small>'}</div>`; };
-    const chip = (p, i) => { const ok = unlocked(p); return `<button class="ckChip" data-add="${p.id}" ${ok ? '' : 'disabled'} title="${ok ? '' : 'unlocks at cooking level ' + p.lvl}">${ok ? p.emoji + ' ' + esc(p.name) : '🔒 lvl ' + p.lvl}</button>`; };
+    const chip = (p, i) => { const ok = unlocked(p); if (p.wild) { const pan = loadPantry(); if (!(p.id in pan)) return ''; const n = Math.max(0, stock(p)); return `<button class="ckChip ckWild" data-add="${p.id}" ${ok ? '' : 'disabled'} title="${ok ? 'foraged wild pick' : 'go forage more'}">${p.emoji} ${esc(p.name)} <b>×${n}</b></button>`; } return `<button class="ckChip" data-add="${p.id}" ${ok ? '' : 'disabled'} title="${ok ? '' : 'unlocks at cooking level ' + p.lvl}">${ok ? p.emoji + ' ' + esc(p.name) : '🔒 lvl ' + p.lvl}</button>`; };
     el.pick.innerHTML = `<h3>🔥 Build your skewer</h3><div class="ckSub">Up to 3 on a stick. One flip turns the whole stick, and everything on it cooks at the same speed. Pull off when they are all green.</div>
-      <div class="ckSlots">${[0, 1, 2].map(slot).join('')}</div><div class="ckPantry">${PANTRY.map(chip).join('')}</div><button class="ckGo" id="ckGo" ${G.slots.length ? '' : 'disabled'}>🔥 Start cooking</button>`;
+      <div class="ckSlots">${[0, 1, 2].map(slot).join('')}</div><div class="ckPantry">${PANTRY.map(chip).join('')}</div>${PANTRY.some((p) => p.wild && p.id in loadPantry()) ? '' : '<div class="ckSub" style="margin-top:4px">🧺 forage wild picks round the island (rose hips, huckleberries, morels…) to cook them here</div>'}<button class="ckGo" id="ckGo" ${G.slots.length ? '' : 'disabled'}>🔥 Start cooking</button>`;
   }
   el.pick.addEventListener('click', (e) => {
     const a = e.target.closest('[data-add]'), s = e.target.closest('[data-slot]'), go = e.target.closest('#ckGo');
@@ -224,7 +238,7 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
   function startCook() { if (!G.slots.length) return; buildItems(); G.phase = 'cook'; G.ang = G.angT = 0; G.flips = 0; G.started = G.t; G.lift = 0; G.result = null; setPhase(); renderCards(); sfx('sizzle'); mochi.hop?.(0.4); G.warned = false; say(pick1(['do not burn it!', 'flip it in time!', 'hot hot hot']), 2.6); }
   function pull() {
     if (!G.on || G.phase !== 'cook') return; const burn = burnAt(); const states = G.items.map((it) => itemState(it.s[0], it.s[1], burn)); const defs = G.items.map((i) => i.def);
-    G.items.forEach((it) => paintFood(it.food, it.s[0], it.s[1])); const xp = xpFor(states, defs); const res = skills ? skills.grant('cooking', xp, { src: 'cookgame' }) : null;
+    G.items.forEach((it) => paintFood(it.food, it.s[0], it.s[1])); const xp = xpFor(states, defs); const res = skills ? skills.grant('cooking', xp, { src: 'cookgame' }) : null; { const pan = loadPantry(); let used = false; for (const d of defs) if (d.wild && pan[d.id] > 0) { pan[d.id]--; used = true; } if (used) savePantry(pan); } // wild picks get eaten
     G.result = { states, xp, gain: res?.gain ?? xp, level: res?.after ?? 1, before: res?.before ?? 1, allPerfect: states.length >= 2 && states.every((s) => s === 'perfect') }; G.phase = 'result';
     const np = states.filter((s) => s === 'perfect').length, nb = states.filter((s) => s === 'burnt').length;
     G.result.title = np === states.length ? '🌟 Perfect skewer!' : np ? '😋 Nicely done' : nb === states.length ? '🔥 Charcoal surprise' : nb ? '😅 A little crispy' : '🤔 Needs more fire';
@@ -270,7 +284,7 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
     return best || { x: FIRE.x + want.x, z: FIRE.z + want.z };
   }
   function start() {
-    if (G.on || document.body.classList.contains('chopping')) return; hideWalkup(); G.on = true; document.body.classList.add('cooking'); hud.hidden = false; rig.visible = true; btn?.classList.add('on');
+    if (G.on || document.body.classList.contains('chopping') || document.body.classList.contains('mining')) return; hideWalkup(); G.on = true; document.body.classList.add('cooking'); hud.hidden = false; rig.visible = true; btn?.classList.add('on');
     try { if (life?.current) life.cancel(); } catch { /* keep going */ }
     saved = { pos: camera.position.clone(), tgt: controls.target.clone(), en: controls.enabled, auto: controls.autoRotate };
     controls.autoRotate = false; controls.enabled = false; onEnter(); layoutRig();
