@@ -20,7 +20,7 @@ export function createBiscuit({ scene, pet, mochi, mine, forage, walk, skills, s
   function find(kind) {
     pet.jump?.(); sfx('pluck'); let msg;
     if (kind === 'mine') { const lv = skills?.level?.('mining') ?? 1; const ok = NUGGETS.filter((n) => lv >= n[1]); const pick = ok[Math.min(ok.length - 1, Math.floor(Math.random() * ok.length * 0.99 + (Math.random() < 0.35 ? 1 : 0)))]; mine?.addOre?.(pick[0], 1); popItem(pick[3], false); msg = '🐱 ' + nm + ' found ' + pick[2] + '!<small>added to the rock shelf</small>'; }
-    else { const sp = inSeason(season); const lv = skills?.level?.('foraging') ?? 1; const okl = sp.filter((k) => WILD[k].lv <= lv); const k = okl[Math.floor(Math.random() * okl.length)]; if (!k) return; const n = 1 + (Math.random() < 0.4 ? 1 : 0); const pan = loadPantry(); pan[k] = (pan[k] || 0) + n; savePantry(pan); popItem(WILD[k].fruit, true); msg = '🐱 ' + nm + ' dug up ' + n + ' ' + WILD[k].emoji + ' ' + esc(WILD[k].name) + '!<small>into the pantry</small>'; }
+    else { const sp = inSeason(season); const lv = skills?.level?.('foraging') ?? 1; const okl = sp.filter((k) => WILD[k].lv <= lv); const pool = okl.length ? okl : sp; const k = pool[Math.floor(Math.random() * pool.length)]; if (!k) return; const n = 1 + (Math.random() < 0.4 ? 1 : 0); const pan = loadPantry(); pan[k] = (pan[k] || 0) + n; savePantry(pan); popItem(WILD[k].fruit, true); msg = '🐱 ' + nm + ' dug up ' + n + ' ' + WILD[k].emoji + ' ' + esc(WILD[k].name) + '!<small>into the pantry</small>'; }
     toast(msg, { cls: 'gold', ms: 3400 }); act('biscuit', { n: 1, kind }); }
   function update(dt) {
     /* silver bell for the collar once it's forged */

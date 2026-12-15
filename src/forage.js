@@ -52,7 +52,7 @@ export function createForage({ scene, camera, dom, walk, walkH, zones, skills, m
     const ball = (r, x, y, z, m) => { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m); s.position.set(x, y, z); return s; };
     if (d.kind === 'bush') { /* low twiggy shrub: thin canes with small leaf clumps, berries studded on the outside */ const wood = mat(0x5a4028);
       for (let k = 0; k < 7; k++) { const a = k * 0.9, lean = 0.35 + (k % 3) * 0.12, h = 0.5 + (k % 2) * 0.1; const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, h, 5), wood); cane.position.set(Math.cos(a) * 0.09, h / 2, Math.sin(a) * 0.09); cane.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean); g.add(cane); }
-      for (let k = 0; k < 9; k++) { const a = k * 2.2, r = 0.14 + (k % 3) * 0.06; const b = ball(0.12 + (k % 2) * 0.03, Math.cos(a) * r, 0.2 + (k % 4) * 0.08, Math.sin(a) * r, lm); b.scale.y = 0.75; g.add(b); }
+      for (let k = 0; k < 9; k++) { const a = k * 2.2, r = 0.14 + (k % 3) * 0.06; const b = ball(0.085 + (k % 2) * 0.025, Math.cos(a) * r, 0.2 + (k % 4) * 0.08, Math.sin(a) * r, lm); b.scale.y = 0.75; g.add(b); }
       for (let k = 0; k < 14; k++) { const a = k * 2.4, h = 0.16 + (k % 5) * 0.07, r = 0.24 + (k % 3) * 0.04; fruit.add(ball(0.028, Math.cos(a) * r, h, Math.sin(a) * r, fm)); } }
     else if (d.kind === 'low') { for (let k = 0; k < 7; k++) { const a = k * 0.9; const l = ball(0.16, Math.cos(a) * 0.3, 0.08, Math.sin(a) * 0.3, lm); l.scale.y = 0.35; g.add(l); }
       for (let k = 0; k < 8; k++) { const a = k * 0.8 + 0.4; const b = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.09, 8), fm); b.rotation.x = Math.PI; b.position.set(Math.cos(a) * 0.26, 0.12, Math.sin(a) * 0.26); fruit.add(b); } }

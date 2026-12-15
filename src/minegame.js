@@ -5,7 +5,6 @@
 // Mining XP + perks via skills.js (pick / vein / gem / oreyield). Everything is local to the visitor (localStorage); nothing touches the brain.
 import * as THREE from 'three';
 import { act, bonus } from './meta.js';
-import { OBSTACLES } from './layout.js';
 
 export const ORES = [
   { id: 'stone',    name: 'stone',         emoji: '🪨', lvl: 1,  hp: 5,  xp: 40,  t: 1, rock: 0x8f8a84, ore: 0xb9b3aa, gem: false },
@@ -241,8 +240,8 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
 
   /* ── camera: from the side and a bit in front, so Mochi, the rock and the swing all show above the meter ── */
   const _cp = new THREE.Vector3(), _ct = new THREE.Vector3(), _sh = new THREE.Vector3(); let shakeOn = false;
-  /* camera on whichever side has no tree / post in the way (a trunk right in front of the lens hid the rock on phones) */
-  function pickSide(N) { const dx = G.dir3.x, dz = G.dir3.z, mx = (N.x + G.mp.x) / 2, mz = (N.z + G.mp.z) / 2, dist = 8.4; let best = 1, bs = -1; for (const sd of [1, -1]) { const cx = mx + dz * sd * dist - dx * 2.0, cz = mz - dx * sd * dist - dz * 2.0; let m = 99; for (const o of OBSTACLES) { if (o.mochiOnly || o.r < 0.3) continue; for (const k of [0.15, 0.4, 0.7, 1]) { const x = cx + (mx - cx) * k, z = cz + (mz - cz) * k; m = Math.min(m, Math.hypot(o.x - x, o.z - z) - o.r); } } if (m > bs) { bs = m; best = sd; } } return best; }
+  /* camera side: on tall phone screens shoot from the far side of the rock, where a leafy tree stood right in front of the lens and hid the node */
+  function pickSide() { return innerHeight > innerWidth ? -1 : 1; }
   function camGoal() {
     const N = G.N; if (!N) return; const tall = innerHeight > innerWidth; const dx = G.dir3.x, dz = G.dir3.z; const px = dz * G.side, pz = -dx * G.side; const mx = (N.x + G.mp.x) / 2, mz = (N.z + G.mp.z) / 2; const gy = Math.min(N.y, G.mp.y);
     const res = G.phase === 'result'; const dist = (tall ? 8.2 : 6.0) + (res ? 0.8 : 0); const up = (tall ? 3.0 : 2.2) + (res ? 0.6 : 0);
