@@ -2,6 +2,7 @@
 // Doneness is tracked per SIDE of every item: raw -> cooking -> perfect -> burnt. An item is perfect when BOTH sides are in the sweet spot.
 // Cooking XP goes through the shared RuneScape-style skills system (skills.grant). Nothing touches the inventory or the brain.
 import * as THREE from 'three';
+import { act } from './meta.js';
 import { topH } from './layout.js';
 import { loadPantry, savePantry } from './forage.js';
 
@@ -31,6 +32,15 @@ export const PANTRY = [
   { id: 'pinenuts', name: 'pine nuts', emoji: '🌰', kind: 'veg', rate: 1.6, xp: 52, lvl: 1, raw: 0xe6cfa0, cooked: 0x9a6a30, shape: 'berries', wild: true },
   { id: 'morel', name: 'morels', emoji: '🍄', kind: 'veg', rate: 1.05, xp: 66, lvl: 1, raw: 0xb39468, cooked: 0x6a4a28, shape: 'mushroom', wild: true },
   { id: 'chokecherry', name: 'chokecherries', emoji: '🍒', kind: 'veg', rate: 1.35, xp: 72, lvl: 1, raw: 0x6a1426, cooked: 0x2e0a12, shape: 'berries', wild: true },
+  // 🌾 farm harvests (farm.js): same pantry, cooked like the wild picks
+  { id: 'farmpotato', name: 'farm potatoes', emoji: '🥔', kind: 'veg', rate: 0.9, xp: 34, lvl: 1, raw: 0xc9a46a, cooked: 0x8a5a24, shape: 'potato', wild: true },
+  { id: 'farmcarrot', name: 'farm carrots', emoji: '🥕', kind: 'veg', rate: 1.1, xp: 30, lvl: 1, raw: 0xf08a24, cooked: 0xb85a14, shape: 'carrot', wild: true },
+  { id: 'farmpeas', name: 'snap peas', emoji: '🫛', kind: 'veg', rate: 1.3, xp: 26, lvl: 1, raw: 0x7cc050, cooked: 0x4a7a28, shape: 'berries', wild: true },
+  { id: 'farmcorn', name: 'sweet corn', emoji: '🌽', kind: 'veg', rate: 0.8, xp: 40, lvl: 1, raw: 0xf5d142, cooked: 0xc08a14, shape: 'chunk', wild: true },
+  { id: 'farmpumpkin', name: 'farm pumpkin', emoji: '🎃', kind: 'veg', rate: 0.7, xp: 46, lvl: 1, raw: 0xf8b44c, cooked: 0xc45f1a, shape: 'chunk', wild: true },
+  { id: 'farmberry', name: 'garden strawberries', emoji: '🍓', kind: 'veg', rate: 1.4, xp: 30, lvl: 1, raw: 0xe8384a, cooked: 0x8a1e22, shape: 'berries', wild: true },
+  { id: 'farmcherry', name: 'Flathead cherries', emoji: '🍒', kind: 'veg', rate: 1.3, xp: 60, lvl: 1, raw: 0x8a1230, cooked: 0x3e0a18, shape: 'berries', wild: true },
+  { id: 'farmgarlic', name: 'garlic', emoji: '🧄', kind: 'veg', rate: 1.0, xp: 36, lvl: 1, raw: 0xf1e8da, cooked: 0xb88a44, shape: 'chunk', wild: true },
   { id: 'chanterelle', name: 'chanterelles', emoji: '🍄', kind: 'veg', rate: 1.1, xp: 90, lvl: 1, raw: 0xf2b040, cooked: 0xa8641c, shape: 'mushroom', wild: true },
 ];
 const PBY = Object.fromEntries(PANTRY.map((p) => [p.id, p]));
@@ -239,6 +249,7 @@ export function createCookGame({ scene, camera, controls, dom, mochi, life, ZONE
   function pull() {
     if (!G.on || G.phase !== 'cook') return; const burn = burnAt(); const states = G.items.map((it) => itemState(it.s[0], it.s[1], burn)); const defs = G.items.map((i) => i.def);
     G.items.forEach((it) => paintFood(it.food, it.s[0], it.s[1])); const xp = xpFor(states, defs); const res = skills ? skills.grant('cooking', xp, { src: 'cookgame' }) : null; { const pan = loadPantry(); let used = false; for (const d of defs) if (d.wild && pan[d.id] > 0) { pan[d.id]--; used = true; } if (used) savePantry(pan); } // wild picks get eaten
+    try { act('cook', { n: 1, items: defs.length, perfect: states.filter((q) => q === 'perfect').length }); } catch { /* extras are optional */ }
     G.result = { states, xp, gain: res?.gain ?? xp, level: res?.after ?? 1, before: res?.before ?? 1, allPerfect: states.length >= 2 && states.every((s) => s === 'perfect') }; G.phase = 'result';
     const np = states.filter((s) => s === 'perfect').length, nb = states.filter((s) => s === 'burnt').length;
     G.result.title = np === states.length ? '🌟 Perfect skewer!' : np ? '😋 Nicely done' : nb === states.length ? '🔥 Charcoal surprise' : nb ? '😅 A little crispy' : '🤔 Needs more fire';

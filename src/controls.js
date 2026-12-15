@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { islandSurfH, isletSurfH, rockH, bridgeParam, bridgeYt, OBSTACLES, WALLS, WATER_Y, onDock, DOCK, onFish2, FISH2 } from './layout.js';
 import { crossingH, farWalkH } from './landscape.js';
+import { iceH } from './winter.js';
+import { farmSurf } from './farm.js';
 
 const EYE = 1.75, SPEED = 4.2, SPRINT = 2.0, BODY_R = 0.35, MAP_R = 96, PITCH_MAX = 1.45, SENS = 0.0022;
 const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', ArrowLeft: 'l', KeyD: 'r', ArrowRight: 'r' };
@@ -10,12 +12,13 @@ const KEYS = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', Ar
 export function walkH(x, z) {
   const cross = crossingH(x, z); if (cross != null) return cross;
   const far = farWalkH(x, z); if (far != null) return far;
+  const ice = iceH(x, z); if (ice != null) return ice; /* winter river ice by the dock */
   if (Math.hypot(x, z) > MAP_R) return null;
   const bp = bridgeParam(x, z);
   if (bp.t > 0 && bp.t < 1 && Math.abs(bp.lat) < 1.0) return bridgeYt(bp.t);
   if (onDock(x, z)) return Math.max(DOCK.y, islandSurfH(x, z));
   if (onFish2(x, z)) return Math.max(FISH2.y, islandSurfH(x, z));
-  const surf = Math.max(islandSurfH(x, z), isletSurfH(x, z), rockH(x, z));
+  const surf = Math.max(islandSurfH(x, z), isletSurfH(x, z), rockH(x, z), farmSurf(x, z)); /* farmSurf: the new east-shore farm meadow (farm.js) */
   if (surf < WATER_Y + 0.08) return null; // river: wade in up to the ankles, no further (the ford to her bank is handled above)
   return surf;
 }

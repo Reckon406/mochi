@@ -1,6 +1,7 @@
 // 🫐 Foraging — Montana wild picks scattered round the island. Seasonal, level-gated, they regrow after a few minutes.
 // Walk up (or tap the plant) → "🫐 pick huckleberries?" → bush shakes, berries pop, they go in the pantry (mochi.pantry.v1) for the cook game.
 import * as THREE from 'three';
+import { act } from './meta.js';
 
 export const SPECIES = {
   rosehips:   { name: 'rose hips', emoji: '🌹', lv: 1,  xp: 22, seasons: ['fall', 'winter'], kind: 'bush', fruit: 0xc8321e, leaf: 0x6a5a3a, verb: 'pick' },
@@ -49,8 +50,10 @@ export function createForage({ scene, camera, dom, walk, walkH, zones, skills, m
   const S = { root: new THREE.Group() }; S.root.name = 'forage'; scene.add(S.root);
   function plant(sp) { const d = SPECIES[sp], g = new THREE.Group(), fruit = new THREE.Group(); g.add(fruit); const lm = mat(d.leaf), fm = mat(d.fruit, { roughness: 0.4 });
     const ball = (r, x, y, z, m) => { const s = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), m); s.position.set(x, y, z); return s; };
-    if (d.kind === 'bush') { for (let k = 0; k < 6; k++) { const a = k * 1.05; const b = ball(0.32 + (k % 2) * 0.08, Math.cos(a) * 0.32, 0.32 + (k % 3) * 0.1, Math.sin(a) * 0.32, lm); b.scale.y = 0.8; g.add(b); }
-      for (let k = 0; k < 16; k++) { const a = k * 2.4, h = 0.25 + (k % 5) * 0.11, r = 0.5 + (k % 3) * 0.06; fruit.add(ball(0.05, Math.cos(a) * r, h, Math.sin(a) * r, fm)); } }
+    if (d.kind === 'bush') { /* low twiggy shrub: thin canes with small leaf clumps, berries studded on the outside */ const wood = mat(0x5a4028);
+      for (let k = 0; k < 7; k++) { const a = k * 0.9, lean = 0.35 + (k % 3) * 0.12, h = 0.5 + (k % 2) * 0.1; const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, h, 5), wood); cane.position.set(Math.cos(a) * 0.09, h / 2, Math.sin(a) * 0.09); cane.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean); g.add(cane); }
+      for (let k = 0; k < 9; k++) { const a = k * 2.2, r = 0.14 + (k % 3) * 0.06; const b = ball(0.12 + (k % 2) * 0.03, Math.cos(a) * r, 0.2 + (k % 4) * 0.08, Math.sin(a) * r, lm); b.scale.y = 0.75; g.add(b); }
+      for (let k = 0; k < 14; k++) { const a = k * 2.4, h = 0.16 + (k % 5) * 0.07, r = 0.24 + (k % 3) * 0.04; fruit.add(ball(0.028, Math.cos(a) * r, h, Math.sin(a) * r, fm)); } }
     else if (d.kind === 'low') { for (let k = 0; k < 7; k++) { const a = k * 0.9; const l = ball(0.16, Math.cos(a) * 0.3, 0.08, Math.sin(a) * 0.3, lm); l.scale.y = 0.35; g.add(l); }
       for (let k = 0; k < 8; k++) { const a = k * 0.8 + 0.4; const b = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.09, 8), fm); b.rotation.x = Math.PI; b.position.set(Math.cos(a) * 0.26, 0.12, Math.sin(a) * 0.26); fruit.add(b); } }
     else if (d.kind === 'cone') { const c = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.1, 9), lm); c.position.y = 0.55; g.add(c); for (let k = 0; k < 14; k++) { const a = k * 2.3, h = 0.2 + (k % 7) * 0.11, r = 0.42 * (1 - h / 1.1) + 0.03; fruit.add(ball(0.045, Math.cos(a) * r, h, Math.sin(a) * r, fm)); } }
@@ -60,18 +63,26 @@ export function createForage({ scene, camera, dom, walk, walkH, zones, skills, m
       for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 8), fm); c.rotation.x = Math.PI / 2 + k; c.position.set(Math.cos(k * 1.4) * 0.35, 0.07, 0.2 + Math.sin(k * 1.4) * 0.18); fruit.add(c); } }
     else { /* shroom */ const lit = ball(0.32, 0, 0, 0, lm); lit.scale.y = 0.15; g.add(lit); for (let k = 0; k < 6; k++) { const a = k * 1.1, r = 0.08 + (k % 3) * 0.1, h = 0.12 + (k % 2) * 0.05; const st = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, h, 6), mat(0xeadfc8)); st.position.set(Math.cos(a) * r, h / 2, Math.sin(a) * r); fruit.add(st);
       const cap = sp === 'morel' ? new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 7), fm) : new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.06, 9, 1, true), fm); if (sp !== 'morel') cap.rotation.x = Math.PI; cap.position.set(st.position.x, h + (sp === 'morel' ? 0.06 : 0.02), st.position.z); fruit.add(cap); } }
-    g.scale.setScalar(1.25); g.userData.fruit = fruit; return g; }
+    g.scale.setScalar(d.kind === 'bush' ? 1.0 : 1.25); g.userData.fruit = fruit; return g; }
   for (const s of spots) { s.g = plant(s.sp); s.g.position.set(s.x, s.y, s.z); s.g.rotation.y = s.i * 1.7; s.g.userData.forage = s.i; S.root.add(s.g); }
   const ready = (s) => !(regrow[s.i] > Date.now());
   const refresh = () => { for (const s of spots) s.g.userData.fruit.visible = ready(s); }; refresh();
 
   // ---- pop sprites
   const pops = []; const popTex = {};
-  function popTexFor(sp) { if (popTex[sp]) return popTex[sp]; const d = SPECIES[sp], c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
-    if (d.kind === 'bush' || d.kind === 'low' || d.kind === 'cone') { /* a little berry in the real fruit colour (emoji would turn rose hips into roses) */ const col = '#' + d.fruit.toString(16).padStart(6, '0'); x.fillStyle = col; x.beginPath(); x.arc(32, 34, 20, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,255,.55)'; x.beginPath(); x.arc(25, 27, 6, 0, Math.PI * 2); x.fill(); x.fillStyle = '#3f6e30'; x.fillRect(29, 8, 6, 10); }
-    else { x.font = '48px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(d.emoji, 32, 36); }
+  function popTexFor(sp) { if (popTex[sp]) return popTex[sp]; const d = SPECIES[sp], c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+    const dot = (cx, cy, r, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(255,255,255,.4)'; x.beginPath(); x.arc(cx - r * 0.35, cy - r * 0.35, r * 0.28, 0, Math.PI * 2); x.fill(); };
+    const leaf = (cx, cy, rot, col) => { x.save(); x.translate(cx, cy); x.rotate(rot); x.fillStyle = col; x.beginPath(); x.ellipse(0, 0, 9, 4, 0, 0, Math.PI * 2); x.fill(); x.restore(); };
+    const fc = hex(d.fruit), lc = hex(d.leaf === 0x6a5a3a ? 0x5f8a3a : d.leaf);
+    if (d.kind === 'bush' || d.kind === 'low' || d.kind === 'cone') { leaf(26, 14, -0.5, lc); leaf(38, 14, 0.5, lc); dot(21, 42, 10, fc); dot(42, 41, 10, fc); dot(32, 28, 10, fc); }
+    else if (d.kind === 'spears') { x.strokeStyle = fc; x.lineWidth = 7; x.lineCap = 'round'; for (const [ax, tilt] of [[22, -4], [32, 0], [42, 4]]) { x.beginPath(); x.moveTo(ax, 54); x.lineTo(ax + tilt, 20); x.stroke(); } x.fillStyle = '#6a5a8a'; for (const ax of [18, 32, 46]) { x.beginPath(); x.arc(ax, 18, 4, 0, Math.PI * 2); x.fill(); } }
+    else if (d.kind === 'cones') { for (const [cx, cy, rt] of [[22, 40, 0.5], [42, 38, -0.4], [32, 24, 0.1]]) { x.save(); x.translate(cx, cy); x.rotate(rt); x.fillStyle = fc; x.beginPath(); x.ellipse(0, 0, 8, 12, 0, 0, Math.PI * 2); x.fill(); x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(-1, -9, 2, 18); x.restore(); } }
+    else { for (const [cx, cy, r] of [[22, 42, 11], [43, 40, 10], [32, 24, 9]]) { x.fillStyle = '#eadfc8'; x.fillRect(cx - 2.5, cy, 5, 12); x.fillStyle = fc; x.beginPath(); x.ellipse(cx, cy, r, r * 0.7, 0, Math.PI, 0); x.fill(); } }
     return (popTex[sp] = new THREE.CanvasTexture(c)); }
-  function burst(s, n) { for (let k = 0; k < n + 3; k++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: popTexFor(s.sp), transparent: true, depthWrite: false })); m.scale.setScalar(0.22); m.position.set(s.x, s.y + 0.6, s.z); const a = k * 2.1; m.userData.v = new THREE.Vector3(Math.cos(a) * 1.1, 3 + (k % 3) * 0.6, Math.sin(a) * 1.1); m.userData.life = 1.1; scene.add(m); pops.push(m); } }
+  let sparkTex = null; const sparkle = () => { if (sparkTex) return sparkTex; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); const gr = x.createRadialGradient(16, 16, 0, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,235,1)'); gr.addColorStop(0.35, 'rgba(255,236,150,.8)'); gr.addColorStop(1, 'rgba(255,220,100,0)'); x.fillStyle = gr; x.fillRect(0, 0, 32, 32); return (sparkTex = new THREE.CanvasTexture(c)); };
+  function burst(s, n) { const mk = (map, sc, v, life, spin = 0) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); m.scale.setScalar(sc); m.position.set(s.x, s.y + 0.45, s.z); m.userData.v = v; m.userData.life = m.userData.max = life; m.userData.sc = sc; m.userData.spin = spin; scene.add(m); pops.push(m); };
+    for (let k = 0; k < Math.min(5, n + 1); k++) { const a = k * 2.1 + 0.4; mk(popTexFor(s.sp), 0.17, new THREE.Vector3(Math.cos(a) * 0.7, 1.7 + (k % 3) * 0.4, Math.sin(a) * 0.7), 0.9); }
+    for (let k = 0; k < 6; k++) { const a = k * 1.05; mk(sparkle(), 0.1 + (k % 2) * 0.05, new THREE.Vector3(Math.cos(a) * 1.0, 1.0 + (k % 3) * 0.5, Math.sin(a) * 1.0), 0.55); } }
 
   // ---- perks
   const perk = (k) => (skills?.perk ? skills.perk(k) || 0 : 0);
@@ -79,15 +90,15 @@ export function createForage({ scene, camera, dom, walk, walkH, zones, skills, m
   const regrowMs = (s) => (240000 + ((s.i * 7919) % 5) * 60000) * Math.max(0.4, 1 - perk('regrow'));
 
   // ---- picking
-  let near = null, picking = null;
+  let near = null, picking = null, lastPick = 0;
   function info(s) { const d = SPECIES[s.sp]; if (!ready(s)) return { state: 'wait', label: `${d.emoji} ${d.name} regrowing`, sub: `back in ~${Math.max(1, Math.ceil((regrow[s.i] - Date.now()) / 60000))} min` };
     if (level() < d.lv) return { state: 'locked', label: `${d.emoji} ${d.name}`, sub: `needs 🧺 Foraging ${d.lv} (you're ${level()})` };
     return { state: 'ok', label: `${d.emoji} ${d.verb} ${d.name}?`, sub: `${coarse ? 'tap' : 'click or press G'} · +${d.xp} Foraging XP` }; }
   function pick(s) { if (!s || picking || isBusy()) return false; const i = info(s); if (i.state !== 'ok') { music?.sfx?.('click'); say(i.state === 'locked' ? `not yet... ${i.sub}` : `already picked, ${i.sub}`, 2.4); return false; }
     const d = SPECIES[s.sp], y = perk('pickyield'); const n = 1 + Math.floor(y) + (Math.random() < y % 1 ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0);
-    picking = { s, t: 0 }; const pan = loadPantry(); pan[s.sp] = (pan[s.sp] || 0) + n; savePantry(pan);
+    picking = { s, t: 0 }; lastPick = Date.now(); const pan = loadPantry(); pan[s.sp] = (pan[s.sp] || 0) + n; savePantry(pan);
     regrow[s.i] = Date.now() + regrowMs(s); try { localStorage.setItem(RK, JSON.stringify(regrow)); } catch {}
-    const res = skills ? skills.grant('foraging', d.xp * n * 0.6 + d.xp * 0.4, { src: 'forage' }) : null; void res;
+    const res = skills ? skills.grant('foraging', d.xp * n * 0.6 + d.xp * 0.4, { src: 'forage' }) : null; void res; try { act('forage', { sp: s.sp, n, item: s.sp }); } catch { /* extras are optional */ }
     burst(s, n); music?.sfx?.('pluck'); setTimeout(() => music?.sfx?.('pluck'), 140);
     toast.textContent = `+${n} ${d.emoji} ${d.name} → pantry · +${Math.round(d.xp * n * 0.6 + d.xp * 0.4)} 🧺 XP`; toast.hidden = false; toast.style.opacity = 1; toastT = 2.6;
     say(`ooh ${n} ${d.name}! these go in the pantry for cooking`, 2.6); return n; }
@@ -108,9 +119,9 @@ export function createForage({ scene, camera, dom, walk, walkH, zones, skills, m
     near = best;
     if (best) { const i = info(best); btn.className = i.state === 'ok' ? '' : i.state; btn.innerHTML = `${i.label}<small>${i.sub}</small>`; btn.hidden = false; } else btn.hidden = true;
     if (picking) { picking.t += dt; const g = picking.s.g; g.rotation.z = Math.sin(picking.t * 38) * 0.08 * Math.max(0, 1 - picking.t / 0.7); if (picking.t > 0.7) { g.rotation.z = 0; picking = null; refresh(); } }
-    for (let k = pops.length - 1; k >= 0; k--) { const m = pops[k]; m.userData.life -= dt; m.userData.v.y -= 7 * dt; m.position.addScaledVector(m.userData.v, dt); m.material.opacity = Math.min(1, m.userData.life * 2); if (m.userData.life <= 0) { scene.remove(m); m.material.dispose(); pops.splice(k, 1); } }
+    for (let k = pops.length - 1; k >= 0; k--) { const m = pops[k]; m.userData.life -= dt; m.userData.v.y -= 7 * dt; m.position.addScaledVector(m.userData.v, dt); m.material.opacity = Math.min(1, m.userData.life * 3); { const u = Math.max(0.4, m.userData.life / m.userData.max); m.scale.setScalar(m.userData.sc * (0.6 + 0.4 * u)); } if (m.userData.life <= 0) { scene.remove(m); m.material.dispose(); pops.splice(k, 1); } }
     if (toastT > 0) { toastT -= dt; if (toastT < 0.4) toast.style.opacity = Math.max(0, toastT / 0.4); if (toastT <= 0) toast.hidden = true; }
   }
-  return { update, pick, spots, species, get near() { return near; }, get walkupOn() { return !btn.hidden; }, pantry: loadPantry, info,
+  return { update, pick, spots, species, get lastPick() { return lastPick; }, get near() { return near; }, get walkupOn() { return !btn.hidden; }, pantry: loadPantry, info,
     debug: { regrowAll() { for (const k in regrow) delete regrow[k]; try { localStorage.setItem(RK, '{}'); } catch {} refresh(); } } };
 }

@@ -3,6 +3,7 @@
 // Sailing XP goes through the shared RuneScape-style skills system (skills.grant). Sailing perks (skills.js): steer / hull / calm.
 // Nothing touches the inventory or the brain. The boat is the same rowboat as the one tied at Mochi's dock (features.crush.boat).
 import * as THREE from 'three';
+import { act } from './meta.js';
 import { WATER_Y, riverX } from './layout.js';
 
 /* ── course: downstream (north, -z) from just below the island, following the river's centreline ── */
@@ -311,6 +312,7 @@ export function createBoatGame({ scene, camera, controls, dom, mochi, life, feat
     const ti = tierIdx(); let unlocked = null; if (G.finished) { TP.cleared[TIER.id] = (TP.cleared[TIER.id] | 0) + 1; if (ti + 1 < TIERS.length && TP.unlocked < ti + 2) { TP.unlocked = ti + 2; unlocked = TIERS[ti + 1]; } saveTiers(TP); } G.unlockedNow = unlocked;
     const nextT = ti + 1 < TIERS.length && ti + 1 < TP.unlocked ? TIERS[ti + 1] : null;
     const res = skills ? skills.grant('sailing', xp, { src: 'boatgame' }) : null; const prev = best(); const nb = score > prev; if (nb) setBest(score);
+    try { act('run', { ok: !!G.finished, tier: TIER.id, n: G.finished ? 1 : 0, score, bumps: G.bumps }); } catch { /* extras are optional */ }
     G.result = { score, dist: Math.round(G.s), dodges: G.dodges, shaves: G.shaves, bumps: G.bumps, finished: G.finished, xp, gain: res?.gain ?? xp, before: res?.before ?? 1, after: res?.after ?? 1, best: nb };
     const title = G.finished ? (G.bumps === 0 ? '🌟 Flawless run!' : G.bumps === 1 ? '😎 Smooth sailing!' : '🏁 Made it to the finish!') : frac > 0.6 ? '🩹 So close!' : '🛟 Boat needs a rest';
     const lv = skills ? skills.progress('sailing') : { L: 1, toNext: 0 }; const up = res && res.after > res.before;

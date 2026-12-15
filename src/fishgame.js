@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { DOCK, FISH2, WATER_Y, topH, onIslet, onDock, onFish2, islandRadius, islandSurfH, isletSurfH, rockH } from './layout.js';
 import { terrainH } from './landscape.js';
 import { FISH, SPECIES, fishMesh } from './fish.js';
+import { ICE, ICE_FISH } from './winter.js';
+import { act, bonus, toast } from './meta.js';
 
 export const RARITY = { whitefish: 1, rainbow: 1, sucker: 1, brown: 2, cutthroat: 2, pikeminnow: 2, sculpin: 2, brook: 3, bull: 3 };
 export const HABITATS = {
@@ -13,6 +15,7 @@ export const HABITATS = {
   pool: { name: 'deep pool', icon: '🌀', fish: ['brown', 'bull', 'pikeminnow', 'whitefish'] },
   bank: { name: 'undercut bank', icon: '🌿', fish: ['cutthroat', 'brown', 'brook', 'rainbow'] },
   eddy: { name: 'slow eddy', icon: '💧', fish: ['sucker', 'pikeminnow', 'whitefish', 'sculpin'] },
+  ice: { name: 'ice hole', icon: '🧊', fish: ['whitefish', 'rainbow', 'brook', 'brown'] },
 };
 export const BAITS = {
   worm: { name: 'worm', icon: '🪱', m: { whitefish: 1.4, brook: 2, sucker: 2.2, sculpin: 1.8, brown: 1.2, rainbow: 1, cutthroat: 0.8, pikeminnow: 1.2, bull: 0.6 } },
@@ -74,6 +77,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     dock: { name: 'dock', short: 'dock', icon: '🛶', pos: () => { const cs = C(); return cs?.dockSeated?.() ? cs.mochiDateSpot.clone() : new THREE.Vector3(DOCK.x1 - DOCK.dx * 0.55, 0, DOCK.z1 - DOCK.dz * 0.55); }, out: () => [DOCK.dx, DOCK.dz] },
     perch: { name: 'south perch', short: 'perch', icon: '🪵', pos: () => new THREE.Vector3(FISH2.x1 - FISH2.dx * 0.45, 0, FISH2.z1 - FISH2.dz * 0.45), out: () => [FISH2.dx, FISH2.dz] },
     boat: { name: 'rowboat', short: 'boat', icon: '🚣', ok: () => !!C(), pos: () => { const b = C().boatState; return new THREE.Vector3(b.x - Math.sin(b.yaw) * 0.15, 0, b.z - Math.cos(b.yaw) * 0.15); }, out: () => [boatAnchor.ox, boatAnchor.oz] },
+    ice: { name: 'ice hole', short: 'ice', icon: '🧊', hidden: () => !ICE.on, ok: () => ICE.on, pos: () => new THREE.Vector3(ICE.mx, 0, ICE.mz), out: () => [ICE.ox, ICE.oz] }, /* winter only: the river ice by the dock (winter.js) */
   };
 
   // ── fish spots: ripply habitats in the river near each station ──
@@ -85,6 +89,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
       while (!isWater(x, z) && k++ < 10) { x += ox * 0.8; z += oz * 0.8; }
       if (isWater(x, z) && !spots.some((s) => Math.hypot(s.x - x, s.z - z) < 3.5)) spots.push({ x, z, r: 1.5, hab: HABITATS[kinds[n++ % 4]] });
     } } }
+  if (ICE.on) spots.push({ x: ICE.hx, z: ICE.hz, r: 1.5, hab: HABITATS.ice });
   const spotGroup = new THREE.Group(); spotGroup.name = 'fish-spots'; spotGroup.visible = false; scene.add(spotGroup);
   const ringGeo = new THREE.RingGeometry(0.86, 1, 28); ringGeo.rotateX(-Math.PI / 2);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.5, depthWrite: false });
@@ -299,7 +304,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   const placeLevels = () => { const b = document.getElementById('levelsMiniBtn'), t = hud.querySelector('#fgTop'); if (!b || !t) return; if (!G.on) { b.style.top = ''; return; } const r = t.getBoundingClientRect(); if (r.height) b.style.top = `${Math.round(r.bottom + 8)}px`; };
   addEventListener('resize', () => placeLevels());
   function renderChips() {
-    el.stations.innerHTML = Object.entries(STATIONS).map(([k, s]) => `<button data-st="${k}" title="fish from the ${s.name}" class="${G.station === k ? 'on' : ''}" ${s.ok && !s.ok() ? 'disabled' : ''}>${s.icon} ${s.short}</button>`).join('');
+    el.stations.innerHTML = Object.entries(STATIONS).filter(([, s]) => !(s.hidden && s.hidden())).map(([k, s]) => `<button data-st="${k}" title="fish from the ${s.name}" class="${G.station === k ? 'on' : ''}" ${s.ok && !s.ok() ? 'disabled' : ''}>${s.icon} ${s.short}</button>`).join('');
     const worms = life?.inv?.worms ?? 0;
     const lockedB = (k) => !!(skills && BAITS[k].gate && !skills.gateOpen(BAITS[k].gate));
     el.baits.innerHTML = '<span class="lbl">bait</span>' + Object.entries(BAITS).map(([k, b]) => `<button data-bait="${k}" title="${lockedB(k) ? `unlocks at fishing level ${skills.gateLevel(b.gate)}` : b.pred ? 'predators: cast into a splash zone, then reel at a steady pace' : 'peaceful fish: keep the bait still and wait'}" class="${G.bait === k ? 'on' : ''}" ${(k === 'worm' && !worms) || lockedB(k) ? 'disabled' : ''}>${lockedB(k) ? '🔒' : b.icon} ${lockedB(k) ? `<span class="bn">lvl ${skills.gateLevel(b.gate)}</span>` : b.name}${k === 'worm' ? ` ×${worms}` : ''}</button>`).join('');
@@ -428,18 +433,18 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
   function aimYaw() { camera.getWorldDirection(_f); const cy = Math.atan2(_f.x, _f.z), o = outYaw(); let d = Math.atan2(Math.sin(cy - o), Math.cos(cy - o)); d = THREE.MathUtils.clamp(d, -1.25, 1.25); return o + d; }
   const castDist = (p) => (2.6 + p * 10) * (1 + Math.min(0.3, skills?.perk('cast') || 0));
   const focus = (p, o) => new THREE.Vector3(p.x + Math.sin(o) * 3.2, WATER_Y + 0.9, p.z + Math.cos(o) * 3.2);
-  function landing(p) { const y = G.aimYaw, d = castDist(p), m = M(); return new THREE.Vector3(m.x + Math.sin(y) * d, WATER_Y + 0.03, m.z + Math.cos(y) * d); }
+  function landing(p) { if (G.station === 'ice') return new THREE.Vector3(ICE.hx, WATER_Y + 0.03, ICE.hz); const y = G.aimYaw, d = castDist(p), m = M(); return new THREE.Vector3(m.x + Math.sin(y) * d, WATER_Y + 0.03, m.z + Math.cos(y) * d); }
   function nearestSpot(x, z) { let best = null, bd = 1e9; for (const s of spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd) { bd = d; best = s; } } return best ? { s: best, d: bd } : null; }
   function drawLine(a, b, sag) { const p = lineGeo.attributes.position; for (let i = 0; i < LN; i++) { const u = i / (LN - 1); p.setXYZ(i, a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * sag, a.z + (b.z - a.z) * u); } p.needsUpdate = true; line.visible = true; }
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   function screenRight() { camera.getWorldDirection(_f); const rx = -_f.z, rz = _f.x, l = Math.hypot(rx, rz) || 1; return [rx / l, rz / l]; }
 
   function rollCatch(sweet, spot, predator) {
-    const bait = BAITS[G.bait].m; const pool = SPECIES.filter((k) => !!PREDATOR[k] === !!predator);
-    const w = pool.map((k) => { let v = FISH[k].w * (bait[k] ?? 1); if (spot) v *= spot.hab.fish.includes(k) ? 3 : 0.25; if (sweet) v *= 1 + 0.9 * (RARITY[k] - 1); return v; });
+    const bait = BAITS[G.bait].m; const iceOn = G.station === 'ice'; const lured = bonus.lure() > 0; const pool = iceOn ? SPECIES.filter((k) => ICE_FISH.includes(k)) : SPECIES.filter((k) => !!PREDATOR[k] === !!predator);
+    const w = pool.map((k) => { let v = FISH[k].w * (bait[k] ?? 1); if (spot) v *= spot.hab.fish.includes(k) ? 3 : 0.25; if (sweet) v *= 1 + 0.9 * (RARITY[k] - 1); if (lured) v *= 1 + 0.3 * (RARITY[k] - 1); return v; });
     let r = Math.random() * w.reduce((a, b) => a + b, 0), k = pool[0]; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { k = pool[i]; break; } }
-    const f = FISH[k]; const u = Math.pow(Math.random(), sweet ? 0.55 : 1.1); const inches = Math.round((f.inch[0] + u * (f.inch[1] - f.inch[0])) * 2) / 2;
-    return { species: k, inches, frac: u, rarity: RARITY[k], predator: !!PREDATOR[k], weight: fishWeight(k, inches) };
+    const f = FISH[k]; const u = Math.pow(Math.random(), (sweet ? 0.55 : 1.1) * (lured ? 0.82 : 1)); const inches = Math.round((f.inch[0] + u * (f.inch[1] - f.inch[0])) * 2) / 2;
+    return { species: k, inches, frac: u, rarity: RARITY[k], predator: !!PREDATOR[k], weight: fishWeight(k, inches), lured, ice: iceOn };
   }
 
   // ── stations ──
@@ -450,7 +455,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     if (k === 'boat') { const b = C().boatState; Object.assign(b, { x: boatAnchor.x, z: boatAnchor.z, yaw: Math.atan2(boatAnchor.ox, boatAnchor.oz) + Math.PI / 2, row: 0 }); }
     const p = STATIONS[k].pos(); M().x = p.x; M().z = p.z; mochi.hop?.(0.5);
     const o = outYaw(); G.aimYaw = o;
-    const f = new THREE.Vector3(Math.sin(o), 0, Math.cos(o)); const py = k === 'boat' ? WATER_Y + 0.3 : topH(p.x, p.z); const tall = innerHeight > innerWidth;
+    const f = new THREE.Vector3(Math.sin(o), 0, Math.cos(o)); const py = k === 'boat' ? WATER_Y + 0.3 : k === 'ice' ? ICE.top + 0.6 : topH(p.x, p.z); const tall = innerHeight > innerWidth;
     controls.target.copy(focus(p, o));
     camera.position.set(p.x, py, p.z).addScaledVector(f, tall ? -5.6 : -4.4).add(new THREE.Vector3(-f.z * 1.3, tall ? 4.4 : 3.1, f.x * 1.3)); controls.update();
     renderChips(); G.phase = 'idle'; hint(aimHint() + ' · ' + baitHint()); placeLevels(); requestAnimationFrame(placeLevels);
@@ -543,6 +548,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     const isNew = !j.n, pb = !isNew && f.inches > j.best; const trophy = f.frac > 0.85;
     j.n++; j.best = Math.max(j.best, f.inches); j.first ||= new Date().toLocaleDateString('en-CA'); journal[f.species] = j; saveJournal();
     G.phase = 'card'; G.card = { keep: !!F.keep }; line.visible = false;
+    try { act('fish', { species: f.species, inches: f.inches, station: G.station, ice: !!f.ice, n: 1 }); if (f.lured && bonus.useLure()) toast('✨ spinner lure helped!<small>' + (bonus.lure() > 0 ? 'more lures left' : 'that was your last one') + '</small>'); } catch { /* extras are optional */ }
     if (held) mochi.hold.remove(held); held = G.flyMesh; G.flyMesh = null; if (held) { scene.remove(held); held.position.set(0, 0, 0); held.rotation.set(0, Math.PI / 2, 0.2); held.scale.setScalar(0.2 + f.inches * 0.016); rodRoot.visible = false; mochi.hold.add(held); }
     el.card.innerHTML = `<div class="card"><div class="fishpic">🐟</div><h3>${esc(F.name)}</h3><div class="st">${stars(RARITY[f.species])}</div><div class="big">${f.inches}<small style="font-size:16px"> in</small></div><div style="font-size:16px;margin-top:2px">${esc((f.weight || fishWeight(f.species, f.inches)).text)}</div>
       <div class="badges">${isNew ? '<span class="new">NEW species!</span>' : ''}${pb ? '<span class="pb">personal best!</span>' : ''}${trophy ? '<span>🏆 trophy size</span>' : ''}<span>${F.native ? '🌲 native' : 'non-native'}</span>${f.predator ? '<span>⚡ predator</span>' : ''}${G.cast?.sweet ? '<span>✨ sweet spot</span>' : ''}<span>${BAITS[G.bait].icon} ${BAITS[G.bait].name}</span></div>
@@ -657,7 +663,7 @@ export function createFishGame({ scene, camera, controls, dom, mochi, life, feat
     hideWalkup();
     dt = Math.min(dt, 0.1);
     const m = M();
-    if (G.station === 'boat' && C()) { const s = STATIONS.boat.pos(); m.x = s.x; m.z = s.z; G.y = C().boat.position.y + 0.05; } else G.y = null;
+    if (G.station === 'boat' && C()) { const s = STATIONS.boat.pos(); m.x = s.x; m.z = s.z; G.y = C().boat.position.y + 0.05; } else G.y = G.station === 'ice' ? ICE.top + 0.3 : null; /* on the upturned bucket */
     if (input.hold && !input.hold.aiming && G.phase === 'idle' && !hudOpen() && performance.now() - input.hold.t >= CAST_HOLD_MS) { G.phase = 'charge'; G.chargeAt = performance.now(); G.power = 0; G.aimYaw = aimYaw(); }
     if (G.phase === 'idle') G.aimYaw = aimYaw();
 

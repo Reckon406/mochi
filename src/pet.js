@@ -51,7 +51,7 @@ export function createPet(scene, { state, tier = 2 }) {
   let placed = false;
   if (forced) st.mode = forced;
   const api = { root, kind, name, mood, loaded: false, get mode() { return st.mode; },
-    setMode(m) { st.mode = m; st.t = 0; },
+    setMode(m) { st.mode = m; st.t = 0; }, escort: null, jump() { st.jumpT = 0.9; },
     update(t, dt, night, mochiPos, mochiMoving) {
       if (!placed && mochiPos) { placed = true; let x = mochiPos.x + 2.2, z = mochiPos.z + 1.2; for (let i = 0; i < 12 && !clear(x, z); i++) { x = mochiPos.x + Math.cos(i) * 2.5; z = mochiPos.z + Math.sin(i) * 2.5; } root.position.set(x, groundY(x, z), z); }
       const p = root.position; st.t += dt;
@@ -64,7 +64,8 @@ export function createPet(scene, { state, tier = 2 }) {
       if (mochiMoving && dM > 3 && st.mode === 'hang' && Math.random() < dt * 0.4) { st.mode = 'follow'; st.t = 0; }
       // pick a target for the mode
       let want = null, run = 1;
-      if (st.mode === 'follow' && mochiPos) { if (dM > 1.3) { want = new THREE.Vector3(mochiPos.x, 0, mochiPos.z); run = dM > 4 ? 1.9 : 1.2; } }
+      if (api.escort) { want = api.escort; run = 1.9; } /* tagging along while Mochi mines / forages (biscuit.js) */
+      else if (st.mode === 'follow' && mochiPos) { if (dM > 1.3) { want = new THREE.Vector3(mochiPos.x, 0, mochiPos.z); run = dM > 4 ? 1.9 : 1.2; } }
       else if (st.mode === 'hang' && mochiPos) { if (dM > 2.2 || isNaN(st.tgt.x)) { const a = Math.random() * 6.28; const x = mochiPos.x + Math.cos(a) * 1.4, z = mochiPos.z + Math.sin(a) * 1.4; if (clear(x, z)) st.tgt.set(x, 0, z); } if (!isNaN(st.tgt.x)) want = st.tgt; }
       else if (st.mode === 'nap') { if (isNaN(st.tgt.x)) { const q = naps.slice().sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[Math.floor(Math.random() * 2)] || naps[0]; st.tgt.copy(q); } want = st.tgt; }
       else { if (isNaN(st.tgt.x) || Math.hypot(st.tgt.x - p.x, st.tgt.z - p.z) < 0.3) { for (let i = 0; i < 8; i++) { const c = mochiPos || p; const a = Math.random() * 6.28, d = 2 + Math.random() * 5; const x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (clear(x, z)) { st.tgt.set(x, 0, z); break; } } } want = st.tgt; run = 0.8; }
@@ -78,6 +79,7 @@ export function createPet(scene, { state, tier = 2 }) {
       // trot = little bounces; nap = curl down low and breathe slow
       st.gait = moving ? st.gait + dt * (8 + 5 * moving) : 0; st.nap += ((napping ? 1 : 0) - st.nap) * Math.min(1, dt * 2);
       hop.position.y = moving ? Math.abs(Math.sin(st.gait)) * 0.05 : 0; hop.rotation.x = moving ? Math.sin(st.gait * 2) * 0.06 : 0;
+      if (st.jumpT > 0) { st.jumpT -= dt; const u = 1 - Math.max(0, st.jumpT) / 0.9; hop.position.y += Math.abs(Math.sin(u * Math.PI * 2)) * 0.3 * (1 - u * 0.4); hop.rotation.x = Math.sin(u * 14) * 0.25; }
       const br = Math.sin(t * (napping ? 1.3 : 2.4)) * (napping ? 0.03 : 0.012);
       body.scale.set(1 + st.nap * 0.18 + br, 1 - st.nap * 0.42 + br, 1 + st.nap * 0.1); body.rotation.z = st.nap * 0.25; body.position.y = 0;
       zz.visible = st.nap > 0.6; if (zz.visible) zz.position.set(p.x + 0.15, p.y + 0.45 + 0.06 * Math.sin(t * 1.5), p.z); zz.material.opacity = st.nap;

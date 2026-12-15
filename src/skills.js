@@ -16,6 +16,7 @@ export const SKILLS = {
   farming:    { name: 'Farming',    icon: '🌱', color: '#6bc46b', blurb: 'planting, watering and harvesting the garden plots.' },
   foraging:   { name: 'Foraging',   icon: '🧺', color: '#c8a050', blurb: 'worms, river shells, honey and acorn swaps, plus wild Montana picks around the island (huckleberries, morels, rose hips…) that change with the seasons and go in the 🔥 cooking game.' },
   mining:     { name: 'Mining',     icon: '⛏️', color: '#8a7f9a', blurb: 'swing a pickaxe at the rocky outcrop on the River Overlook hill: stone, copper, iron, silver, gold, garnet and Yogo sapphire. play the ⛏️ mine game yourself.' },
+  smithing:   { name: 'Smithing',   icon: '🔨', color: '#d0703a', blurb: 'the little forge by the rocky outcrop: smelt the ore you mined into bars, then hammer out pickaxe upgrades, fishing lures and shiny trinkets. play it at the 🔨 forge.' },
   woodcutting:{ name: 'Woodcutting',icon: '🪓', color: '#a0703a', blurb: 'chop trees across the river and carry the logs back to the wood generator. play the 🪓 chop game yourself at any tree in the wood yard. treehouse offcuts still become firewood.' },
   music:      { name: 'Music',      icon: '🎸', color: '#b06ad8', blurb: 'jamming at the music spot and making beats on the laptop.' },
   art:        { name: 'Art',        icon: '🎨', color: '#e8609a', blurb: 'painting at the market and curating the gallery.' },
@@ -88,6 +89,13 @@ const T = {
     [30, '🥾', 'sturdy boots', 'for wading. +3% foraging xp.', { xp: 0.03 }],
     [50, '🎒', "forager's satchel", '+5% foraging xp.', { xp: 0.05 }],
     cape('foraging')],
+  smithing: [
+    [3, '🧤', 'smith gloves', 'no burnt fingers. +3% smithing xp.', { xp: 0.03 }],
+    [12, '🥽', 'forge goggles', 'sparks, meet lenses. +3% smithing xp.', { xp: 0.03 }],
+    [25, '🧢', 'foundry cap', 'sweat-proof. +4% smithing xp.', { xp: 0.04 }],
+    [40, '🥩', 'leather apron', 'toasty. +5% smithing xp.', { xp: 0.05 }],
+    [60, '🔨', 'master hammer', 'ring ring ring. +5% smithing xp.', { xp: 0.05, lucky: 0.05 }],
+    cape('smithing')],
   mining: [
     [1, '⛏️', 'stone pickaxe', 'a rock tied to a stick. it works!'],
     [10, '🪖', 'hard hat', 'safety first. +3% mining xp.', { xp: 0.03 }],

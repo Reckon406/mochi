@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { topH, SP } from './layout.js';
 import { openCard, escHtml } from './overlay.js';
+import { extraEditionHtml } from './meta.js';
 
 // Own spot: east of the central crossroads signpost (signs.js CROSS = {0.2*SP, 2.8*SP}), on open grass,
 // well away from the picnic laptop (~9 units west). Front page faces the signpost so you see it walking up.
@@ -102,7 +103,7 @@ export function createPaper(scene, { state, tier = 2 }) {
   function html() {
     const [lead, ...rest] = P.stories;
     return `<div class="paper"><div class="mast"><b>The Bitterroot Kiwi Gazette</b><div style="font-size:11px;font-style:italic">"All the news that fits in a beak"</div></div>
-      <div class="meta"><span>${escHtml(P.date)}</span><span>Vol. I · One bottle cap</span></div><h1>${escHtml(P.headline)}</h1>
+      <div class="meta"><span>${escHtml(P.date)}</span><span>Vol. I · One bottle cap</span></div>${extraEditionHtml()}<h1>${escHtml(P.headline)}</h1>
       <div class="cols">${lead ? `<div class="st lead"><h3>${escHtml(lead.title)}</h3><p>${escHtml(lead.blurb)}</p></div>` : ''}${rest.map((s) => `<div class="st"><h3>${escHtml(s.title)}</h3><p>${escHtml(s.blurb)}</p></div>`).join('')}</div>
       <div class="foot">Printed on the island by a very small press. Delivered by Mochi, who also wrote it.</div></div>`;
   }

@@ -4,6 +4,8 @@
 // Harder ores have a narrower vein that drifts. Ores go on the collection shelf beside the outcrop (first find of each ore pays bonus XP).
 // Mining XP + perks via skills.js (pick / vein / gem / oreyield). Everything is local to the visitor (localStorage); nothing touches the brain.
 import * as THREE from 'three';
+import { act, bonus } from './meta.js';
+import { OBSTACLES } from './layout.js';
 
 export const ORES = [
   { id: 'stone',    name: 'stone',         emoji: '🪨', lvl: 1,  hp: 5,  xp: 40,  t: 1, rock: 0x8f8a84, ore: 0xb9b3aa, gem: false },
@@ -39,7 +41,7 @@ function signTex(a, b) { const c = document.createElement('canvas'); c.width = 5
 
 export function createMineGame({ scene, camera, controls, dom, mochi, life = null, music, walk = null, skills = null, site, groundY, say: _say = () => {}, onEnter = () => {}, onExit = () => {}, coarse = false }) {
   const sfx = (k) => { try { music?.sfx?.(k); } catch { /* audio is optional */ } };
-  const perk = (k) => skills?.perk?.(k) || 0;
+  const perk = (k) => (skills?.perk?.(k) || 0) + (k === 'pick' || k === 'vein' ? bonus[k]() : 0); /* + the smithing pickaxe upgrade (smith.js) */
   const lv = () => skills?.level?.('mining') ?? 1;
   const ST = loadMine();
   const G = { on: false, phase: 'off', t: 0, N: null, tu: null, hp: 0, hpMax: 1, m: 0, dir: 1, c: 0.5, cv: 0, gw: 0.5, cool: 0, intro: 0, swings: 0, hits: 0, perfects: 0, goods: 0, misses: 0, run: 0, combo: 0, best: 0, bonus: 0, gems: 0, got: 0, swingT: -1, swingK: 1, shake: 0, call: null, result: null, frozen: false, face: 0, tagT: 0, fromWalk: false, mp: new THREE.Vector3(), side: 1, breakT: 0, first: false, pending: null };
@@ -50,7 +52,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
   const RG = new THREE.DodecahedronGeometry(1, 0), OG = new THREE.OctahedronGeometry(1, 0);
   const local = (lx, lz) => { const c = Math.cos(site.yaw), s = Math.sin(site.yaw); return [site.x + lx * c + lz * s, site.z - lx * s + lz * c]; };
   const placeY = (m, lx, lz, dy = 0) => { const [wx, wz] = local(lx, lz); m.position.set(lx, groundY(wx, wz) - site3.position.y + dy, lz); };
-  { const back = flat(0x7d7872); for (let i = 0; i < 9; i++) { const a = -1.25 + i * 0.31; const r = 6.0 + (i % 2) * 0.6; const m = new THREE.Mesh(RG, back); const s = 1.3 + (i * 37 % 10) / 9; m.scale.set(s * 1.3, s * 1.1, s); placeY(m, Math.sin(a) * r, -Math.cos(a) * r * 0.55 - 1.2, s * 0.35); m.rotation.set(i, i * 2.1, 0); m.castShadow = true; m.receiveShadow = true; site3.add(m); } }
+  const backs = []; { const back = flat(0x7d7872); for (let i = 0; i < 9; i++) { const a = -1.25 + i * 0.31; const r = 6.0 + (i % 2) * 0.6; const m = new THREE.Mesh(RG, back); const s = 1.3 + (i * 37 % 10) / 9; m.scale.set(s * 1.3, s * 1.1, s); placeY(m, Math.sin(a) * r, -Math.cos(a) * r * 0.55 - 1.2, s * 0.35); m.rotation.set(i, i * 2.1, 0); m.castShadow = true; m.receiveShadow = true; site3.add(m); backs.push(m); } }
   const nodes = ORES.map((o, i) => {
     const a = -1.0 + i * (2.0 / (ORES.length - 1)); const lx = Math.sin(a) * 4.6, lz = -Math.cos(a) * 2.0 + 0.2; const g = new THREE.Group(); placeY(g, lx, lz, 0); site3.add(g);
     const rm = flat(o.rock); const body = new THREE.Mesh(RG, rm); const sc = 0.62 + o.t * 0.06; body.scale.set(sc * 1.15, sc * 0.95, sc); body.position.y = sc * 0.7; body.rotation.set(0.3 + i, i * 1.3, 0.2); body.castShadow = true; g.add(body);
@@ -88,7 +90,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     const head = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.045, 6, false), pmat.head); head.position.y = PK_L; head.castShadow = true; pickaxe.add(head);
     for (const z of [-0.34, 0.42]) { const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), pmat.head); tip.position.set(0, PK_L + (z > 0 ? -0.13 : -0.09), z + Math.sign(z) * 0.04); tip.rotation.x = Math.sign(z) * 1.9; pickaxe.add(tip); }
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 1 })); band.position.y = PK_L; pickaxe.add(band); }
-  const setPickLook = () => { const a = pickFor(lv()); pmat.head.color.setHex(a[2]); pmat.head.emissive.setHex(a[0] >= 75 ? 0x2a5aa8 : 0); pmat.head.emissiveIntensity = a[0] >= 75 ? 0.8 : 0; return a; };
+  const setPickLook = () => { const a = pickFor(lv()); pmat.head.color.setHex(bonus.pickColor() || a[2]); pmat.head.emissive.setHex(a[0] >= 75 ? 0x2a5aa8 : 0); pmat.head.emissiveIntensity = a[0] >= 75 ? 0.8 : 0; return a; };
   /* swing angle (radians, about Mochi's right axis): 0 = handle straight up, + = tipped forward toward the rock */
   const A = { ready: -0.55, wind: -1.15, hit: 1.55 };
   function swingAng() {
@@ -107,7 +109,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
   function measure() { const r = mochi.root; const y0 = r.rotation.y; r.rotation.y = 0; r.updateWorldMatrix(true, true); const bb = new THREE.Box3().setFromObject(r); r.rotation.y = y0; r.updateWorldMatrix(true, true); const s = r.scale.x || 1; const H = (bb.max.y - bb.min.y) / s, W = (bb.max.x - bb.min.x) / s, Dp = (bb.max.z - bb.min.z) / s;
     HAND = new THREE.Vector3(W * 0.24, H * 0.33, H * 0.24); G.mH = H * s; G.mD = Dp * s; G.pk = Math.max(1, (H * s) / 1.45); pickaxe.scale.setScalar(G.pk); }
   function pose() {
-    if (!G.on) return; const r = mochi.root; r.position.copy(G.mp); const a = swingAng(); const sw = G.swingT >= 0 && G.swingT < 0.3 ? Math.max(0, Math.sin(Math.min(1, G.swingT / 0.18) * Math.PI)) : 0;
+    if (!G.on) return; const r = mochi.root; r.position.copy(G.mp); const a = swingAng(); { const lg = G.swingT >= 0 && G.swingT < 0.3 ? Math.max(0, Math.sin(Math.min(1, G.swingT / 0.2) * Math.PI * 0.5)) * (G.swingT < 0.2 ? 1 : 1 - (G.swingT - 0.2) / 0.1) : 0; r.position.x += Math.sin(G.face) * 0.14 * lg; r.position.z += Math.cos(G.face) * 0.14 * lg; } const sw = G.swingT >= 0 && G.swingT < 0.3 ? Math.max(0, Math.sin(Math.min(1, G.swingT / 0.18) * Math.PI)) : 0;
     r.rotation.set(0.12 * sw, G.face, 0); if (mochi.pose) { mochi.pose.sway = 0; mochi.pose.peck = 0; }
     handWorld(pickaxe.position); _e.set(a, G.face, 0, 'YXZ'); pickaxe.quaternion.setFromEuler(_e);
   }
@@ -186,8 +188,10 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
   function newSweet() { const gw = G.gw, lo = gw / 2 + 0.04, hi = 1 - gw / 2 - 0.04; let c = lo + Math.random() * (hi - lo); for (let i = 0; i < 6 && Math.abs(c - G.m) < 0.16; i++) c = lo + Math.random() * (hi - lo); G.c = c; G.cv = (Math.random() < 0.5 ? -1 : 1) * G.tu.drift; placeZones(); }
   function layout(N) { /* stand on the open (front) side of the rock, facing it */
     const ax = Math.sin(site.yaw), az = Math.cos(site.yaw); const dx = N.x - site.x, dz = N.z - site.z; let ux = ax + dx * 0.15, uz = az + dz * 0.15; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
-    const D = N.sc * 0.75 + 0.5 + 0.7 * (G.pk || 1); G.mp.set(N.x + ux * D, 0, N.z + uz * D); G.mp.y = groundY(G.mp.x, G.mp.z); G.face = Math.atan2(N.x - G.mp.x, N.z - G.mp.z); G.dir3 = { x: -ux, z: -uz }; G.side = 1; }
+    const D = N.sc * 0.75 + 0.5 + 0.7 * (G.pk || 1); G.mp.set(N.x + ux * D, 0, N.z + uz * D); G.mp.y = groundY(G.mp.x, G.mp.z); G.face = Math.atan2(N.x - G.mp.x, N.z - G.mp.z); G.dir3 = { x: -ux, z: -uz }; G.side = 1; G.side = pickSide(N); }
+  function clearView(N) { /* the big back boulders would fill the frame behind the rock you're mining: tuck away the ones near it */ for (const m of backs) m.visible = !N || Math.hypot(m.position.x - N.g.position.x, m.position.z - N.g.position.z) > 4.6; }
   function beginRock(N) {
+    clearView(N);
     G.N = N; G.tu = tuneNow(N); G.hpMax = G.hp = G.tu.hp; G.swingK = G.tu.swingK; G.gw = G.tu.goodW; G.m = 0.04; G.dir = 1; G.cool = 0; G.intro = 1.0; G.swings = G.hits = G.perfects = G.goods = G.misses = G.run = G.combo = G.best = G.bonus = G.gems = G.got = 0; G.swingT = -1; G.result = null; G.phase = 'mine'; G.call = null; el.call.hidden = true; G.first = false; G.pending = null;
     setPickLook(); layout(N); pose(); G.hitA = solveHit(); newSweet(); el.res.hidden = true; el.meter.hidden = false; el.swing.hidden = false; el.tag.style.opacity = 0; hint(coarse ? 'tap STRIKE (or anywhere) when the marker is on the ✨ vein' : 'press Space (or click) when the marker is on the ✨ vein'); hudStats(); xpBar(); snapCam();
   }
@@ -221,6 +225,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     G.phase = 'result'; const N = G.N; let xp = xpForRock({ id: N.ore.id, swings: G.swings, perfects: G.perfects, hits: G.hits, misses: G.misses, bonus: G.bonus + G.gems }); if (G.first) xp += Math.round(N.ore.xp * 0.5); /* first find of an ore */
     const res = skills ? skills.grant('mining', xp, { src: 'minegame' }) : null; const score = G.perfects * 30 + G.goods * 15 + G.best * 20 + G.got * 25 + G.gems * 60 + (G.misses === 0 ? 100 : 0); const nb = score > ST.best; if (nb) { ST.best = score; saveMine(ST); }
     G.result = { score, xp, gain: res?.gain ?? xp, ore: N.ore.id, got: G.got, gems: G.gems, before: res?.before ?? 1, after: res?.after ?? 1, first: G.first };
+    try { act('mine', { ore: N.ore.id, got: G.got, n: G.got, gems: G.gems, perfects: G.perfects }); if (G.gems) act('gem', { n: G.gems }); } catch { /* extras are optional */ }
     const title = G.misses === 0 && G.swings > 0 ? '🌟 Flawless strike!' : G.perfects >= G.swings * 0.6 ? '⛏️ Nice mining!' : '🪨 Cracked it!'; const p = skills ? skills.progress('mining') : { L: 1 }; const up = res && res.after > res.before; const nxt = pickRock(N); const pk = pickFor(lv());
     const found = ORES.filter((o) => ST.ores[o.id] > 0).length;
     el.res.innerHTML = `<h3>${title}</h3><div class="mnRow">${N.ore.emoji} ${esc(N.ore.name)}<span class="v">${G.swings} strike${G.swings === 1 ? '' : 's'} · ${pk[1]}</span></div>
@@ -236,9 +241,11 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
 
   /* ── camera: from the side and a bit in front, so Mochi, the rock and the swing all show above the meter ── */
   const _cp = new THREE.Vector3(), _ct = new THREE.Vector3(), _sh = new THREE.Vector3(); let shakeOn = false;
+  /* camera on whichever side has no tree / post in the way (a trunk right in front of the lens hid the rock on phones) */
+  function pickSide(N) { const dx = G.dir3.x, dz = G.dir3.z, mx = (N.x + G.mp.x) / 2, mz = (N.z + G.mp.z) / 2, dist = 8.4; let best = 1, bs = -1; for (const sd of [1, -1]) { const cx = mx + dz * sd * dist - dx * 2.0, cz = mz - dx * sd * dist - dz * 2.0; let m = 99; for (const o of OBSTACLES) { if (o.mochiOnly || o.r < 0.3) continue; for (const k of [0.15, 0.4, 0.7, 1]) { const x = cx + (mx - cx) * k, z = cz + (mz - cz) * k; m = Math.min(m, Math.hypot(o.x - x, o.z - z) - o.r); } } if (m > bs) { bs = m; best = sd; } } return best; }
   function camGoal() {
     const N = G.N; if (!N) return; const tall = innerHeight > innerWidth; const dx = G.dir3.x, dz = G.dir3.z; const px = dz * G.side, pz = -dx * G.side; const mx = (N.x + G.mp.x) / 2, mz = (N.z + G.mp.z) / 2; const gy = Math.min(N.y, G.mp.y);
-    const res = G.phase === 'result'; const dist = (tall ? 7.0 : 6.0) + (res ? 0.8 : 0); const up = (tall ? 2.6 : 2.2) + (res ? 0.6 : 0);
+    const res = G.phase === 'result'; const dist = (tall ? 8.2 : 6.0) + (res ? 0.8 : 0); const up = (tall ? 3.0 : 2.2) + (res ? 0.6 : 0);
     _cp.set(mx + px * dist - dx * 2.0, gy + up, mz + pz * dist - dz * 2.0); const cg = groundY(_cp.x, _cp.z); _cp.y = Math.max(_cp.y, cg + 1.0);
     _ct.set(mx, gy + (tall ? 0.5 : 0.9) - (res ? (tall ? 1.8 : 0.9) : 0), mz);
   }
@@ -256,7 +263,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     beginRock(N); pose(); return true;
   }
   function stop() {
-    if (!G.on) return; const sv = saved; saved = null; G.on = false; G.phase = 'off'; hud.hidden = true; document.body.classList.remove('mining'); btn?.classList.remove('on'); pickaxe.visible = false; G.pending = null; for (const c of chips) { c.life = 0; c.m.visible = false; } for (const q of sprites) { q.life = 0; q.sp.visible = false; }
+    if (!G.on) return; clearView(null); const sv = saved; saved = null; G.on = false; G.phase = 'off'; hud.hidden = true; document.body.classList.remove('mining'); btn?.classList.remove('on'); pickaxe.visible = false; G.pending = null; for (const c of chips) { c.life = 0; c.m.visible = false; } for (const q of sprites) { q.life = 0; q.sp.visible = false; }
     const r = mochi.root; r.rotation.set(0, r.rotation.y, 0); if (sv) r.rotation.order = sv.order;
     if (sv) { controls.enabled = sv.en; controls.autoRotate = sv.auto; camera.position.copy(sv.pos); controls.target.copy(sv.tgt); camera.quaternion.copy(sv.q); controls.update(); if (sv.walkOn) { walk.set(true); walk.yaw = sv.wyaw; walk.pitch = sv.wpitch; } }
     onExit();
@@ -302,7 +309,10 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
   }
   return {
     get on() { return G.on; }, get phase() { return G.phase; }, get y() { return null; }, get face() { return G.face; }, get state() { return G; }, get walkupOn() { return !walkBtn.hidden; }, get store() { return ST; },
-    start, stop, update, pose, nodes, site: site3,
+    start, stop, update, pose, nodes, site: site3, shelf, /* smith.js + Biscuit use these */
+    addOre(id, n = 1) { if (!oreOf(id)) return false; ST.ores[id] = (ST.ores[id] | 0) + n; saveMine(ST); refreshShelf(); return true; },
+    spendOre(id, n = 1) { if ((ST.ores[id] | 0) < n) return false; ST.ores[id] -= n; saveMine(ST); refreshShelf(); return true; },
+    oreCount(id) { return ST.ores[id] | 0; },
     debug: {
       freeze: (v = true) => { G.frozen = v; }, snap: () => snapCam(),
       hit: (q = 'perfect') => { G.cool = 0; G.intro = 0; const tu = G.tu; G.m = q === 'perfect' ? G.c : q === 'good' ? G.c + (tu.sweetW / 2 + 0.03) : (G.c > 0.5 ? 0.02 : 0.98); G.m = Math.max(0, Math.min(1, G.m)); swing(); },

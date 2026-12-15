@@ -4,6 +4,7 @@
 // The logs go straight into what Mochi/you carry (nightgen.js S.carried) so they feed the wood generator like any other chopped log; Woodcutting XP goes through skills.grant.
 // Woodcutting perks (skills.js): sweet + chop (wider sweet spot) · chop (quicker swings) · cutyield (extra-log chance). Nothing here touches the brain.
 import * as THREE from 'three';
+import { act } from './meta.js';
 
 /* ── tuning (also used by the test harness) ── */
 export const TREE_XP = { pine: 70, birch: 90, oak: 120, cedar: 160, yew: 215 };   /* base xp for a clean tree (x ~0.4-1.6 by how well you chop) */
@@ -201,6 +202,7 @@ export function createChopGame({ camera, controls, dom, mochi, life = null, scen
   function finish() {
     G.phase = 'result'; const T = G.T; const xp = xpForTree({ id: T.def.id, swings: G.swings, perfects: G.perfects, hits: G.hits, misses: G.misses, bonus: G.bonus });
     const res = skills ? skills.grant('woodcutting', xp, { src: 'chopgame' }) : null; const score = scoreOf({ perfects: G.perfects, goods: G.goods, best: G.best, logs: G.got, misses: G.misses }); const prev = best(); const nb = score > prev; if (nb) setBest(score);
+    try { act('chop', { n: G.got, logs: G.got, tree: T.def.id, item: T.def.id }); } catch { /* extras are optional */ }
     G.result = { score, xp, gain: res?.gain ?? xp, swings: G.swings, perfects: G.perfects, best: G.best, logs: G.got, before: res?.before ?? 1, after: res?.after ?? 1 };
     const title = G.misses === 0 && G.swings > 0 ? '🌟 Flawless timber!' : G.perfects >= G.swings * 0.6 ? '🌲 Timber! Nice chopping' : '🪓 Timber!'; const lvp = skills ? skills.progress('woodcutting') : { L: 1, toNext: 0 }; const up = res && res.after > res.before;
     const carried = gen.state.carried.length; const nxt = pickTree(T); const a = axeFor(lv()); const tu = G.tu;
@@ -271,8 +273,8 @@ export function createChopGame({ camera, controls, dom, mochi, life = null, scen
     const T = G.T; if (!T) return; const tall = innerHeight > innerWidth; const dx = G.dir3.x, dz = G.dir3.z, px = dz * G.side, pz = -dx * G.side; const mx = (T.x + G.mp.x) / 2, mz = (T.z + G.mp.z) / 2; const gy = T.root.position.y;
     const res = G.phase === 'result'; const down = G.phase === 'fall' || res; const H = T.def.h * T.sc;
     /* once it falls the trunk lies along -dir3 from the stump: on a tall phone, slide the view over to include the whole felled tree and back off a bit */
-    const sh = down && tall ? H * 0.17 : 0; const cx = mx - dx * sh, cz = mz - dz * sh;
-    const dist = (tall ? 7.2 : 8.6) + (res ? 0.6 : 0) + (down && tall ? H * 0.75 : 0); const up = (tall ? 2.6 : 3.0) + (res ? 0.8 : 0) + (down && tall ? 0.8 : 0);
+    const sh = down && tall ? H * 0.3 : 0; const cx = mx - dx * sh, cz = mz - dz * sh;
+    const dist = (tall ? 7.2 : 8.6) + (res ? 0.6 : 0) + (down && tall ? H * 1.05 : 0); const up = (tall ? 2.6 : 3.0) + (res ? 0.8 : 0) + (down && tall ? 0.8 : 0);
     _cp.set(cx + px * dist + dx * 1.4, gy + up, cz + pz * dist + dz * 1.4); const cg = gen.stand(_cp.x, _cp.z); if (cg != null) _cp.y = Math.max(_cp.y, cg + 1.2);
     _ct.set(cx - dx * 0.4, gy + (tall ? 0.5 : 1.0) - (res ? (tall ? 2.0 : 1.0) : 0), cz - dz * 0.4);
   }

@@ -50,6 +50,13 @@ import { createChopGame } from './chopgame.js';
 import { createLetters } from './letters.js';
 import { createMineGame } from './minegame.js';
 import { createForage } from './forage.js';
+import { createSmith } from './smith.js';
+import { createQuests } from './quests.js';
+import { createBadges } from './badges.js';
+import { createWinter, ICE } from './winter.js';
+import { createBiscuit } from './biscuit.js';
+import { createFarm } from './farm.js';
+import { meta, act } from './meta.js';
 import { createSkills } from './skills.js';
 import { createSkillsUI } from './skillsui.js';
 import { createTrainer } from './skilltrain.js';
@@ -152,6 +159,7 @@ async function init() {
   scene.fog = new MistFog(0xc6dcec, fogBase);
   const cal = calendar(params); const natural = seasonOf(cal.date);
   const season = seasonOf(cal.date, params.get('season') || (S0.season && S0.season !== 'auto' ? S0.season : ''));
+  ICE.on = season === 'winter'; /* river ice for ice fishing (winter.js) has to be known before the fishing game builds its stations */
   if (season !== natural) Object.assign(cal, { patch: { winter: 'snowman', spring: 'strawberry', summer: 'sunflower', fall: 'pumpkin' }[season], birthday: cal.birthday, december: false, halloween: false, ducklings: season === 'spring', leafFall: season === 'fall', winterIce: season === 'winter' }); // a season override wins over date-tied touches
   const snowy = weather.snow || season === 'winter';
   if (aiOn) try { initAITex(Q.tier ?? 2, renderer); } catch (e) { console.warn('ai textures failed', e); }
@@ -422,6 +430,16 @@ async function init() {
     const lx = sx + ox * 1.7 + (dx / dl) * 0.4, lz = sz + oz * 1.7 + (dz / dl) * 0.4;
     letters = createLetters({ scene, camera, dom: renderer.domElement, walk, groundY: (x, z) => walkH(x, z) ?? groundY(x, z), at: [lx, lz, Math.atan2(-ox, -oz)], coarse: matchMedia('(pointer: coarse)').matches, isBusy: () => miniOn(), sfx: (k) => music.sfx(k), say: (s, d) => say(s, d) });
     if (params.get('letters') === '1') setTimeout(() => letters.open(), 500); } catch (e) { console.warn('letters failed', e); } // 💌 email letters sign-up (letters.js)
+  // ── batch13 extras: smithing, daily quests, badges + Gazette brags, winter fun, Biscuit tag-along, the farm ──
+  const coarseX = matchMedia('(pointer: coarse)').matches; const sfxX = (k) => music.sfx(k); let smith = null, quests = null, badges = null, winterX = null, biscuit = null, farm = null;
+  const MINE_SITE = { x: KNOLL.x + 4.2, z: KNOLL.z - 4.4, yaw: Math.atan2(-4.2, 4.4) + Math.PI }; const gY = (x, z) => walkH(x, z) ?? groundY(x, z);
+  try { smith = createSmith({ scene, camera, dom: renderer.domElement, walk, skills, mine: mineGame, site: MINE_SITE, groundY: gY, isBusy: miniOn, say: (s, d) => say(s, d), sfx: sfxX, coarse: coarseX, open: params.get('smith') === '1' }); } catch (e) { console.warn('smith failed', e); }
+  try { const hz = ZONES.find((z) => z.id === 'hut'); const [sx, sz] = hz.spot, [px, pz] = hz.pos; const dx = sx - px, dz = sz - pz, dl = Math.hypot(dx, dz) || 1; const ox = -dz / dl, oz = dx / dl; const qx = sx - ox * 2.4 + (dx / dl) * 0.5, qz = sz - oz * 2.4 + (dz / dl) * 0.5;
+    quests = createQuests({ scene, camera, dom: renderer.domElement, walk, skills, groundY: gY, at: [qx, qz, Math.atan2(ox, oz)], season, isBusy: miniOn, say: (s, d) => say(s, d), sfx: sfxX, coarse: coarseX, open: params.get('quests') === '1' }); } catch (e) { console.warn('quests failed', e); }
+  try { badges = createBadges({ skills, sfx: sfxX, say: (s, d) => say(s, d), open: params.get('badges') === '1' }); } catch (e) { console.warn('badges failed', e); }
+  try { const hourNow = () => (hour != null ? hour : new Date().getHours() + new Date().getMinutes() / 60); winterX = createWinter({ scene, camera, dom: renderer.domElement, walk, mochi, season, groundY: gY, walkH, hourNow, isBusy: miniOn, say: (s, d) => say(s, d), sfx: sfxX, force: { fog: params.get('fog') === '1', snowman: params.get('snow') === '1' } }); } catch (e) { console.warn('winter failed', e); }
+  try { biscuit = createBiscuit({ scene, pet: features.pet, mochi, mine: mineGame, forage, walk, skills, season, say: (s, d) => say(s, d), sfx: sfxX, quick: params.get('biscuit') === '1' }); } catch (e) { console.warn('biscuit failed', e); }
+  try { farm = createFarm({ scene, camera, dom: renderer.domElement, walk, skills, season, tier: Q.tier ?? 2, isBusy: miniOn, say: (s, d) => say(s, d), sfx: sfxX, coarse: coarseX, open: params.get('farm') === '1', speed: Math.max(1, +params.get('farmspeed') || 1) }); } catch (e) { console.warn('farm failed', e); }
   function trainerBusyCancel() { /* a running training session keeps going; nothing to cancel */ }
   if (params.get('cook')) setTimeout(() => cookGame?.start(), 300);
   if (params.get('skate')) setTimeout(() => skateGame?.start(), 300);
@@ -603,7 +621,7 @@ async function init() {
     // brain
     let moving = 0;
     const WL = wild.lock;
-    if (fishGame && !fishGame.on) fishGame.update(dt, t); if (cookGame && !cookGame.on) cookGame.update(dt, t); if (skateGame && !skateGame.on) skateGame.update(dt, t); if (boatGame && !boatGame.on) boatGame.update(dt, t); if (chopGame && !chopGame.on) chopGame.update(dt, t); if (mineGame && !mineGame.on) mineGame.update(dt, t); letters?.update(dt, t); forage?.update(dt, t); /* walk-up prompt while walking near a station */
+    if (fishGame && !fishGame.on) fishGame.update(dt, t); if (cookGame && !cookGame.on) cookGame.update(dt, t); if (skateGame && !skateGame.on) skateGame.update(dt, t); if (boatGame && !boatGame.on) boatGame.update(dt, t); if (chopGame && !chopGame.on) chopGame.update(dt, t); if (mineGame && !mineGame.on) mineGame.update(dt, t); letters?.update(dt, t); forage?.update(dt, t); smith?.update(dt, t); quests?.update(dt, t); badges?.update(dt, t); winterX?.update(dt, t); biscuit?.update(dt, t); farm?.update(dt, t, typeof night === 'number' ? night : 0); /* walk-up prompt while walking near a station */
     if (fishGame?.on || cookGame?.on || skateGame?.on || boatGame?.on || chopGame?.on || mineGame?.on) { const gm = fishGame?.on ? fishGame : cookGame?.on ? cookGame : skateGame?.on ? skateGame : boatGame?.on ? boatGame : chopGame?.on ? chopGame : mineGame; // 🎣 player fishing: the game parks + poses Mochi at the station
       gm.update(dt, t); brain.path = []; brain.wait = Math.max(brain.wait, 2); const want = gm.face ?? brain.heading; let dh = want - brain.heading; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); brain.heading += dh * Math.min(1, dt * 6);
     }
@@ -692,7 +710,7 @@ async function init() {
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   if (devfly) devfly.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { smith, quests, badges, winter: winterX, biscuit, farm, meta, act, letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {
