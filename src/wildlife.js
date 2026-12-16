@@ -4,6 +4,9 @@
 // Species are checked against FWP, Bitterroot NF, Lee Metcalf NWR (Ravalli County) and the Montana Field Guide (see README).
 import * as THREE from 'three';
 import { riverX, riverW, WATER_Y, groundY, islandRadius, ZONES, DOCK, mv } from './layout.js';
+import { farmSurf } from './farm.js';
+/* shakedown: animals on the east farm peninsula stand on the farm surface (groundY is the old riverbed there) */
+const gY = (x, z) => { const f = farmSurf(x, z); const g = groundY(x, z); return isFinite(f) && f > g ? f : g; };
 import { terrainH } from './landscape.js';
 import { addRim } from './gfx.js';
 import { fishMesh } from './fish.js';
@@ -170,7 +173,7 @@ export function createWildlife(scene, { state, mochi, life, features, say, music
         if (sp.erratic) { a.c = new THREE.Vector3(rnd(-30, 30), rnd(6, 14), rnd(-30, 30)); a.r = rnd(6, 14); a.ang = rnd(0, 6.28); a.angV = (Math.random() < 0.5 ? -1 : 1) * rnd(0.9, 2.2); a.turnT = rnd(0.4, 1.2); }
         else { a.c = new THREE.Vector3(rnd(-40, 40), rnd(16, 28), rnd(-40, 40)); a.r = rnd(14, 26); a.ang = rnd(0, 6.28); }
       }
-      else if (hab === 'island') { const zs = ZONES.filter((q) => ['garden', 'picnic', 'hut', 'campfire', 'meadow', 'squirrel', 'outmeadow', 'grove', 'knoll', 'southdock'].includes(q.id)); const q = pick(zs); const x = q.pos[0] + rnd(-2.5, 2.5), z = q.pos[1] + rnd(-2.5, 2.5); m.position.set(x, groundY(x, z) + 9, z); a.land = new THREE.Vector3(x, groundY(x, z), z); a.phase = 'fly-in'; }
+      else if (hab === 'island') { const zs = ZONES.filter((q) => ['garden', 'picnic', 'hut', 'campfire', 'meadow', 'squirrel', 'outmeadow', 'grove', 'knoll', 'southdock'].includes(q.id)); let x, z; if (Math.random() < 0.3) { x = 50.5 + rnd(-5, 6); z = 5 + rnd(-7, 7); } else { const q = pick(zs); x = q.pos[0] + rnd(-2.5, 2.5); z = q.pos[1] + rnd(-2.5, 2.5); } m.position.set(x, gY(x, z) + 9, z); a.land = new THREE.Vector3(x, gY(x, z), z); a.phase = 'fly-in'; }
       m.userData.a = a; live.push(a); made.push(a);
     }
     return made;
@@ -252,7 +255,7 @@ export function createWildlife(scene, { state, mochi, life, features, say, music
   function walkTo(a, tgt, dt, spd, water = false) {
     const p = a.m.position; const dx = tgt.x - p.x, dz = tgt.z - p.z; const d = Math.hypot(dx, dz); if (d < 0.15) return true;
     const st = Math.min(d, spd * dt); p.x += (dx / d) * st; p.z += (dz / d) * st; const want = Math.atan2(dx, dz); let dh = want - a.m.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.m.rotation.y += dh * Math.min(1, dt * 5);
-    const onIsl = Math.hypot(p.x, p.z) < islandRadius(Math.atan2(p.z, p.x)) + 0.5; const gy = onIsl ? groundY(p.x, p.z) : terrainH(p.x, p.z);
+    const onIsl = Math.hypot(p.x, p.z) < islandRadius(Math.atan2(p.z, p.x)) + 0.5; const gy = onIsl || (isFinite(farmSurf(p.x, p.z)) && farmSurf(p.x, p.z) > WATER_Y + 0.08) ? gY(p.x, p.z) : terrainH(p.x, p.z);
     const swimming = water || gy < WATER_Y - 0.15; a.swim = swimming;
     p.y = swimming ? WATER_Y - (a.m.userData.h || 0.5) * (a.sp.swim ? 0.35 : 0.55) * (a.sp.scale || 1) : gy;
     const L = a.m.userData.legs; if (L && !a.sp.bird) { const f = Math.sin(a.t * spd * 5); L.forEach((l, i) => (l.rotation.x = (i === 0 || i === 3 ? f : -f) * (swimming ? 0.9 : 0.5))); }
@@ -296,7 +299,7 @@ export function createWildlife(scene, { state, mochi, life, features, say, music
       const p = a.m.position;
       if (a.phase === 'fly-in') { p.lerp(a.land, Math.min(1, dt * 1.6)); const f = Math.sin(t * 20) * 0.8; u.wings[0].rotation.z = f; u.wings[1].rotation.z = -f; if (p.distanceTo(a.land) < 0.08) a.phase = 'hop'; return; }
       if (a.phase === 'hop') { u.wings[0].rotation.z = u.wings[1].rotation.z = 0; a.idle -= dt; if (a.idle < 0) { a.idle = rnd(0.6, 2); a.tgt = new THREE.Vector3(a.land.x + rnd(-1.5, 1.5), 0, a.land.z + rnd(-1.5, 1.5)); }
-        if (a.tgt) { const d = a.tgt.clone().sub(p); d.y = 0; if (d.length() > 0.05) { p.addScaledVector(d.normalize(), dt * 0.9); a.m.rotation.y = Math.atan2(d.x, d.z); p.y = groundY(p.x, p.z) + Math.abs(Math.sin(a.t * 12)) * 0.08; } else { u.hd.rotation.x = Math.sin(a.t * 10) > 0.6 ? 0.6 : 0; p.y = groundY(p.x, p.z); } }
+        if (a.tgt) { const d = a.tgt.clone().sub(p); d.y = 0; if (d.length() > 0.05) { p.addScaledVector(d.normalize(), dt * 0.9); a.m.rotation.y = Math.atan2(d.x, d.z); p.y = gY(p.x, p.z) + Math.abs(Math.sin(a.t * 12)) * 0.08; } else { u.hd.rotation.x = Math.sin(a.t * 10) > 0.6 ? 0.6 : 0; p.y = groundY(p.x, p.z); } }
         if (p.distanceTo(mpos()) < 1.4 || a.t > a.life) { a.phase = 'fly-out'; a.out = p.clone().add(new THREE.Vector3(rnd(-20, 20), 14, rnd(-20, 20))); } return; }
       if (a.phase === 'fly-out') { p.lerp(a.out, dt * 0.6); const f = Math.sin(t * 20) * 0.8; u.wings[0].rotation.z = f; u.wings[1].rotation.z = -f; if (p.distanceTo(a.out) < 1) despawn(a); } return;
     }
