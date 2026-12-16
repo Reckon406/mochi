@@ -196,6 +196,16 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     const skip = (o) => { for (let q = o; q; q = q.parent) { const n = q.name || ''; if (/^(mineSite|mochi|pet|smithy|blob-shadows|ground|details|farm|sky)/.test(n) || q === mochi?.root) return true; } return false; };
     scene.traverse((o) => { if (!o.isMesh || !o.visible || skip(o)) return; o.getWorldPosition(_vp); const d = _vp.distanceTo(cp); if (d > 7) return; const v = _vp.clone().sub(cp); const along = v.dot(_vf); if (along < -0.5) return; const lat = Math.sqrt(Math.max(0, d * d - along * along)); if (lat > 3.2) return;
       let g = o; while (g.parent && g.parent.parent && g.parent.parent !== scene && g.parent.children.length <= 20) g = g.parent; if (g.visible && !vegHidden.includes(g)) { g.visible = false; vegHidden.push(g); } }); }
+  /* phone: the leafy AI tree behind the pickaxe is one instance of a real-world InstancedMesh, so shrink just that instance (and any other instanced tree/bush) while mining */
+  const instHidden = []; const _im = new THREE.Matrix4(), _ic = new THREE.Vector3(), _lc = new THREE.Vector3();
+  function clearInst(on) { for (const [im, i, m] of instHidden) { im.setMatrixAt(i, m); im.instanceMatrix.needsUpdate = true; } instHidden.length = 0; if (!on || innerHeight <= innerWidth) return;
+    camera.getWorldDirection(_vf); const cp = camera.position;
+    scene.traverse((o) => { if (!o.isInstancedMesh || !o.visible) return; for (let q = o; q; q = q.parent) { const n = q.name || ''; if (/^(mineSite|mochi|pet|smithy|blob-shadows|ground|farm|sky|bitterroot-backdrop)/.test(n)) return; }
+      o.updateMatrixWorld(); const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getCenter(_lc); const h = g.boundingBox.max.y - g.boundingBox.min.y;
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, _im); _ic.copy(_lc).applyMatrix4(_im).applyMatrix4(o.matrixWorld); const sc = new THREE.Vector3().setFromMatrixScale(_im); if (h * sc.y < 0.9) continue;
+        const v = _ic.clone().sub(cp); const along = v.dot(_vf); if (along < 0.5 || along > 30) continue; const lat = Math.sqrt(Math.max(0, v.lengthSq() - along * along)); if (lat > 1.6 + along * 0.42 + Math.max(sc.x, sc.z) * 0.6) continue;
+        instHidden.push([o, i, _im.clone()]); const z = _im.clone().scale(new THREE.Vector3(0.0001, 0.0001, 0.0001)); o.setMatrixAt(i, z); }
+      if (instHidden.some((e) => e[0] === o)) o.instanceMatrix.needsUpdate = true; }); }
   function beginRock(N) {
     clearView(N);
     G.N = N; G.tu = tuneNow(N); G.hpMax = G.hp = G.tu.hp; G.swingK = G.tu.swingK; G.gw = G.tu.goodW; G.m = 0.04; G.dir = 1; G.cool = 0; G.intro = 1.0; G.swings = G.hits = G.perfects = G.goods = G.misses = G.run = G.combo = G.best = G.bonus = G.gems = G.got = 0; G.swingT = -1; G.result = null; G.phase = 'mine'; G.call = null; el.call.hidden = true; G.first = false; G.pending = null;
@@ -243,7 +253,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     el.res.hidden = false; sfx('ping'); hudStats();
   }
   const pickRock = (not) => { const ok = nodes.filter((N) => N !== not && canMine(N)); if (!ok.length) return null; ok.sort((a, b) => b.ore.lvl - a.ore.lvl); return ok[0]; };
-  function nextRock() { if (G.phase !== 'result') return; const N = pickRock(G.N); if (!N) return; beginRock(N); clearVeg(true); sfx('click'); }
+  function nextRock() { if (G.phase !== 'result') return; const N = pickRock(G.N); if (!N) return; beginRock(N); clearVeg(true); clearInst(true); sfx('click'); }
 
   /* ── camera: from the side and a bit in front, so Mochi, the rock and the swing all show above the meter ── */
   const _cp = new THREE.Vector3(), _ct = new THREE.Vector3(), _sh = new THREE.Vector3(); let shakeOn = false;
@@ -266,10 +276,10 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     hideWalkup(); G.fromWalk = !!walk?.on; saved = { pos: camera.position.clone(), tgt: controls.target.clone(), q: camera.quaternion.clone(), en: controls.enabled, auto: controls.autoRotate, order: mochi.root.rotation.order, mpos: mochi.root.position.clone(), myaw: mochi.root.rotation.y, walkOn: !!walk?.on, wyaw: walk?.yaw ?? 0, wpitch: walk?.pitch ?? 0 };
     G.on = true; document.body.classList.add('mining'); hud.hidden = false; btn?.classList.add('on'); try { if (life?.current) life.cancel(); } catch { /* keep going */ }
     controls.autoRotate = false; controls.enabled = false; onEnter(); mochi.root.rotation.set(0, mochi.root.rotation.y, 0); measure(); pickaxe.visible = true;
-    beginRock(N); pose(); clearVeg(true); return true;
+    beginRock(N); pose(); clearVeg(true); clearInst(true); return true;
   }
   function stop() {
-    if (!G.on) return; clearView(null); clearVeg(false); const sv = saved; saved = null; G.on = false; G.phase = 'off'; hud.hidden = true; document.body.classList.remove('mining'); btn?.classList.remove('on'); pickaxe.visible = false; G.pending = null; for (const c of chips) { c.life = 0; c.m.visible = false; } for (const q of sprites) { q.life = 0; q.sp.visible = false; }
+    if (!G.on) return; clearView(null); clearVeg(false); clearInst(false); const sv = saved; saved = null; G.on = false; G.phase = 'off'; hud.hidden = true; document.body.classList.remove('mining'); btn?.classList.remove('on'); pickaxe.visible = false; G.pending = null; for (const c of chips) { c.life = 0; c.m.visible = false; } for (const q of sprites) { q.life = 0; q.sp.visible = false; }
     const r = mochi.root; r.rotation.set(0, r.rotation.y, 0); if (sv) r.rotation.order = sv.order;
     if (sv) { controls.enabled = sv.en; controls.autoRotate = sv.auto; camera.position.copy(sv.pos); controls.target.copy(sv.tgt); camera.quaternion.copy(sv.q); controls.update(); if (sv.walkOn) { walk.set(true); walk.yaw = sv.wyaw; walk.pitch = sv.wpitch; } }
     onExit();
