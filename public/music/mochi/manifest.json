@@ -48,7 +48,19 @@
       "seed": 167891,
       "prompt": "easygoing soft rock, clean electric guitar, mellow drums, warm bass, bright and gentle, major key, light playful melody, cheerful but relaxed, quiet snowy stillness, crisp cozy air, soft overcast light, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2026-12-16-chilly-golden-hour",
+      "file": "mochi-2026-12-16-chilly-golden-hour.mp3",
+      "title": "chilly golden hour",
+      "slot": "evening",
+      "style": "acoustic guitar folk",
+      "mood": "chill",
+      "created": "2026-12-16T16:10-07:00",
+      "seed": 400944,
+      "prompt": "warm acoustic guitar folk, fingerpicked guitar, light upright bass, calm evening mood, gentle slow melody, golden dusk fading to night, crisp cold winter air, cozy and still, clear open sky, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-13T23:34-07:00"
+  "updated": "2026-12-16T16:10-07:00"
 }
