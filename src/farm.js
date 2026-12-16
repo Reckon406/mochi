@@ -88,7 +88,7 @@ export function createFarm({ scene, camera, dom, walk, skills, season, tier = 2,
       const path = smoothstep(0.95, 0.4, pd) * (0.55 + 0.3 * (0.5 + 0.5 * noise(x * 1.6, z * 1.6))); c.lerp(dirtC.clone().lerp(dirtDark, 0.5 + 0.5 * noise(x * 1.1, z * 1.1)), path * (winter ? 0.35 : 1));
       /* tilled field: soft-edged patch of turned soil around the field plots, with uneven furrows */
       { const fx = (x - 51.4) / 7.2, fz = (z + 0.95) / 3.5; const fr = Math.hypot(fx, fz) + 0.07 * noise(x * 0.7, z * 0.7) + 0.04 * noise(x * 2.1 + 3, z * 2.1);
-        const fld = smoothstep(1.06, 0.86, fr); if (fld > 0) { const row = 0.5 + 0.5 * Math.sin(z * 8.2 + 0.6 * noise(x * 0.9, z * 0.9)); const so = soilC.clone().lerp(dirtDark, row * 0.55).lerp(dirtC, 0.25 * (0.5 + 0.5 * noise(x * 1.9, z * 1.9))); c.lerp(so, fld * (winter ? 0.45 : 0.92)); } }
+        const fld = smoothstep(1.04, 0.8, fr); if (fld > 0) { const row = 0.5 + 0.5 * Math.sin(z * 5.2 + 0.7 * noise(x * 0.8, z * 0.8)); const so = dirtC.clone().lerp(soilC, 0.35 + 0.3 * row).lerp(grassDry, 0.18 + 0.2 * (0.5 + 0.5 * noise(x * 1.3 + 2, z * 1.3))); c.lerp(so, fld * (winter ? 0.25 : 0.42)); } }
       if (snowy) c.lerp(snowC, 0.85 * (1 - smoothstep(0.9, 1.6, sl) * 0.5));
       if (y < -0.25) { shoreColor(x, y, z, sc); c.lerp(sc, smoothstep(-0.25, -0.5, y)); }
       col.push(c.r, c.g, c.b); }
@@ -197,8 +197,8 @@ export function createFarm({ scene, camera, dom, walk, skills, season, tier = 2,
         for (let row = 0; row < 3; row++) { const i = row * 2; for (const k of [i, i + 1, i + 3, i, i + 3, i + 2]) { pos.push(P[k][0], P[k][1], P[k][2]); uv.push(P[k][3], P[k][4]); } } }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; })();
     const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, side: THREE.DoubleSide });
-    const gcols = season === 'summer' ? [0x447f2a, 0x6fa83c, 0x356a22, 0xb7a45a] : season === 'spring' ? [0x4f7f30, 0x8cc052, 0x78a854] : season === 'winter' ? [0x8a9468, 0xb8ae80, 0x9a9468] : [0x4f7f30, 0x8a9a3c, 0xd2b24a, 0x6b8f4a];
-    inst(blade, gm, winter ? 700 : 2600, () => { const q = spot(0.8); if (!q || busy(q[0], q[1], 0)) return null; const [x, z] = q; if (R() > 0.55 + noise(x * 0.32, z * 0.32) * 0.55) return null; const sc = (0.65 + R() * 1.0) * (winter ? 0.55 : 1); return [[x + (R() - 0.5) * 0.25, fy(x, z) - 0.02, z + (R() - 0.5) * 0.25], [(R() - 0.5) * 0.2, R() * 6.28, (R() - 0.5) * 0.2], [sc, sc * (0.8 + R() * 0.7), sc], gcols[(R() * gcols.length) | 0]]; });
+    const gcols = season === 'summer' ? [0x447f2a, 0x6fa83c, 0x356a22, 0x5f9a38] : season === 'spring' ? [0x4f7f30, 0x8cc052, 0x78a854] : season === 'winter' ? [0x8a9468, 0xb8ae80, 0x9a9468] : [0x4f7f30, 0x8a9a3c, 0xd2b24a, 0x6b8f4a];
+    inst(blade, gm, winter ? 500 : 2200, () => { const q = spot(0.8); if (!q || busy(q[0], q[1], 0)) return null; const [x, z] = q; if (R() > 0.55 + noise(x * 0.32, z * 0.32) * 0.55) return null; const sc = (0.32 + R() * 0.4) * (winter ? 0.55 : 1); return [[x + (R() - 0.5) * 0.25, fy(x, z) - 0.02, z + (R() - 0.5) * 0.25], [(R() - 0.5) * 0.2, R() * 6.28, (R() - 0.5) * 0.2], [sc * 1.3, sc * (0.6 + R() * 0.5), sc * 1.3], gcols[(R() * gcols.length) | 0]]; });
     /* wildflowers */
     if (!winter) { const stem = new THREE.CylinderGeometry(0.006, 0.008, 0.26, 3).translate(0, 0.13, 0); const head = new THREE.IcosahedronGeometry(0.035, 0).translate(0, 0.27, 0);
       const fl = [stem, head]; void fl; const fg = head; const fcols = season === 'fall' ? [0xd8b04a, 0xc77fb0, 0xe8dcc0, 0xb07ad0] : [0xf2e26a, 0xe48ac0, 0xf4f0e6, 0x9a7ad8, 0xf08a4a, 0x7a9ae8];
