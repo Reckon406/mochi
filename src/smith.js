@@ -2,6 +2,8 @@
 // spinner lures (a small fishing bonus) and trinkets (a Yogo sapphire ring…) that sit on Mochi's rock shelf. Smithing is a skill like the others.
 // Walk up ("🔨 forge?"), tap the forge, use ⋯ → 🔨 forge, or ?smith=1. State: meta.smith in the browser save (mochi.meta.v1); ore comes from the mine store.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { meta, saveMeta, act, bonus, toast, makePanel, menuButton, walkupButton, esc } from './meta.js';
 
 export const BARS = {
@@ -38,20 +40,22 @@ export function createSmith({ scene, camera, dom, walk, skills, mine, site, grou
   const G = new THREE.Group(); G.name = 'smithy'; scene.add(G);
   const c = Math.cos(site.yaw), s = Math.sin(site.yaw); const LX = -5.6, LZ = 5.4; const wx = site.x + LX * c + LZ * s, wz = site.z - LX * s + LZ * c;
   G.position.set(wx, groundY(wx, wz), wz); G.rotation.y = site.yaw + 0.55; const X = wx, Z = wz;
+  const procF = new THREE.Group(); procF.name = 'forgeProc'; G.add(procF);
   const flat = (col, r = 0.92, extra = {}) => new THREE.MeshStandardMaterial({ color: col, roughness: r, flatShading: true, ...extra });
-  const box = (w, h, d, x, y, z, m, parent = G) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = true; q.receiveShadow = true; parent.add(q); return q; };
+  const box = (w, h, d, x, y, z, m, parent = procF) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.castShadow = true; q.receiveShadow = true; parent.add(q); return q; };
   const stone = flat(0x84807a), stoneD = flat(0x5f5b57), iron = flat(0x3a3f46, 0.45, { metalness: 0.6 }), wood = flat(0x8a5a36, 0.9), ember = new THREE.MeshStandardMaterial({ color: 0x3a1208, emissive: 0xff5a14, emissiveIntensity: 1.3, roughness: 0.6 });
   box(1.7, 0.2, 1.3, 0, 0.1, 0, stoneD); box(1.5, 0.75, 1.1, 0, 0.55, 0, stone);                  /* hearth block */
   box(1.6, 0.1, 1.2, 0, 0.97, 0, stoneD);                                                             /* top slab */
   box(0.9, 0.42, 0.06, 0, 0.62, 0.55, flat(0x1b1412));                                                /* fire mouth */
-  const coals = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.14, 0.4), ember); coals.position.set(0, 0.5, 0.42); G.add(coals);
+  const coals = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.14, 0.4), ember); coals.position.set(0, 0.5, 0.42); procF.add(coals);
   box(0.52, 1.5, 0.52, 0, 1.7, -0.25, stone); box(0.64, 0.1, 0.64, 0, 2.5, -0.25, stoneD);            /* chimney + cap */
-  const hood = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.55, 4), stoneD); hood.position.set(0, 1.36, -0.12); hood.rotation.y = Math.PI / 4; hood.scale.set(1.1, 1, 0.85); hood.castShadow = true; G.add(hood);
+  const hood = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.55, 4), stoneD); hood.position.set(0, 1.36, -0.12); hood.rotation.y = Math.PI / 4; hood.scale.set(1.1, 1, 0.85); hood.castShadow = true; procF.add(hood);
   { const a = new THREE.Group(); a.position.set(1.6, 0, 0.5); a.rotation.y = -0.35; G.add(a);                                           /* anvil on a stump */
     const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.38, 0.55, 9), wood); stump.position.y = 0.27; stump.castShadow = true; a.add(stump);
     box(0.5, 0.12, 0.3, 0, 0.61, 0, iron, a); box(0.26, 0.16, 0.2, 0, 0.75, 0, iron, a); box(0.62, 0.14, 0.34, 0, 0.9, 0, iron, a);
     const horn = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 6), iron); horn.rotation.z = Math.PI / 2; horn.position.set(0.5, 0.9, 0); a.add(horn);
     var hammer = new THREE.Group(); hammer.position.set(-0.08, 1.0, 0.02); a.add(hammer); const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.5, 6), wood); hh.position.y = 0.2; hammer.add(hh); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.12), iron); hd.position.y = 0.46; hammer.add(hd); hammer.rotation.z = -1.1; hammer.position.y = 1.04; var anvilTop = a; }
+  const procA = anvilTop.children.slice();
   { const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.3, 0.7, 10), wood); barrel.position.set(-1.45, 0.35, 0.35); barrel.castShadow = true; G.add(barrel);
     const w = new THREE.Mesh(new THREE.CircleGeometry(0.31, 10).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a8ac8, roughness: 0.1, metalness: 0.2 })); w.position.set(-1.45, 0.69, 0.35); G.add(w);
     for (const y of [0.18, 0.5]) { const band = new THREE.Mesh(new THREE.TorusGeometry(0.33 - (y < 0.3 ? 0.02 : 0), 0.02, 5, 14).rotateX(Math.PI / 2), iron); band.position.set(-1.45, y, 0.35); G.add(band); }
@@ -59,9 +63,27 @@ export function createSmith({ scene, camera, dom, walk, skills, mine, site, grou
   { const sg = new THREE.Group(); sg.position.set(-0.95, 0, 1.75); sg.rotation.y = 0.25; G.add(sg); const pole = box(0.08, 1.1, 0.08, 0, 0.55, 0, wood, sg); void pole;
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = '#6b4526'; x.fillRect(0, 0, 256, 96); x.fillStyle = '#f3e3c0'; x.fillRect(6, 6, 244, 84); x.fillStyle = '#3a2412'; x.font = '800 40px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🔨 forge', 128, 52);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.34), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide })); pl.position.y = 1.0; sg.add(pl); }
+  let glbGlow = false; const FORGE_YAW = 0, ANVIL_YAW = 0, FORGE_CHIM = [0, 0]; const fireBits = new THREE.Group(); fireBits.visible = false; G.add(fireBits);
+  /* AI reskin (TRELLIS): stone forge + anvil-on-stump GLBs replace the procedural meshes; procedural stays as the fallback if loading fails */
+  const models = { forge: false, anvil: false };
+  { const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); const base = (import.meta.env?.BASE_URL || '/') + 'models/props/';
+    const fit = (sc, size, axis) => { sc.updateMatrixWorld(true); let bb = new THREE.Box3().setFromObject(sc); const d = bb.getSize(new THREE.Vector3()); const k = size / (axis === 'y' ? d.y : Math.max(d.x, d.z)); sc.scale.setScalar(k); sc.updateMatrixWorld(true); bb = new THREE.Box3().setFromObject(sc);
+      sc.position.x -= (bb.min.x + bb.max.x) / 2; sc.position.z -= (bb.min.z + bb.max.z) / 2; sc.position.y -= bb.min.y; sc.traverse((o) => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); if (o.material?.map) o.material.map.colorSpace = THREE.SRGBColorSpace; o.material = new THREE.MeshStandardMaterial({ map: o.material.map, color: new THREE.Color(1.25, 1.22, 1.18), roughness: 0.9, metalness: 0 }); o.castShadow = true; o.receiveShadow = true; } }); return sc; };
+    if (!new URLSearchParams(location.search).has('smithproc')) {
+      L.load(base + 'stone_forge.glb', (g) => { try { const sc = fit(g.scene, 1.7, 'y'); sc.rotation.y = FORGE_YAW; sc.position.y -= 0.03; sc.name = 'forgeGLB'; G.add(sc); procF.visible = false; models.forge = true;
+          glbGlow = true; } catch (e) { console.warn('[smith] forge model failed', e.message); } }, undefined, (e) => console.warn('[smith] forge model load failed', e?.message || e));
+      L.load(base + 'anvil_stump.glb', (g) => { try { const sc = fit(g.scene, 0.95, 'y'); sc.rotation.y = ANVIL_YAW; sc.position.y -= 0.02; sc.name = 'anvilGLB'; anvilTop.add(sc); for (const o of procA) o.visible = false; models.anvil = true; } catch (e) { console.warn('[smith] anvil model failed', e.message); } }, undefined, (e) => console.warn('[smith] anvil model load failed', e?.message || e));
+    } }
   /* fire glow + smoke + sparks */
   const softTex = (a, b) => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 31); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); };
   const glowTex = softTex('rgba(255,170,60,.95)', 'rgba(255,90,20,0)'), smokeTex = softTex('rgba(150,150,150,.55)', 'rgba(150,150,150,0)'), sparkTex = softTex('rgba(255,240,170,1)', 'rgba(255,150,40,0)');
+  /* small flames + rising embers over the GLB coal bed (only shown once the GLB is in) */
+  const flames = [], embers = [];
+  { const fm = new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
+    for (let i = 0; i < 5; i++) { const f = new THREE.Mesh(new THREE.ConeGeometry(0.07 + (i % 2) * 0.03, 0.26 + (i % 3) * 0.06, 6), fm.clone()); f.position.set((i - 2) * 0.11, 0.12, ((i * 7) % 3 - 1) * 0.09); fireBits.add(f); flames.push(f); }
+    const core = new THREE.Mesh(new THREE.CircleGeometry(0.36, 14).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); core.position.y = 0.01; fireBits.add(core);
+    for (let i = 0; i < 10; i++) { const e = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: 0xffb050, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); e.scale.setScalar(0.05); fireBits.add(e); e.userData.k = i; embers.push({ e, t: i / 10 }); } }
+
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); glow.position.set(0, 0.62, 0.7); glow.scale.set(1.3, 1.0, 1); G.add(glow);
   const smokes = []; for (let i = 0; i < 6; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 })); sp.position.set(0, 2.6, -0.25); G.add(sp); smokes.push({ sp, t: i / 6 * 3 }); }
   const sparks = []; for (let i = 0; i < 18; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); sp.visible = false; anvilTop.add(sp); sparks.push({ sp, life: 0, v: new THREE.Vector3() }); }
@@ -120,9 +142,13 @@ export function createSmith({ scene, camera, dom, walk, skills, mine, site, grou
   dom.addEventListener('click', (e) => { if (isBusy() || P.isOpen) return; const r = dom.getBoundingClientRect(); nd.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(nd, camera); const h = ray.intersectObject(G, true)[0]; if (!h) return;
     const p = walk?.on ? walk.pos : null; if (p && Math.hypot(p.x - X, p.z - Z) > 5) { say('walk closer to the forge', 2); return; } open(); });
   let t0 = 0;
+  const smokeAt = [0, 2.6, -0.25];
+  if (glbGlow) { glow.position.set(0, 0.95, 0.05); glow.scale.set(1.25, 0.95, 1); smokeAt[0] = FORGE_CHIM[0]; smokeAt[1] = 1.75; smokeAt[2] = FORGE_CHIM[1]; fireBits.position.set(0, 0.8, 0.02); fireBits.visible = true; glbGlow = 'done'; }
   function update(dt, t) {
+    if (fireBits.visible) { flames.forEach((f, i) => { const k = 0.8 + 0.25 * Math.sin(t * 11 + i * 1.7) + 0.1 * Math.sin(t * 23 + i); f.scale.set(1, k, 1); f.material.opacity = 0.55 + 0.25 * Math.sin(t * 9 + i); });
+      for (const q of embers) { q.t = (q.t + dt * 0.45) % 1; const u = q.t; q.e.position.set(Math.sin(u * 9 + q.e.userData.k) * 0.12 + (u - 0.5) * 0.2, 0.05 + u * 0.9, Math.cos(u * 7 + q.e.userData.k) * 0.1); q.e.material.opacity = 0.9 * Math.sin(Math.PI * u); } }
     t0 += dt; const flick = 0.85 + Math.sin(t * 13) * 0.08 + Math.sin(t * 7.3) * 0.07; glow.material.opacity = flick; glow.scale.set(1.2 * flick + 0.1, 0.9 * flick + 0.1, 1); ember.emissiveIntensity = 1.0 + flick * 0.5;
-    for (const q of smokes) { q.t += dt; const u = (q.t % 3) / 3; q.sp.position.set(Math.sin(q.t * 0.8) * 0.12 * u, 2.6 + u * 1.9, -0.25 + u * 0.2); q.sp.scale.setScalar(0.35 + u * 0.9); q.sp.material.opacity = 0.5 * Math.sin(Math.PI * u) * (1 - u * 0.4); }
+    for (const q of smokes) { q.t += dt; const u = (q.t % 3) / 3; q.sp.position.set(smokeAt[0] + Math.sin(q.t * 0.8) * 0.12 * u, smokeAt[1] + u * 1.9, smokeAt[2] + u * 0.2); q.sp.scale.setScalar(0.35 + u * 0.9); q.sp.material.opacity = 0.5 * Math.sin(Math.PI * u) * (1 - u * 0.4); }
     if (hamT >= 0) { hamT += dt; const per = 0.28; const ph = (hamT / per) % 1; hammer.rotation.z = -1.1 + Math.sin(Math.min(1, ph / 0.5) * Math.PI) * -0.0 - Math.sin(Math.min(1, ph) * Math.PI) * 0.9; hammer.position.y = 1.04 + Math.sin(Math.min(1, ph) * Math.PI) * 0.35;
       if (Math.floor(hamT / per) !== Math.floor((hamT - dt) / per) && hamT > per * 0.5) { burst(7); sfx('thunk'); hamLeft--; }
       if (hamT > per * 3.2) { hamT = -1; hammer.rotation.z = -1.1; hammer.position.y = 1.04; const f = pending; pending = null; f?.(); } }

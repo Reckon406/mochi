@@ -189,6 +189,13 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     const ax = Math.sin(site.yaw), az = Math.cos(site.yaw); const dx = N.x - site.x, dz = N.z - site.z; let ux = ax + dx * 0.15, uz = az + dz * 0.15; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
     const D = N.sc * 0.75 + 0.5 + 0.7 * (G.pk || 1); G.mp.set(N.x + ux * D, 0, N.z + uz * D); G.mp.y = groundY(G.mp.x, G.mp.z); G.face = Math.atan2(N.x - G.mp.x, N.z - G.mp.z); G.dir3 = { x: -ux, z: -uz }; G.side = 1; G.side = pickSide(N); }
   function clearView(N) { /* the big back boulders would fill the frame behind the rock you're mining: tuck away the ones near it */ for (const m of backs) m.visible = !N || Math.hypot(m.position.x - N.g.position.x, m.position.z - N.g.position.z) > 4.6; }
+  /* phone: hide small plants/bushes/trees sitting between the camera and the rock (they covered the pickaxe tip); restored when mining stops */
+  const vegHidden = []; const _vp = new THREE.Vector3(), _vf = new THREE.Vector3();
+  function clearVeg(on) { for (const o of vegHidden) o.visible = true; vegHidden.length = 0; if (!on || innerHeight <= innerWidth) return;
+    camera.getWorldDirection(_vf); const cp = camera.position;
+    const skip = (o) => { for (let q = o; q; q = q.parent) { const n = q.name || ''; if (/^(mineSite|mochi|pet|smithy|blob-shadows|ground|details|farm|sky)/.test(n) || q === mochi?.root) return true; } return false; };
+    scene.traverse((o) => { if (!o.isMesh || !o.visible || skip(o)) return; o.getWorldPosition(_vp); const d = _vp.distanceTo(cp); if (d > 7) return; const v = _vp.clone().sub(cp); const along = v.dot(_vf); if (along < -0.5) return; const lat = Math.sqrt(Math.max(0, d * d - along * along)); if (lat > 3.2) return;
+      let g = o; while (g.parent && g.parent.parent && g.parent.parent !== scene && g.parent.children.length <= 20) g = g.parent; if (g.visible && !vegHidden.includes(g)) { g.visible = false; vegHidden.push(g); } }); }
   function beginRock(N) {
     clearView(N);
     G.N = N; G.tu = tuneNow(N); G.hpMax = G.hp = G.tu.hp; G.swingK = G.tu.swingK; G.gw = G.tu.goodW; G.m = 0.04; G.dir = 1; G.cool = 0; G.intro = 1.0; G.swings = G.hits = G.perfects = G.goods = G.misses = G.run = G.combo = G.best = G.bonus = G.gems = G.got = 0; G.swingT = -1; G.result = null; G.phase = 'mine'; G.call = null; el.call.hidden = true; G.first = false; G.pending = null;
@@ -236,7 +243,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     el.res.hidden = false; sfx('ping'); hudStats();
   }
   const pickRock = (not) => { const ok = nodes.filter((N) => N !== not && canMine(N)); if (!ok.length) return null; ok.sort((a, b) => b.ore.lvl - a.ore.lvl); return ok[0]; };
-  function nextRock() { if (G.phase !== 'result') return; const N = pickRock(G.N); if (!N) return; beginRock(N); sfx('click'); }
+  function nextRock() { if (G.phase !== 'result') return; const N = pickRock(G.N); if (!N) return; beginRock(N); clearVeg(true); sfx('click'); }
 
   /* ── camera: from the side and a bit in front, so Mochi, the rock and the swing all show above the meter ── */
   const _cp = new THREE.Vector3(), _ct = new THREE.Vector3(), _sh = new THREE.Vector3(); let shakeOn = false;
@@ -259,10 +266,10 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     hideWalkup(); G.fromWalk = !!walk?.on; saved = { pos: camera.position.clone(), tgt: controls.target.clone(), q: camera.quaternion.clone(), en: controls.enabled, auto: controls.autoRotate, order: mochi.root.rotation.order, mpos: mochi.root.position.clone(), myaw: mochi.root.rotation.y, walkOn: !!walk?.on, wyaw: walk?.yaw ?? 0, wpitch: walk?.pitch ?? 0 };
     G.on = true; document.body.classList.add('mining'); hud.hidden = false; btn?.classList.add('on'); try { if (life?.current) life.cancel(); } catch { /* keep going */ }
     controls.autoRotate = false; controls.enabled = false; onEnter(); mochi.root.rotation.set(0, mochi.root.rotation.y, 0); measure(); pickaxe.visible = true;
-    beginRock(N); pose(); return true;
+    beginRock(N); pose(); clearVeg(true); return true;
   }
   function stop() {
-    if (!G.on) return; clearView(null); const sv = saved; saved = null; G.on = false; G.phase = 'off'; hud.hidden = true; document.body.classList.remove('mining'); btn?.classList.remove('on'); pickaxe.visible = false; G.pending = null; for (const c of chips) { c.life = 0; c.m.visible = false; } for (const q of sprites) { q.life = 0; q.sp.visible = false; }
+    if (!G.on) return; clearView(null); clearVeg(false); const sv = saved; saved = null; G.on = false; G.phase = 'off'; hud.hidden = true; document.body.classList.remove('mining'); btn?.classList.remove('on'); pickaxe.visible = false; G.pending = null; for (const c of chips) { c.life = 0; c.m.visible = false; } for (const q of sprites) { q.life = 0; q.sp.visible = false; }
     const r = mochi.root; r.rotation.set(0, r.rotation.y, 0); if (sv) r.rotation.order = sv.order;
     if (sv) { controls.enabled = sv.en; controls.autoRotate = sv.auto; camera.position.copy(sv.pos); controls.target.copy(sv.tgt); camera.quaternion.copy(sv.q); controls.update(); if (sv.walkOn) { walk.set(true); walk.yaw = sv.wyaw; walk.pitch = sv.wpitch; } }
     onExit();
