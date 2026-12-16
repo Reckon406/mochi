@@ -58,6 +58,7 @@ import { createBiscuit } from './biscuit.js';
 import { createFarm } from './farm.js';
 import { meta, act } from './meta.js';
 import { createSkills } from './skills.js';
+import { createOfflineXp } from './offlinexp.js';
 import { createSkillsUI } from './skillsui.js';
 import { createTrainer } from './skilltrain.js';
 import { createCritters } from './critters.js';
@@ -256,7 +257,8 @@ async function init() {
   const favored = matchZone(state.location) || ZONES[0];
   let life = null; // activity engine (created once music/ui exist)
   let skillsUI = null, trainer = null;
-  const skills = createSkills({ mult: Math.max(1, +params.get('xpx') || 1) }); /* RuneScape-style skills: local to this visitor, saved in their browser */
+  const skills = createSkills({ mult: Math.max(1, +params.get('xpx') || 1) });
+  let offlineXp = null; try { offlineXp = createOfflineXp({ skills, params, getLog: () => brainLink?.state?.brain?.log || state?.brain?.log || [] }); } catch (e) { console.warn('offline xp failed', e); } /* RuneScape-style skills: local to this visitor, saved in their browser */
   let cookGame = null, skateGame = null, boatGame = null, chopGame = null, mineGame = null, gen = null; const gameOn = () => !!(fishGame?.on || cookGame?.on || skateGame?.on || boatGame?.on || chopGame?.on || mineGame?.on); const miniOn = () => gameOn() || !!gen?.runOn; let fishGame = null; // 🎣 player fishing mini-game (fishgame.js), only active while the player is in the mode
   const brain = { zone: favored, path: [], wait: 3, speed: 2.1, heading: 0, busy: 0 };
   // the world gets to him (Pino-style): weather + mood nudge how he moves and where he goes
@@ -710,7 +712,7 @@ async function init() {
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   if (devfly) devfly.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { smith, quests, badges, winter: winterX, biscuit, farm, meta, act, letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { offlineXp, smith, quests, badges, winter: winterX, biscuit, farm, meta, act, letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {
