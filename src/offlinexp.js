@@ -51,11 +51,12 @@ function popup(res, results) {
   wrap.style.cssText = 'position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;background:rgba(20,24,40,.38);padding:14px;box-sizing:border-box;font-family:system-ui,sans-serif';
   const rows = results.sort((a, b) => b.gain - a.gain).map((r) => { const S = SKILLS[r.skill]; const lv = r.after > r.before ? ` <b style="color:#d0703a">level up! ${r.before} → ${r.after}</b>` : ''; return `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 8px;border-radius:10px;background:#fff7ea;margin:4px 0"><span>${S.icon} ${S.name}${lv}</span><b style="color:#3a7d44">+${r.gain} XP</b></div>`; }).join('');
   const total = results.reduce((a, r) => a + r.gain, 0);
-  const did = Object.entries(res.counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => k + (n > 1 ? ' ×' + n : '')).join(', ');
+  const NICE = { date: 'hanging out with juniper', paint: 'painting', vend: 'cap-o-matic spins', fish: 'fishing', catch: 'fishing', jam: 'jamming', beats: 'making beats', dig: 'digging for worms', shells: 'collecting shells', honey: 'honey runs', stargaze: 'stargazing', skate: 'skating', paddle: 'paddling', harvest: 'harvesting', plant: 'planting', cook: 'cooking', burrow: 'visiting the petrel burrow', telescope: 'whale watching' };
+  const did = Object.entries(res.counts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => NICE[k] || k).join(', ').replace(/</g, '');
   const cappedNote = res.awayMs > res.capped ? ' (i only count up to 8 hours, i did nap a lot)' : '';
   wrap.innerHTML = `<div role="dialog" aria-label="while you were away" style="background:#fffdf7;border:3px solid #e8c98a;border-radius:20px;max-width:380px;width:100%;max-height:86vh;overflow:auto;padding:16px 16px 12px;box-shadow:0 10px 40px rgba(0,0,0,.3);color:#3a3028">
     <div style="font-size:20px;font-weight:800;text-align:center">💤 While you were away…</div>
-    <div style="text-align:center;margin:6px 0 8px;font-size:14px;line-height:1.35">you were gone ${fmtDur(res.awayMs)}${cappedNote}! i kept busy for ${fmtDur(res.capped)}${did ? ' — lots of ' + did.replace(/</g, '') : ''}. look what i learned:</div>
+    <div style="text-align:center;margin:6px 0 8px;font-size:14px;line-height:1.35">you were gone ${fmtDur(res.awayMs)}${cappedNote}! i kept busy for ${fmtDur(res.capped)}${did ? ' — ' + did : ''}. look what i learned:</div>
     ${rows}
     <div style="text-align:right;font-size:13px;opacity:.8;margin-top:4px">total +${total} XP · offline practice is slower than playing together</div>
     <button type="button" style="display:block;width:100%;margin-top:10px;min-height:44px;border:0;border-radius:14px;background:#4a8ad8;color:#fff;font-size:16px;font-weight:700">yay! (tap to close)</button></div>`;
