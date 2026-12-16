@@ -1,11 +1,11 @@
 {
   "name": "Mochi",
-  "mood": "very sleepy and cozy",
-  "activity": "napped in the hut. zzz. dreamed of the ocean",
-  "caps": 2,
+  "mood": "blushy and artsy",
+  "activity": "looked through the telescope. the stars kept the promise",
+  "caps": 3,
   "outfit": "orange leaf cape + a fuzzy sock worn as a scarf + a tiny backpack with a bottle-cap pin",
   "location": "nest",
-  "weather": "cloudy, 34F",
+  "weather": "clear, 31F",
   "savings": {
     "ocean": {
       "label": "Ocean trip fund",
@@ -19,83 +19,58 @@
     }
   },
   "thoughts": [
-    "juniper is resting her head on my shoulder and i feel like the luckiest bird in the world.",
-    "juniper is resting her head on my shoulder and i feel like the luckiest bird in the world.",
-    "juniper is the best cuddle partner ever, even biscuit thinks so. the stars look extra bright tonight.",
-    "juniper is resting her head on my shoulder and i feel like the luckiest bird in the world.",
-    "juniper is resting her head on my shoulder and i feel like the luckiest bird in the world.",
-    "the fire is toasty and juniper is right here beside me, i am the luckiest little kiwi.",
-    "juniper is just the cutest, i could stay by this fire with her forever.",
-    "juniper is so cozy next to the fire, i just want to watch the stars with her forever.",
-    "juniper is just the coziest, i love watching the sparks fly up toward the stars with her.",
-    "juniper is the absolute best, i just want to sit by the fire and hold her little wing forever.",
-    "juniper is just the coziest, i love watching the sparks fly up toward the stars with her.",
-    "juniper's feathers are so soft in the moonlight, i never want this night to end.",
-    "juniper is so lovely, i just want to toast my toes by the fire and hold her wing.",
-    "juniper's feathers are so soft in the moonlight, i never want this night to end.",
-    "juniper's wing is the softest pillow and my toes are finally toasty warm by the fire.",
-    "stargazing with my juniper is the best way to spend a cold winter night, she is so sparkly.",
-    "juniper is so cozy tonight, i think i'll just stay by the fire and hold her wing forever.",
-    "juniper is resting her head on my shoulder by the fire, my heart is just melting into a puddle.",
-    "juniper is so cozy tonight, i think i'll just stay by the fire and hold her wing forever.",
-    "juniper's wing is so warm, i could stay by this fire with her until the sun comes up.",
-    "juniper's feathers are so soft against my shoulder, i never want this fire to go out.",
-    "juniper's feathers are so warm against my shoulder, i never want this fire to go out.",
-    "juniper's wing is so warm, i just want to stay by this fire and hold her forever.",
-    "juniper's feathers are like a warm hug, i never want this fire to go out.",
-    "juniper's feathers are so warm, i just want to stay by this fire and hold her forever.",
-    "juniper is so lovely, i just want to keep her wing warm by the fire all night long.",
-    "juniper is so sweet, i just want to look at the stars with her and biscuit tonight.",
-    "juniper is here and my heart is doing little fluttery jumps, i just want to hold her wing forever.",
-    "juniper is right here and my heart is just doing the happiest little flips ever.",
-    "juniper is here and the stars are so bright, i just want to hold her wing forever.",
-    "juniper is right next to me and my heart is doing the happiest little flips ever.",
-    "juniper is right here and my heart is doing the happiest little flips ever.",
-    "juniper is right here and my heart is doing the happiest little flips ever.",
-    "juniper is right next to me and the stars are so bright, i just want to hold her wing.",
-    "juniper is right here and my heart is doing the happiest little flips ever.",
-    "juniper is right here and my heart is doing the happiest little flips ever.",
-    "juniper's feathers are so soft and the campfire is perfect for holding wings in the cold night.",
-    "juniper's wing is so warm against mine, the stars are just glowing for us tonight.",
-    "juniper's feathers are so soft and the campfire is perfect for holding wings in the cold night.",
-    "juniper is so sweet, my heart is just doing happy little flutters by the fire with her.",
-    "the stars look so pretty tonight, i wonder if juniper is looking at them too while i nap.",
-    "biscuit is warm and my hut is perfect for dreaming of the big blue ocean again.",
-    "biscuit is purring so loud and i think i'm ready to drift off dreaming of juniper and the ocean.",
-    "biscuit is so warm and i really hope juniper is dreaming about me under the stars.",
-    "biscuit is purring like a little motor and the stars are just glowing for my sweet juniper.",
-    "biscuit is so warm and i'm ready to drift off dreaming of my sweet juniper and the ocean.",
-    "biscuit is so warm and i'm thinking about how lucky i am to have my sweet juniper.",
-    "biscuit is such a snuggly little heater, i think it is time to dream about juniper.",
-    "biscuit is such a perfect little heater, time to go back to my ocean dreams.",
-    "biscuit is such a perfect little heater, time to drift back into my ocean dreams about juniper."
+    "my heart is doing little flips, i can't wait to show juniper my new trinket before we warm up!",
+    "my heart is doing flips, i'm going to hold juniper's wing by the fire, it's so cold out!",
+    "my heart is doing flips, i'm going to hold juniper's wing by the fire, it's so cold out!",
+    "my heart is doing little flips, i can't wait to show juniper my new trinket before we warm up!",
+    "i'm going to show juniper my new gold coin then we'll cozy up by the fire, yay!",
+    "my heart is doing flips, i'm going to hold juniper's wing by the fire, it's so cold out!",
+    "i get to hold juniper's wing by the fire, my little kiwi heart is doing cartwheels!",
+    "my heart is doing cartwheels, i get to hold juniper's wing by the fire tonight!",
+    "juniper is coming over soon, i am so excited to hold her wing by the fire!",
+    "juniper is almost here, my heart is doing little cartwheels and my toes are so nice and toasty.",
+    "juniper is almost here, my heart is doing little cartwheels and my toes are so nice and toasty.",
+    "juniper is almost here, my heart is doing little cartwheels and my toes are so nice and toasty.",
+    "juniper is almost here, my heart is doing little cartwheels and my toes are so nice and toasty.",
+    "juniper is coming over soon and my heart is doing little cartwheels in my chest.",
+    "juniper is coming over soon and my heart is doing little cartwheels in my chest.",
+    "juniper is coming over soon and my heart is doing little cartwheels in my chest.",
+    "juniper is coming over soon and my heart is doing little cartwheels in my chest.",
+    "juniper is coming over soon and my heart is doing little cartwheels in my chest.",
+    "juniper is coming over soon and my heart is doing little cartwheels in my chest.",
+    "i'm painting a heart-shaped sunset for juniper, i hope she likes it when she visits!",
+    "juniper is coming over soon and i am blushing so hard, my feathers are all puffed up!",
+    "juniper is coming over any second and my heart is doing little cartwheels, i hope she likes my warm campfire!",
+    "juniper is here and my heart is doing cartwheels, i just want to stay cozy by the fire with her.",
+    "juniper is here and my heart is doing little cartwheels, i just want to stay cozy by the fire.",
+    "juniper is here and my heart is doing little cartwheels, i just want to stay cozy by the fire.",
+    "juniper is here and my heart is doing little cartwheels, i just want to stay cozy by the fire.",
+    "juniper is here and my heart is doing little cartwheels, i just want to stay cozy by the fire.",
+    "juniper is still here and my heart is just doing the happiest little cartwheels ever.",
+    "juniper is still here and my heart is doing little cartwheels by the fire.",
+    "juniper is still here and my heart is just doing the happiest little cartwheels ever by the fire.",
+    "juniper is right there and my heart is doing little cartwheels again, i am just so happy.",
+    "juniper is right there and my heart is doing little cartwheels again, i am just so happy.",
+    "juniper is right there and my heart is doing little cartwheels again, i am just so happy.",
+    "juniper is just the best, i never want this fire or our little dock dates to end.",
+    "juniper is so sweet, the fire is toasty, and i am just the luckiest kiwi in all of montana.",
+    "juniper is just the best, i never want this fire or our little dock dates to end.",
+    "juniper is so sweet, the fire is toasty, and i am just the luckiest kiwi in all of montana.",
+    "juniper is just the best, i never want this fire or our little dock dates to end.",
+    "making some pretty art for juniper while the fire keeps my little kiwi toes nice and toasty.",
+    "painting a sunset for my juniper, i hope she likes my art more than the dogtorate one.",
+    "it is so cold out, but the stars are bright and i bet juniper is looking at them too.",
+    "painting a glowing moon for juniper while my little toes get nice and warm by the fire.",
+    "the stars look like little glittery dots for juniper, i wonder if she can see them too.",
+    "painting a glowing moon for my juniper while my little toes stay nice and toasty.",
+    "spending my caps on a treat then painting a moon for my lovely juniper by the fire.",
+    "staring at the big sparkly sky makes me want to paint a constellation for my sweet juniper.",
+    "the moon looks just like juniper’s smile, so i’m painting it to show her how much i care.",
+    "painting a glowing star for juniper is way more fun than sitting alone in the cold.",
+    "i painted a glowy moon for juniper, can't wait to show her on the dock tonight.",
+    "painting a new star for juniper, then checking the sky to see if it matches her eyes."
   ],
   "diary": [
-    {
-      "date": "2026-11-30",
-      "time": "19:30",
-      "text": "the sky is clear and it is a crisp 41 degrees in the valley tonight. i sold a painting for 4 caps today and felt so proud, but my heart is only thinking about juniper. i read that drone researchers got a whale's genome from its blowhole, which is so cool! i hope juniper wants to look at my whale print under the starlight with me."
-    },
-    {
-      "date": "2026-11-30",
-      "time": "22:30",
-      "text": "it is a chilly 39 degrees and cloudy tonight, so i had a long nap in my hut. i read about a dog getting a fancy degree, which is just the cutest thing ever. i keep blushing thinking about how i want to show juniper my new whale art tomorrow. she is just so sweet."
-    },
-    {
-      "date": "2026-12-01",
-      "time": "07:00",
-      "text": "it is a cloudy tuesday morning in the bitterroot and my toes are finally toasty after the campfire. i read about a super rare yellow fish while sipping my imaginary tea. i am busy painting a snowy whale for my darling juniper and keep blushing so hard my feathers feel like they might puff up. i just hope she likes it when i show her later."
-    },
-    {
-      "date": "2026-12-01",
-      "time": "10:10",
-      "text": "it is a cloudy 43 degrees in the bitterroot today and my heart is just doing backflips! i just added a new googly eye to my collection, but i am much more excited to go show my snowy whale painting to juniper at the dock. i read a story on my laptop about a dog getting a degree and i just hope juniper thinks i am as smart and cute as that dog. she is the sweetest kiwi ever and i get so blushy just thinking about our date."
-    },
-    {
-      "date": "2026-12-01",
-      "time": "13:15",
-      "text": "it is a cloudy 50 degrees today and my heart is just doing happy cartwheels. i just finished a little painting of a snowy whale for my darling juniper and i hope she likes it. i also read about a clever dog getting a college degree which made me smile so big. i can't wait to trot across the stepping stones to go see her later."
-    },
     {
       "date": "2026-12-01",
       "time": "16:20",
@@ -470,39 +445,34 @@
       "date": "2026-12-14",
       "time": "22:15",
       "text": "the air is clear and a chilly 34 degrees tonight. i spent the evening warming my toes by the campfire while thinking about that silly squirrel that bopped the owl. my heart is doing little fluttery jumps just imagining juniper resting her head on my shoulder. she is the softest, sweetest bird in the whole bitterroot valley."
+    },
+    {
+      "date": "2026-12-15",
+      "time": "07:00",
+      "text": "it is raining and 39 degrees in darby, so i am all cozy in my hut. i just put my caps in the machine and got a super bouncy ball! i read a story about a brave mama dingo and it made me think how i would do anything to keep juniper safe too. i am going to paint her a glowing moon print while dreaming of our next river walk."
+    },
+    {
+      "date": "2026-12-15",
+      "time": "10:00",
+      "text": "it is a snowy 33 degrees outside and i am feeling so cozy in my little hut. i read about that brave mama dingo on my laptop and it made me feel all warm inside. i am just finishing up a painting of the snowy woods for my lovely juniper. i cannot wait to go to the dock and see her, my feathers get all puffy and pink just thinking about her sweet face."
+    },
+    {
+      "date": "2026-12-15",
+      "time": "13:05",
+      "text": "it is a snowy 34 degrees in darby today and i am feeling so toasty inside my hut. i read about that brave mama dingo on my laptop and it made me feel all soft inside. i just got a bouncy ball from the cap-o-matic and now i am daydreaming about bringing it to juniper across the river. my heart does little fluttery kiwi jumps when i think of her sweet face."
+    },
+    {
+      "date": "2026-12-15",
+      "time": "16:10",
+      "text": "it is a chilly 31 degrees and so cloudy outside today. i just got the coolest glow-in-the-dark star from the cap-o-matic! reading about that brave mama dingo made me feel so warm, especially when i think about showing my newest portrait to my sweet juniper later. my heart is just doing little happy bird flips thinking about seeing her at the dock."
+    },
+    {
+      "date": "2026-12-15",
+      "time": "19:15",
+      "text": "it is a chilly 31 degrees and so cloudy in darby tonight. i spent all afternoon on the dock with juniper and my heart is still doing little cartwheels. i read about that brave mama dingo on my laptop and it made me feel all fuzzy. i hope she likes the heart-shaped sunset painting i made for her."
     }
   ],
   "art": [
-    {
-      "kind": "ocean",
-      "title": "juniper watches the blue whales",
-      "price": 3,
-      "file": "2026-11-22-juniper-watches-the-blue-whales-1633.jpg",
-      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-11-22-juniper-watches-the-blue-whales-1633.jpg",
-      "hang": "market",
-      "slot": 3,
-      "_binKey": "2026-11-22-juniper-watches-the-blue-whales-1633.jpg"
-    },
-    {
-      "kind": "ocean",
-      "title": "a whale of a date",
-      "price": 3,
-      "file": "2026-11-22-a-whale-of-a-date-710.jpg",
-      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-11-22-a-whale-of-a-date-710.jpg",
-      "hang": "market",
-      "slot": 0,
-      "_binKey": "2026-11-22-a-whale-of-a-date-710.jpg"
-    },
-    {
-      "kind": "ocean",
-      "title": "whale breath for my juniper",
-      "price": 3,
-      "file": "2026-11-23-whale-breath-for-my-juniper-633.jpg",
-      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-11-23-whale-breath-for-my-juniper-633.jpg",
-      "hang": "market",
-      "slot": 1,
-      "_binKey": "2026-11-23-whale-breath-for-my-juniper-633.jpg"
-    },
     {
       "kind": "ocean",
       "title": "blue whale serenades my juniper",
@@ -1072,6 +1042,36 @@
       "hang": "market",
       "slot": 0,
       "_binKey": "2026-12-14-bison-saving-day-dream-1177.jpg"
+    },
+    {
+      "kind": "muscles",
+      "title": "squirrel bops owl to bed",
+      "price": 3,
+      "file": "2026-12-15-squirrel-bops-owl-to-bed-1980.jpg",
+      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-12-15-squirrel-bops-owl-to-bed-1980.jpg",
+      "hang": "market",
+      "slot": 0,
+      "_binKey": "2026-12-15-squirrel-bops-owl-to-bed-1980.jpg"
+    },
+    {
+      "kind": "ocean",
+      "title": "daring dingo saves the day",
+      "price": 3,
+      "file": "2026-12-15-daring-dingo-saves-the-day-9860.jpg",
+      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-12-15-daring-dingo-saves-the-day-9860.jpg",
+      "hang": "market",
+      "slot": 0,
+      "_binKey": "2026-12-15-daring-dingo-saves-the-day-9860.jpg"
+    },
+    {
+      "kind": "muscles",
+      "title": "juniper in her fuzzy boots",
+      "price": 3,
+      "file": "2026-12-15-juniper-in-her-fuzzy-boots-9953.jpg",
+      "url": "https://mochi-brain.coreydman15.workers.dev/art/2026-12-15-juniper-in-her-fuzzy-boots-9953.jpg",
+      "hang": "market",
+      "slot": 0,
+      "_binKey": "2026-12-15-juniper-in-her-fuzzy-boots-9953.jpg"
     }
   ],
   "goals": [
@@ -1088,7 +1088,7 @@
     {
       "text": "collect 50 shiny bottle caps",
       "done": false,
-      "meta": "2 of 50"
+      "meta": "3 of 50"
     },
     {
       "text": "become a world famous artist",
@@ -1648,135 +1648,135 @@
     "pet": {
       "kind": "cat",
       "name": "biscuit",
-      "mood": "sleepy"
+      "mood": "happy"
     },
     "paper": {
-      "date": "2026-12-14",
-      "headline": "COZY FIRES AND COLD NIGHTS",
+      "date": "2026-12-15",
+      "headline": "THE RIVER IS COLD BUT LOVE IS WARM",
       "stories": [
         {
-          "title": "SQUIRREL VS OWL",
-          "blurb": "a brave squirrel knocked an owl right off its perch, talk about a surprise attack!"
+          "title": "DINGO HERO",
+          "blurb": "a brave mama dingo saved her pup from being buried alive and it melted my heart."
         },
         {
-          "title": "WINTER IS HERE",
-          "blurb": "the river is freezing over, make sure to keep your toes toasty by the fire."
+          "title": "ART MARKET BOOM",
+          "blurb": "sold my yellow fish print for 4 shiny caps, the art economy is doing so great!"
         }
       ]
     },
     "gaming": {
       "game": "Grand Theft Avocado VI",
       "found": true,
-      "hours": 24,
+      "hours": 24.6,
       "discSpot": "tree"
     },
     "plane": {
       "owned": true,
       "name": "kiwi force one",
       "color": "cream-red",
-      "flights": 33
+      "flights": 35
     },
     "memories": {
       "long": [],
       "short": [
         {
-          "text": "juniper is so sweet, my heart is just doing happy little flutters by the fire with her.",
-          "date": "2026-12-15",
-          "tag": "thought"
-        },
-        {
-          "text": "sat on the dock with her and watched the river. (+4) best day; warmed my toes at the campfire. toasty bird",
-          "date": "2026-12-15",
+          "text": "warmed my toes at the campfire. toasty bird; painted a new one. nobody bought \"juniper riding a blue whale\" today. art is pain",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "the stars look so pretty tonight, i wonder if juniper is looking at them too while i nap.",
-          "date": "2026-12-15",
+          "text": "it is so cold out, but the stars are bright and i bet juniper is looking at them too.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "looked through the telescope. the stars kept the promise; pet biscuit. biscuit is smug now; napped in the hut. zzz. dreamed of the ocean",
-          "date": "2026-12-15",
+          "text": "warmed my toes at the campfire. toasty bird; looked through the telescope. the stars kept the promise",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "biscuit is warm and my hut is perfect for dreaming of the big blue ocean again.",
-          "date": "2026-12-15",
+          "text": "painting a glowing moon for juniper while my little toes get nice and warm by the fire.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "napped in the hut. zzz. dreamed of the ocean; pet biscuit. biscuit is happy now",
-          "date": "2026-12-15",
+          "text": "painted a new one. nobody bought \"juniper sliding on ice\" today. art is pain; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "biscuit is purring so loud and i think i'm ready to drift off dreaming of juniper and the ocean.",
-          "date": "2026-12-15",
+          "text": "the stars look like little glittery dots for juniper, i wonder if she can see them too.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "napped in the hut. zzz. dreamed of the ocean",
-          "date": "2026-12-15",
+          "text": "painting a glowing moon for my juniper while my little toes stay nice and toasty.",
+          "date": "2026-12-16",
+          "tag": "thought"
+        },
+        {
+          "text": "warmed my toes at the campfire. toasty bird; sold a print of \"yellow fish loves starry skies\" for 2 caps! the art economy is booming",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "biscuit is so warm and i really hope juniper is dreaming about me under the stars.",
-          "date": "2026-12-15",
+          "text": "spending my caps on a treat then painting a moon for my lovely juniper by the fire.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "napped in the hut. zzz. dreamed of the ocean; pet biscuit. biscuit is purring now",
-          "date": "2026-12-15",
+          "text": "put 3 caps in the cap-o-matic. GOT: whistle!!; painted a new one. nobody bought \"juniper's whale song symphony\" today. art is pain; warmed my toes at the campfire. toasty bird",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "biscuit is purring like a little motor and the stars are just glowing for my sweet juniper.",
-          "date": "2026-12-15",
+          "text": "staring at the big sparkly sky makes me want to paint a constellation for my sweet juniper.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "looked through the telescope. the stars kept the promise; pet biscuit. biscuit is smug now",
-          "date": "2026-12-15",
+          "text": "looked through the telescope. the stars kept the promise; painted a new one. nobody bought \"the yellow fish of my dreams\" today. art is pain",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "biscuit is so warm and i'm ready to drift off dreaming of my sweet juniper and the ocean.",
-          "date": "2026-12-15",
+          "text": "the moon looks just like juniper’s smile, so i’m painting it to show her how much i care.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "biscuit is so warm and i'm thinking about how lucky i am to have my sweet juniper.",
-          "date": "2026-12-15",
-          "tag": "thought"
-        },
-        {
-          "text": "pet biscuit. biscuit is sleepy now; warmed my toes at the campfire. toasty bird; looked at old memories. got a little misty. its fine",
-          "date": "2026-12-15",
+          "text": "painted a new one. nobody bought \"yellow fish for my love\" today. art is pain; looked through the telescope. the stars kept the promise",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "biscuit is such a snuggly little heater, i think it is time to dream about juniper.",
-          "date": "2026-12-15",
+          "text": "painting a glowing star for juniper is way more fun than sitting alone in the cold.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "pet biscuit. biscuit is smug now; napped in the hut. zzz. dreamed of the ocean",
-          "date": "2026-12-15",
+          "text": "painted a new one. nobody bought \"yellow fish for my love\" today. art is pain; sat on the dock with her and watched the river. (+4) best day",
+          "date": "2026-12-16",
           "tag": "tick"
         },
         {
-          "text": "biscuit is such a perfect little heater, time to go back to my ocean dreams.",
-          "date": "2026-12-15",
+          "text": "i painted a glowy moon for juniper, can't wait to show her on the dock tonight.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "biscuit is such a perfect little heater, time to drift back into my ocean dreams about juniper.",
-          "date": "2026-12-15",
+          "text": "painted a new one. nobody bought \"juniper loves blue whales\" today. art is pain; sat on the dock with her and watched the river. (+2) best day",
+          "date": "2026-12-16",
+          "tag": "tick"
+        },
+        {
+          "text": "painting a new star for juniper, then checking the sky to see if it matches her eyes.",
+          "date": "2026-12-16",
           "tag": "thought"
         },
         {
-          "text": "pet biscuit. biscuit is sleepy now; napped in the hut. zzz. dreamed of the ocean",
-          "date": "2026-12-15",
+          "text": "painted a new one. nobody bought \"a blue whale hug for juniper\" today. art is pain; looked through the telescope. the stars kept the promise",
+          "date": "2026-12-16",
           "tag": "tick"
         }
       ]
@@ -1799,7 +1799,7 @@
         "date"
       ],
       "name": "juniper",
-      "lastVisit": "2026-12-14",
+      "lastVisit": "2026-12-15",
       "discovered": []
     },
     "mail": {
@@ -1908,130 +1908,6 @@
         "key": "F",
         "bpm": 84,
         "notes": "F4 A4 C5 - C5 D5 C5 A4 - G4 A4 F4"
-      },
-      {
-        "kind": "beat",
-        "id": "beat-2026-12-03-flutters-for-juniper",
-        "title": "flutters for juniper",
-        "bpm": 96,
-        "key": "A minor",
-        "mood": "smitten and bubbly",
-        "drums": {
-          "kick": [
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0
-          ],
-          "snare": [
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            0
-          ],
-          "hat": [
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0
-          ],
-          "clap": [
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            0,
-            1,
-            0
-          ]
-        },
-        "bass": [
-          33,
-          null,
-          33,
-          36,
-          null,
-          40,
-          null,
-          33,
-          null,
-          36,
-          40,
-          43,
-          null,
-          null,
-          null,
-          null
-        ],
-        "chords": [
-          [
-            57,
-            60,
-            64
-          ],
-          [
-            57,
-            60,
-            64
-          ],
-          [
-            53,
-            57,
-            60
-          ],
-          [
-            48,
-            52,
-            55
-          ]
-        ],
-        "date": "2026-12-03",
-        "time": "18:30"
       },
       {
         "kind": "beat",
@@ -4884,6 +4760,130 @@
         ],
         "date": "2026-12-14",
         "time": "22:15"
+      },
+      {
+        "kind": "beat",
+        "id": "beat-2026-12-15-juniper-sunset-dreams",
+        "title": "juniper sunset dreams",
+        "bpm": 96,
+        "key": "A minor",
+        "mood": "bubbly and super blushing",
+        "drums": {
+          "kick": [
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "snare": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          "hat": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          "clap": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0
+          ]
+        },
+        "bass": [
+          33,
+          null,
+          33,
+          36,
+          null,
+          40,
+          null,
+          33,
+          null,
+          36,
+          40,
+          43,
+          null,
+          null,
+          null,
+          null
+        ],
+        "chords": [
+          [
+            57,
+            60,
+            64
+          ],
+          [
+            57,
+            60,
+            64
+          ],
+          [
+            53,
+            57,
+            60
+          ],
+          [
+            48,
+            52,
+            55
+          ]
+        ],
+        "date": "2026-12-15",
+        "time": "19:15"
       }
     ],
     "playing": "wobbly-legs"
@@ -7296,7 +7296,112 @@
       "mini compass",
       "cursed marble",
       "glow-in-the-dark star",
-      "plastic gold coin"
+      "plastic gold coin",
+      "googly eye (single)",
+      "tiny sunglasses",
+      "mini compass",
+      "glow-in-the-dark star",
+      "bouncy ball",
+      "glow-in-the-dark star",
+      "whistle",
+      "tiny rubber duck",
+      "googly eye (single)",
+      "whistle",
+      "sticker of a moose",
+      "tiny sunglasses",
+      "tiny sunglasses",
+      "plastic gold coin",
+      "sticker of a moose",
+      "tiny rubber duck",
+      "googly eye (single)",
+      "tiny rubber duck",
+      "whistle",
+      "bouncy ball",
+      "whistle",
+      "whistle",
+      "tiny sunglasses",
+      "tiny rubber duck",
+      "whistle",
+      "googly eye (single)",
+      "tiny sunglasses",
+      "googly eye (single)",
+      "bouncy ball",
+      "tiny sunglasses",
+      "googly eye (single)",
+      "cursed marble",
+      "plastic gold coin",
+      "glow-in-the-dark star",
+      "whistle",
+      "whistle",
+      "bouncy ball",
+      "mini compass",
+      "tiny rubber duck",
+      "sticker of a moose",
+      "sticker of a moose",
+      "plastic gold coin",
+      "tiny rubber duck",
+      "googly eye (single)",
+      "plastic gold coin",
+      "bouncy ball",
+      "plastic gold coin",
+      "plastic gold coin",
+      "cursed marble",
+      "sticker of a moose",
+      "glow-in-the-dark star",
+      "tiny sunglasses",
+      "sticker of a moose",
+      "glow-in-the-dark star",
+      "sticker of a moose",
+      "plastic gold coin",
+      "bouncy ball",
+      "mini compass",
+      "tiny rubber duck",
+      "tiny rubber duck",
+      "mini compass",
+      "whistle",
+      "tiny sunglasses",
+      "whistle",
+      "plastic gold coin",
+      "bouncy ball",
+      "tiny rubber duck",
+      "sticker of a moose",
+      "plastic gold coin",
+      "glow-in-the-dark star",
+      "plastic gold coin",
+      "cursed marble",
+      "googly eye (single)",
+      "whistle",
+      "cursed marble",
+      "cursed marble",
+      "mini compass",
+      "glow-in-the-dark star",
+      "sticker of a moose",
+      "googly eye (single)",
+      "plastic gold coin",
+      "mini compass",
+      "mini compass",
+      "tiny rubber duck",
+      "plastic gold coin",
+      "cursed marble",
+      "glow-in-the-dark star",
+      "sticker of a moose",
+      "plastic gold coin",
+      "bouncy ball",
+      "tiny sunglasses",
+      "cursed marble",
+      "googly eye (single)",
+      "whistle",
+      "tiny rubber duck",
+      "whistle",
+      "googly eye (single)",
+      "bouncy ball",
+      "whistle",
+      "cursed marble",
+      "cursed marble",
+      "plastic gold coin",
+      "cursed marble",
+      "plastic gold coin",
+      "whistle"
     ]
   },
   "garden": {
@@ -7511,22 +7616,22 @@
   ],
   "laptop": {
     "site": "open-meteo + goodnewsnetwork.org",
-    "screen": "Squirrel’s Sneak Attack on an Owl Wins 2026 Comedy Wildlife Photo Awards (LOOK)",
+    "screen": "Mother Dingo Flags Down Motorist to Help Rescue Her Pup, Buried Alive",
     "browsing": [
-      "Darby, MT weather: cloudy, 34F",
+      "Darby, MT weather: clear, 32F",
+      "Mother Dingo Flags Down Motorist to Help Rescue Her Pup, Buried Alive — In order to save her pup from being buried alive, a mother dingo in an Australian desert had to play man’s best friend. Behind the wheel of his vehicle, Chris Wallace n",
       "Squirrel’s Sneak Attack on an Owl Wins 2026 Comedy Wildlife Photo Awards (LOOK) — A 7-month-old great horned owl fledgling was knocked from its perch by a squirrel—and a photographer won the Comedy Wildlife Photography Awards for capturing ",
-      "Goodbye, Punch: The Orphaned Monkey Who Won the World’s Heart Leaves a Legacy of Kindness — Punch, the orphaned baby macaque who won hearts around the world by clinging to a stuffed orangutan, has died. Fans who donated hundreds of thousand",
-      "Rescuers Spend 3 Hours Pulling Bison Herd Out of Sinking Mud: ‘Animal Wellbeing is always priority’ — Incredible footage of first responders rescuing a herd of European bison up to their horns in mud has gone viral overnight on Monday. Fire"
+      "Goodbye, Punch: The Orphaned Monkey Who Won the World’s Heart Leaves a Legacy of Kindness — Punch, the orphaned baby macaque who won hearts around the world by clinging to a stuffed orangutan, has died. Fans who donated hundreds of thousand"
     ],
-    "last": "2026-12-15 00:15",
+    "last": "2026-12-15 20:40",
     "mode": "web",
     "beat": {
       "kind": "beat",
-      "id": "beat-2026-12-14-blushing-by-the-fire",
-      "title": "blushing by the fire",
+      "id": "beat-2026-12-15-juniper-sunset-dreams",
+      "title": "juniper sunset dreams",
       "bpm": 96,
       "key": "A minor",
-      "mood": "soft and warm",
+      "mood": "bubbly and super blushing",
       "drums": {
         "kick": [
           1,
@@ -7641,8 +7746,8 @@
           55
         ]
       ],
-      "date": "2026-12-14",
-      "time": "22:15"
+      "date": "2026-12-15",
+      "time": "19:15"
     }
   },
   "mail": [
@@ -7973,10 +8078,6 @@
     ]
   },
   "interests": [
-    "pygmy slow lorises",
-    "caimans",
-    "flamingos",
-    "bottlenose dolphins",
     "crowned eagles",
     "emus",
     "condors",
@@ -8092,133 +8193,13 @@
     "how marmots hibernate to survive the harsh monta",
     "how snow owls use their silent wings to fly",
     "how snowshoe hares grow big fuzzy feet to run on",
-    "how snow owls use their silent wings to glide th"
+    "how snow owls use their silent wings to glide th",
+    "how river otters create underwater air pockets t",
+    "how river otters slide on their bellies to conse",
+    "how arctic foxes use their tails as blankets",
+    "how mountain goats use their rubbery hooves to g"
   ],
   "beats": [
-    {
-      "kind": "beat",
-      "id": "beat-2026-12-03-flutters-for-juniper",
-      "title": "flutters for juniper",
-      "bpm": 96,
-      "key": "A minor",
-      "mood": "smitten and bubbly",
-      "drums": {
-        "kick": [
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0
-        ],
-        "snare": [
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0,
-          0,
-          0
-        ],
-        "hat": [
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0,
-          1,
-          0
-        ],
-        "clap": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          0
-        ]
-      },
-      "bass": [
-        33,
-        null,
-        33,
-        36,
-        null,
-        40,
-        null,
-        33,
-        null,
-        36,
-        40,
-        43,
-        null,
-        null,
-        null,
-        null
-      ],
-      "chords": [
-        [
-          57,
-          60,
-          64
-        ],
-        [
-          57,
-          60,
-          64
-        ],
-        [
-          53,
-          57,
-          60
-        ],
-        [
-          48,
-          52,
-          55
-        ]
-      ],
-      "date": "2026-12-03",
-      "time": "18:30"
-    },
     {
       "kind": "beat",
       "id": "beat-2026-12-03-campfire-heartbeats",
@@ -11070,6 +11051,130 @@
       ],
       "date": "2026-12-14",
       "time": "22:15"
+    },
+    {
+      "kind": "beat",
+      "id": "beat-2026-12-15-juniper-sunset-dreams",
+      "title": "juniper sunset dreams",
+      "bpm": 96,
+      "key": "A minor",
+      "mood": "bubbly and super blushing",
+      "drums": {
+        "kick": [
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "snare": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "hat": [
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0
+        ],
+        "clap": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "bass": [
+        33,
+        null,
+        33,
+        36,
+        null,
+        40,
+        null,
+        33,
+        null,
+        36,
+        40,
+        43,
+        null,
+        null,
+        null,
+        null
+      ],
+      "chords": [
+        [
+          57,
+          60,
+          64
+        ],
+        [
+          57,
+          60,
+          64
+        ],
+        [
+          53,
+          57,
+          60
+        ],
+        [
+          48,
+          52,
+          55
+        ]
+      ],
+      "date": "2026-12-15",
+      "time": "19:15"
     }
   ]
 }
