@@ -40,3 +40,18 @@ tr -d '\n' < ~/.secrets/gemini_api_key | npx wrangler secret put GEMINI_API_KEY
 tr -d '\n' < ~/.secrets/mochi_admin_token | npx wrangler secret put ADMIN_TOKEN
 ```
 No secrets live in `wrangler.toml`.
+
+## phone pings (ntfy.sh)
+Mochi can push free phone notifications to the ntfy app (no Grok Bot usage). Logic is in `src/notify.js`, called at the end of every 5-min tick (no new cron trigger needed).
+
+- Topic: set as a secret, `npx wrangler secret put NTFY_TOPIC`. Without it, pings are off and nothing is queued.
+  Optional: `NTFY_TOKEN` (only for reserved ntfy topics), `NTFY_ENABLED="0"` to turn pings off.
+- Daily recap at 7:00-7:59pm MT (low priority): what he did, his mood, island weather.
+- Event pings (default priority): new song in `music/mochi/manifest.json`, new mochi-beats track, new painting, big catch
+  (18+ in, or bull trout 16+ in), game disc found, juniper stage up, goal finished, 50 caps, treehouse stage up,
+  new Gazette issue, biscuit purring/playful (max 1 cat ping/day). Several events in one tick are batched into one push.
+- Limits: max 6 pushes per MT day, of which max 4 are event pings (room kept for the recap). Quiet hours 10pm-8am MT:
+  events are queued and sent after 8am (queued events expire after 20h). First run baselines current state so old history doesn't ping.
+- Messages are written by Gemini in Mochi's voice (templates if Gemini is unavailable or near the daily cap), scrubbed to stay PG,
+  with no links or visitor chat. Headers: Title, Tags, Priority, Click -> https://reckon406.github.io/mochi/.
+- Note: skill level-ups live in each visitor's browser (localStorage) and never reach the brain, so they can't trigger pings yet.

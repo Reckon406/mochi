@@ -6,6 +6,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { ACTIONS, menuFor, runAction, applyEvent, normInv, STAGES, GAME_TITLE, normGame, normGameText } from './rules.js';
 import { ART_W, ART_H, LOGO_STRIP, cropPollinationsLogo } from './cropjpeg.js';
 import { normalizeBeat, storeBeat } from './beats.js';
+import { newNotifyState, snapshot, diffEvents, trackEvents, fetchManifest, templateEvent, templateRecap, dayFacts, recapPrompt, eventPrompt, sendNtfy, clean, isQuiet, DAILY_MAX, EVENT_MAX, RECAP_HOUR, QUEUE_MAX_AGE, MANIFEST_URL } from './notify.js';
 
 const ORIGINS = ['https://reckon406.github.io'];
 const okOrigin = (o) => !!o && (ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
@@ -570,6 +571,85 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
     }
   }
 
+  // ── phone pings (ntfy.sh) ──
+  // Runs after every tick. Detects notable changes, queues them, and sends at most a few pushes per day outside quiet hours.
+  // Ping state (baseline, queue, daily counters, last 30 sent) lives in DO storage under 'notify'.
+  async notifyTick(L, base, c, d, x = {}) {
+    const env = this.env;
+    if (String(env.NTFY_ENABLED || '1') === '0') return { skipped: 'disabled' };
+    const S = { ...newNotifyState(), ...((await this.ctx.storage.get('notify')) || {}) };
+    const now = Date.now();
+    if (S.day !== c.date) { S.day = c.date; S.sentToday = 0; S.eventsToday = 0; }
+    const report = { sent: [], queued: 0, skipped: null };
+    const tracks = await fetchManifest(env.NTFY_MANIFEST_URL || MANIFEST_URL);
+
+    const gemRoom = () => d.gemini < (+env.GEMINI_DAILY || 480) - 15; // never eat the chat/tick reserve
+    if (!S.init || !env.NTFY_TOPIC) {
+      // first run (or pings not configured yet): baseline everything so old history doesn't ping later
+      S.seen = snapshot(L, base);
+      if (tracks) S.tracks = tracks.map((t) => t.id);
+      if (env.NTFY_TOPIC) S.init = true; else { S.init = false; S.queue = []; }
+      await this.ctx.storage.put('notify', S);
+      return { ...report, baseline: true, skipped: env.NTFY_TOPIC ? null : 'NTFY_TOPIC not set' };
+    }
+
+    const { cur, ev } = diffEvents(S.seen, L, base, { beat: x.beatEntry, art: x.artEntry, date: c.date, petPingDate: S.petPingDate });
+    S.seen = cur;
+    if (tracks) {
+      if (Array.isArray(S.tracks)) ev.push(...trackEvents(S.tracks, tracks));
+      S.tracks = [...new Set([...(S.tracks || []), ...tracks.map((t) => t.id)])].slice(-60);
+    }
+    const known = new Set([...S.queue.map((q) => q.key), ...S.sent.map((s) => s.key)]);
+    for (const e of ev) if (!known.has(e.key)) { S.queue.push({ ...e, at: now }); known.add(e.key); }
+    S.queue = S.queue.filter((q) => now - q.at < QUEUE_MAX_AGE).slice(-12);
+
+    const quiet = isQuiet(c.hour);
+    const canSend = !!env.NTFY_TOPIC && !x.dry;
+    const record = (kind, key, title, message, res) => {
+      S.sent.push({ at: now, kind, key, title, message, ok: !!res?.ok, status: res?.status ?? null });
+      S.sent = S.sent.slice(-30);
+    };
+
+    // event pings (default priority), batched into one message
+    if (!quiet && S.queue.length && S.sentToday < DAILY_MAX && S.eventsToday < EVENT_MAX) {
+      const batch = S.queue.slice(0, 3);
+      let message = null;
+      const out = gemRoom() ? await this.gemini(eventPrompt(this.persona(L, c), batch), d, 160) : null;
+      if (out?.message && typeof out.message === 'string' && out.message.trim().length > 8) message = out.message;
+      message = clean(message || templateEvent(batch), 300);
+      const title = batch.length > 1 ? batch[0].title + ' (+' + (batch.length - 1) + ' more)' : batch[0].title;
+      const res = canSend ? await sendNtfy(env, { title, message, tags: batch[0].tags, priority: 'default' }) : { ok: false, dry: true };
+      report.event = { title, message, res };
+      if (res.ok) {
+        S.queue = S.queue.slice(batch.length);
+        S.sentToday++; S.eventsToday++;
+        if (batch.some((b) => b.kind === 'pet')) S.petPingDate = c.date;
+        for (const b of batch) record('event:' + b.kind, b.key, title, message, res);
+        report.sent.push('event');
+      } else if (canSend) report.skipped = 'ntfy send failed (' + (res.status || res.error) + ')';
+    }
+
+    // daily recap, 7:00-7:59pm MT (low priority)
+    if (c.hour === RECAP_HOUR && S.lastRecapDate !== c.date && !quiet && S.sentToday < DAILY_MAX) {
+      const F = dayFacts(L, base, c);
+      let title = "mochi's day", message = null;
+      const out = gemRoom() ? await this.gemini(recapPrompt(this.persona(L, c), F), d, 220) : null;
+      if (out?.message && typeof out.message === 'string' && out.message.trim().length > 8) {
+        message = out.message;
+        if (out.title && typeof out.title === 'string') title = out.title;
+      }
+      message = clean(message || templateRecap(F), 320);
+      const res = canSend ? await sendNtfy(env, { title: clean(title, 60), message, tags: 'kiwi_bird,crescent_moon', priority: 'low' }) : { ok: false, dry: true };
+      report.recap = { title, message, res };
+      if (res.ok) { S.lastRecapDate = c.date; S.sentToday++; record('recap', 'recap:' + c.date, title, message, res); report.sent.push('recap'); }
+    }
+    report.queued = S.queue.length;
+    report.sentToday = S.sentToday;
+    report.quiet = quiet;
+    await this.ctx.storage.put('notify', S);
+    return report;
+  }
+
   // ── 5-min cron tick ──
   async tick(opts = {}) {
     const force = typeof opts === 'string' ? opts : opts?.force;
@@ -613,7 +693,11 @@ reply as json: {"actions": ["id", ...], "mood": "a short lowercase mood", "thoug
     if (opts?.beat || ids.includes('beats')) beatEntry = await this.maybeBeat(L, c, d, !!opts?.beat) || beatEntry;
 
     this.syncGoals(L);
-    L.lastTick = { at: Date.now(), ids, results, mood: L.mood, thought: out?.thought || null, gemini: !!out, weather: c.weather, diary: !!diaryEntry, art: artEntry?.title || null, beat: beatEntry?.title || null };
+    let notify = null;
+    try { const { base } = await this.load(); notify = await this.notifyTick(L, base || {}, c, d, { beatEntry, artEntry }); }
+    catch (e) { console.warn('notify fail', e?.message); notify = { error: 'notify fail' }; }
+
+    L.lastTick = { at: Date.now(), ids, results, mood: L.mood, thought: out?.thought || null, gemini: !!out, weather: c.weather, diary: !!diaryEntry, art: artEntry?.title || null, beat: beatEntry?.title || null, notify };
     await this.ctx.storage.put('day', d);
     await this.save(L);
     return { ok: true, tick: L.lastTick, caps: L.caps, geminiToday: d.gemini, diaryLen: L.diary.length, artLen: L.art.length };

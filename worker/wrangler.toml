@@ -13,6 +13,7 @@ GEMINI_DAILY = "480"        # free-tier RPD is ~500; keep 20-call headroom
 TICK_RESERVE = "300"        # full-day reserve for 5-min ticks (288/day) + diary/art (~12/day), scaled by UTC day left
 STATE_URL = "https://reckon406.github.io/mochi/state.json"
 
+# phone pings (ntfy) run inside the 5-min tick; no extra cron needed. Topic goes in the NTFY_TOPIC secret, not here.
 [triggers]
 crons = ["*/5 * * * *"]
 

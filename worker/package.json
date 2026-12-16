@@ -8,6 +8,7 @@
     "tick": "curl -s -X POST -H 'origin: http://localhost:5173' http://localhost:8787/tick"
   },
   "dependencies": {
-    "jpeg-js": "^0.4.4"
+    "jpeg-js": "^0.4.4",
+    "wrangler": "^4.170.0"
   }
 }
