@@ -55,3 +55,24 @@ Mochi can push free phone notifications to the ntfy app (no Grok Bot usage). Log
 - Messages are written by Gemini in Mochi's voice (templates if Gemini is unavailable or near the daily cap), scrubbed to stay PG,
   with no links or visitor chat. Headers: Title, Tags, Priority, Click -> https://reckon406.github.io/mochi/.
 - Note: skill level-ups live in each visitor's browser (localStorage) and never reach the brain, so they can't trigger pings yet.
+
+
+## weekly newsletter recap (Buttondown)
+Mochi can email a weekly recap to Buttondown newsletter subscribers. Logic is in `src/buttondown.js`, called at the end of every 5-min tick (no new cron trigger needed).
+
+- Key: set as a secret, `npx wrangler secret put BUTTONDOWN_API_KEY`. Without it (or empty), the newsletter is a quiet no-op: no requests, no errors.
+  Optional: `BUTTONDOWN_ENABLED="0"` to turn it off while keeping the key.
+- Schedule: **Sundays 7:00-7:59pm MT** (same evening slot as the ntfy daily recap). If Sunday's send fails, **Monday 8am-8:59pm MT** retries.
+  Weekly (not daily) keeps subscriber inboxes calm and stays well inside Buttondown's free tier.
+- No double sends: state (last sent week, attempts, last 20 sends) lives in Durable Object storage under `buttondown`. Once a weekly issue is sent,
+  later ticks that Sunday, the Monday catch-up, and admin sends that week are skipped. A failed send is retried at most 3 times per issue, at least 30 min apart.
+- Content: the past 7 days of diary entries (one per day), new songs (`music/mochi/manifest.json`), mochi-beats tracks, paintings, fish caught + biggest,
+  Gazette headline, caps, biscuit, juniper, treehouse, mood and weather. Written by Gemini in Mochi's voice when there's Gemini budget, otherwise a markdown template.
+  Scrubbed to stay PG, strips emails/phone numbers/HTML and links other than the public island link. Visitor chats are never included.
+- API: `POST https://api.buttondown.com/v1/emails` with `Authorization: Token $BUTTONDOWN_API_KEY`, `Content-Type: application/json`,
+  body `{ "subject", "body", "status": "about_to_send" }` (`about_to_send` queues it to all subscribers). The key is never logged.
+- Admin (needs `Authorization: Bearer $ADMIN_TOKEN`), `POST /admin` with JSON:
+  - `{ "buttondown": "preview" }` – compose and return this week's subject/body, sends nothing (works even without the key).
+  - `{ "buttondown": "draft" }` – create it in Buttondown as a `draft` for review, doesn't email subscribers.
+  - `{ "buttondown": "send" }` – send now; still skipped if this week's issue already went out, unless `"force": true`.
+- Tests (mock `fetch`, no real API calls): `npm test` in `worker/`.

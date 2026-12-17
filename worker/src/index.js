@@ -7,6 +7,7 @@ import { ACTIONS, menuFor, runAction, applyEvent, normInv, STAGES, GAME_TITLE, n
 import { ART_W, ART_H, LOGO_STRIP, cropPollinationsLogo } from './cropjpeg.js';
 import { normalizeBeat, storeBeat } from './beats.js';
 import { newNotifyState, snapshot, diffEvents, trackEvents, fetchManifest, templateEvent, templateRecap, dayFacts, recapPrompt, eventPrompt, sendNtfy, clean, isQuiet, DAILY_MAX, EVENT_MAX, RECAP_HOUR, QUEUE_MAX_AGE, MANIFEST_URL } from './notify.js';
+import { newBdState, bdEnabled, inWeeklyWindow, weekKeyOf, weekFacts, templateWeekly, weeklyPrompt, weeklySubject, sendButtondown, cleanBody, fetchManifest as bdManifest, MANIFEST_URL as BD_MANIFEST_URL, MAX_ATTEMPTS, RETRY_GAP, weeklySkipReason } from './buttondown.js';
 
 const ORIGINS = ['https://reckon406.github.io'];
 const okOrigin = (o) => !!o && (ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
@@ -697,15 +698,64 @@ reply as json: {"actions": ["id", ...], "mood": "a short lowercase mood", "thoug
     try { const { base } = await this.load(); notify = await this.notifyTick(L, base || {}, c, d, { beatEntry, artEntry }); }
     catch (e) { console.warn('notify fail', e?.message); notify = { error: 'notify fail' }; }
 
-    L.lastTick = { at: Date.now(), ids, results, mood: L.mood, thought: out?.thought || null, gemini: !!out, weather: c.weather, diary: !!diaryEntry, art: artEntry?.title || null, beat: beatEntry?.title || null, notify };
+    let buttondown = null;
+    try { const { base } = await this.load(); buttondown = await this.buttondownTick(L, base || {}, c, d); }
+    catch (e) { console.warn('buttondown fail', e?.message); buttondown = { error: 'buttondown fail' }; }
+
+    L.lastTick = { at: Date.now(), ids, results, mood: L.mood, thought: out?.thought || null, gemini: !!out, weather: c.weather, diary: !!diaryEntry, art: artEntry?.title || null, beat: beatEntry?.title || null, notify, buttondown };
     await this.ctx.storage.put('day', d);
     await this.save(L);
     return { ok: true, tick: L.lastTick, caps: L.caps, geminiToday: d.gemini, diaryLen: L.diary.length, artLen: L.art.length };
   }
 
   // admin: normalize game title / scrub old avian strings, or replace stored art bytes (cache-bust via newFile)
+  // ── weekly Buttondown newsletter recap ──
+  // State (last sent week, attempts, last 20 sends) lives in DO storage under 'buttondown'. Never double-sends a weekly issue.
+  // opts.admin: 'preview' (compose only), 'draft' (create a Buttondown draft, no send), 'send' (send now, still deduped per week).
+  async buttondownTick(L, base, c, d, opts = {}) {
+    const env = this.env;
+    const admin = opts.admin || null;
+    const S = { ...newBdState(), ...((await this.ctx.storage.get('buttondown')) || {}) };
+    const week = weekKeyOf(c.date);
+    const skip = weeklySkipReason(env, S, c, opts);
+    if (skip) return { skipped: skip, week };
+
+    const tracks = await bdManifest(env.NTFY_MANIFEST_URL || BD_MANIFEST_URL);
+    const F = weekFacts(L, base, c, tracks);
+    let subject = weeklySubject(F), body = null, by = 'template';
+    if (d.gemini < (+env.GEMINI_DAILY || 480) - 15) {
+      const out = await this.gemini(weeklyPrompt(this.persona(L, c), F), d, 700);
+      if (out?.body && typeof out.body === 'string' && out.body.trim().length > 40) {
+        body = out.body; by = 'gemini';
+        if (out.subject && typeof out.subject === 'string') subject = out.subject;
+      }
+    }
+    subject = clean(subject, 120);
+    body = cleanBody((body || templateWeekly(F)) + (by === 'gemini' ? '\n\ncome visit the island: https://reckon406.github.io/mochi/\n\nlove, mochi' : ''));
+    if (admin === 'preview') return { preview: true, week, subject, body, by, configured: bdEnabled(env), lastWeek: S.lastWeek };
+
+    if (!admin) { S.attempts[week] = (S.attempts[week] || 0) + 1; S.lastAttemptAt = Date.now(); await this.ctx.storage.put('buttondown', S); }
+    const res = await sendButtondown(env, { subject, body, draft: admin === 'draft' });
+    if (res.ok && admin !== 'draft') S.lastWeek = week;
+    if (admin !== 'draft' || res.ok) {
+      S.sent.push({ at: Date.now(), week, subject, by, mode: admin || 'weekly', ok: !!res.ok, httpStatus: res.httpStatus ?? null, id: res.id || null });
+      S.sent = S.sent.slice(-20);
+    }
+    S.attempts = Object.fromEntries(Object.entries(S.attempts).filter(([k]) => k >= weekKeyOf(new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10))));
+    await this.ctx.storage.put('buttondown', S);
+    if (!res.ok) console.warn('buttondown send failed', res.httpStatus || res.error || res.skipped);
+    return { week, subject, by, mode: admin || 'weekly', res };
+  }
+
   async admin(req) {
     let body = {}; try { body = await req.json(); } catch {}
+    if (body && typeof body.buttondown === 'string') {
+      const mode = body.buttondown;
+      if (!['preview', 'draft', 'send'].includes(mode)) return { error: 'buttondown must be preview, draft, or send' };
+      const { live, base } = await this.load();
+      const { L: Ls } = live ? { L: live } : await this.sync();
+      return { buttondown: await this.buttondownTick(Ls, base || {}, await this.ctxNow(), await this.day(), { admin: mode, force: body.force === true }) };
+    }
     const { L } = await this.sync();
     const putArt = [];
     if (Array.isArray(body?.putArt)) {
