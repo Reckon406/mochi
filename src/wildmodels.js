@@ -30,6 +30,16 @@ export const FIT = {
   geese: { file: 'canada_goose', kind: 'bird', height: 0.58, yaw: Math.PI },
   mallard: { file: 'mallard', kind: 'bird', height: 0.42, yaw: Math.PI },
   bat: { file: 'little_brown_bat', kind: 'bird', height: 0.32, yaw: Math.PI },
+  // v2 redo batch (Dec 2026): realistic TRELLIS scans, cleaned + normalized (length on Z, head at -Z like the rest)
+  blackbear: { file: 'black_bear', kind: 'quad', height: 1.1, yaw: Math.PI },
+  grizzly: { file: 'grizzly_bear', kind: 'quad', height: 1.32, yaw: Math.PI },
+  lion: { file: 'mountain_lion', kind: 'quad', height: 0.95, yaw: Math.PI },
+  muledeer: { file: 'mule_deer', kind: 'quad', height: 1.6, yaw: Math.PI },
+  whitetail: { file: 'whitetail_deer', kind: 'quad', height: 1.55, yaw: Math.PI },
+  moose: { file: 'moose', kind: 'quad', height: 2.4, yaw: Math.PI },
+  rainbow: { file: 'rainbow_trout', kind: 'fish', length: 0.95, yaw: Math.PI },
+  cutthroat: { file: 'westslope_cutthroat_trout', kind: 'fish', length: 0.95, yaw: Math.PI },
+  brown: { file: 'brown_trout', kind: 'fish', length: 1.0, yaw: Math.PI },
 };
 
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

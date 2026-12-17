@@ -118,6 +118,9 @@ export const SPECIES = {
   whitefish: { name: 'mountain whitefish', hab: 'water', when: ['day', 'dawn', 'dusk'], w: 3, swim: true, fish: true, make: () => { const g = fishMesh('whitefish'); g.scale.setScalar(0.42); return g; } },
   sucker: { name: 'largescale sucker', hab: 'water', when: ['day', 'dawn', 'dusk'], w: 2, swim: true, fish: true, make: () => { const g = fishMesh('sucker'); g.scale.setScalar(0.46); return g; } },
   brook: { name: 'brook trout', hab: 'water', when: ['day', 'dawn', 'dusk'], w: 2, swim: true, fish: true, make: () => { const g = fishMesh('brook'); g.scale.setScalar(0.38); return g; } },
+  rainbow: { name: 'rainbow trout', hab: 'water', when: ['day', 'dawn', 'dusk'], w: 3, swim: true, fish: true, make: () => { const g = fishMesh('rainbow'); g.scale.setScalar(0.4); return g; } },
+  cutthroat: { name: 'westslope cutthroat trout', hab: 'water', when: ['day', 'dawn', 'dusk'], w: 2.5, swim: true, fish: true, make: () => { const g = fishMesh('cutthroat'); g.scale.setScalar(0.38); return g; } },
+  brown: { name: 'brown trout', hab: 'water', when: ['day', 'dawn', 'dusk', 'night'], w: 2, swim: true, fish: true, make: () => { const g = fishMesh('brown'); g.scale.setScalar(0.42); return g; } },
   // birds
   eagle: { name: 'bald eagle', hab: 'sky', when: ['day', 'dawn', 'dusk'], w: 4, bird: true, make: () => bird({ s: 1.6, body: 0x3a2618, head: 0xf8f6f0, beak: 0xf0c020, tail: 0.5 }) },
   osprey: { name: 'osprey', hab: 'sky', when: ['day'], months: M(3, 8), w: 4, bird: true, dive: true, make: () => bird({ s: 1.4, body: 0x4a3a2a, belly: 0xf6f2ea, head: 0xf2eee6, wing: 0x4a3a2a, beak: 0x222222, tail: 0.4 }) },
