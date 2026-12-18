@@ -92,3 +92,18 @@ test('schedule: Sunday 7pm MT window, Monday catch-up, storage dedupe per week',
 });
 
 // Durable Object integration checks live in test/do-harness.mjs (node test/do-harness.mjs), since index.js imports 'cloudflare:workers'.
+
+test('full diary entries (no mid-word cuts) and all paintings, in template and Gemini prompt', async () => {
+  const { weeklyPrompt } = await import('../src/buttondown.js');
+  const long = 'today i painted a very sparkly picture for juniper and then i sat by the campfire for a long time thinking about how nice the snow looked on the trees across the river while biscuit purred beside me and the squirrel complained about the cold wind again and again until bedtime finally came around for everyone on the island tonight.';
+  assert.ok(long.length > 320);
+  const art = Array.from({ length: 12 }, (_, i) => ({ title: 'painting number ' + (i + 1), file: '2026-12-1' + (2 + (i % 7)) + '-p' + i + '.jpg' }));
+  const L = { mood: 'happy', caps: 5, diary: [{ date: '2026-12-16', text: long }], art, world: {} };
+  const F = weekFacts(L, {}, { date: '2026-12-18', weather: 'cloudy', season: 'winter' }, []);
+  const body = cleanBody(templateWeekly(F));
+  assert.ok(body.includes(long), 'template keeps the full diary entry');
+  for (const a of art) assert.ok(body.includes('"' + a.title + '"'), 'lists ' + a.title);
+  const prompt = weeklyPrompt('you are mochi.', F);
+  assert.ok(prompt.includes(long), 'gemini prompt gets the full diary entry');
+  assert.ok(prompt.includes('painting number 12'), 'gemini prompt gets all paintings');
+});

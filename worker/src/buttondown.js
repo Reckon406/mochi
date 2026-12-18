@@ -36,7 +36,7 @@ export function inWeeklyWindow(c) {
 
 // ── PG scrub that keeps markdown line breaks (notify.clean collapses all whitespace) ──
 export function cleanBody(s, max = 6000) {
-  const lines = String(s || '').split(WORLD_URL).join('ISLANDLINK').split('\n').map((l) => (l.trim() ? clean(l, 1000) : ''));
+  const lines = String(s || '').split(WORLD_URL).join('ISLANDLINK').split('\n').map((l) => (l.trim() ? clean(l, 4000) : ''));
   let t = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   if (/^-{3,}/.test(t)) t = t.replace(/^-+s*/, ''); // Buttondown rejects a body that starts with a --- frontmatter block
   t = t.split('ISLANDLINK').join(WORLD_URL); // the public island link is the one link allowed
@@ -75,12 +75,12 @@ export function templateWeekly(F) {
   out.push('right now i am feeling ' + F.mood + (F.weather ? ', and it is ' + F.weather + ' outside' : '') + '.');
   if (F.diary.length) {
     out.push('', '## from my diary');
-    for (const e of F.diary) out.push('- **' + fmtDay(e.date) + '**: ' + e.text.slice(0, 320));
+    for (const e of F.diary) out.push('- **' + fmtDay(e.date) + '**: ' + e.text.trim());
   }
   const news = [];
   if (F.songs.length) news.push('new songs: ' + F.songs.map((s) => '"' + s + '"').join(', '));
   if (F.beats.length) news.push('new beats from mochi beats: ' + F.beats.map((s) => '"' + s + '"').join(', '));
-  if (F.art.length) news.push('new paintings: ' + F.art.slice(0, 8).map((s) => '"' + s + '"').join(', '));
+  if (F.art.length) news.push('new paintings: ' + F.art.map((s) => '"' + s + '"').join(', '));
   if (F.fishN) news.push('fish caught: ' + F.fishN + (F.biggest ? ' (biggest: ' + F.biggest + ')' : ''));
   if (F.paper) news.push('bitterroot kiwi gazette headline: "' + F.paper + '"');
   if (news.length) { out.push('', '## island news'); for (const n of news) out.push('- ' + n); }
@@ -99,7 +99,7 @@ export function weeklyPrompt(persona, F) {
 write your weekly newsletter email to the people who subscribed to hear about your island, from your own perspective, in your cute all-lowercase voice.
 week: ${fmtDay(F.from)} to ${fmtDay(F.to)}. current mood: ${F.mood}. weather: ${F.weather}, ${F.season}.
 diary entries this week:
-${F.diary.map((e) => '- ' + e.date + ': ' + e.text.slice(0, 300)).join('\n') || '- (no diary this week)'}
+${F.diary.map((e) => '- ' + e.date + ': ' + e.text.trim()).join('\n') || '- (no diary this week)'}
 other facts: songs: ${F.songs.join(', ') || 'none'}. beats: ${F.beats.join(', ') || 'none'}. paintings: ${F.art.join(', ') || 'none'}. fish caught: ${F.fishN}${F.biggest ? ' (biggest ' + F.biggest + ')' : ''}. gazette: ${F.paper || 'none'}. caps: ${F.caps}. biscuit: ${F.pet || 'around'}. juniper: ${F.juniper || 'across the river'}.
 rules: 3-6 short paragraphs or a short list, max 1500 characters, markdown ok, strictly pg, no links, no personal info, never quote or mention visitor chats, don't invent events.
 reply as json: {"subject":"short subject max 70 chars","body":"the email body in markdown"}`;
