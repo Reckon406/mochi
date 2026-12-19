@@ -648,7 +648,7 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
       const title = batch.length > 1 ? batch[0].title + ' (+' + (batch.length - 1) + ' more)' : batch[0].title;
       const nres = canSend && ntfyOn ? await sendNtfy(env, { title, message, tags: batch[0].tags, priority: 'default' }) : { ok: false, dry: true };
       const wres = canSend ? await wpSend(title, message, 'mochi-event', 'normal', 'event', batch.map((b) => b.kind)) : null;
-      const res = ntfyOn ? nres : { ok: !!wres && wres.ok > 0, via: 'webpush' };
+      const res = nres?.ok ? nres : (wres && wres.ok > 0) ? { ok: true, via: 'webpush' } : nres;
       report.event = { title, message, res };
       if (wres) report.event.webpush = wres;
       if (res.ok) {
@@ -672,7 +672,7 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
       message = clean(message || templateRecap(F), 320);
       const nres = canSend && ntfyOn ? await sendNtfy(env, { title: clean(title, 60), message, tags: 'kiwi_bird,crescent_moon', priority: 'low' }) : { ok: false, dry: true };
       const wres = canSend ? await wpSend(title, message, 'mochi-recap', 'low', 'recap') : null;
-      const res = ntfyOn ? nres : { ok: !!wres && wres.ok > 0, via: 'webpush' };
+      const res = nres?.ok ? nres : (wres && wres.ok > 0) ? { ok: true, via: 'webpush' } : nres;
       report.recap = { title, message, res };
       if (wres) report.recap.webpush = wres;
       if (res.ok) { S.lastRecapDate = c.date; S.sentToday++; record('recap', 'recap:' + c.date, title, message, res); report.sent.push('recap'); }
