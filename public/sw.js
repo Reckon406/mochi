@@ -11,3 +11,28 @@ self.addEventListener('fetch', (e) => {
   if (/\/assets\/|\/fonts\/|\/tex\/|\/models\/|\/hdri\//.test(p)) { e.respondWith(cacheFirst(req)); return; } // hashed build files + fonts never change
   e.respondWith(netFirst(req)); // state.json, art, music, html: fresh when online, cached when not
 });
+
+// ── Web Push: notifications from mochi-brain (alongside ntfy). Payload: { title, body, url, tag, icon } ──
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { body: (() => { try { return e.data.text(); } catch { return ''; } })() }; }
+  if (!d || typeof d !== 'object') d = { body: String(d) };
+  const title = String(d.title || 'Mochi 🥝').slice(0, 80);
+  const opts = {
+    body: String(d.body || d.message || '').slice(0, 400),
+    icon: new URL(d.icon || './icons/icon-192.png', self.registration.scope).href,
+    badge: new URL('./icons/icon-192.png', self.registration.scope).href,
+    tag: d.tag ? String(d.tag).slice(0, 60) : undefined,
+    renotify: !!d.tag,
+    data: { url: new URL(typeof d.url === 'string' && d.url && !/^https?:/i.test(d.url) ? d.url : './', self.registration.scope).href },
+  };
+  e.waitUntil(self.registration.showNotification(title, opts));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) if (c.url.startsWith(self.registration.scope) && 'focus' in c) return c.focus();
+    return self.clients.openWindow ? self.clients.openWindow(target) : undefined;
+  }).catch(() => (self.clients.openWindow ? self.clients.openWindow('./') : undefined)));
+});

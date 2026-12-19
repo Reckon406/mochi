@@ -76,6 +76,7 @@ import { FISH } from './fish.js';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 import { buildWorldState } from './worldstate.js';
 import { createMusic } from './music.js';
+import { setupPushToggle } from './push.js';
 import { createSettings, buildSettingsPanel, QUALITY } from './settings.js';
 import { brainEnabled, fetchBrainState, createBrainLink, buildChat } from './brainlink.js';
 import { createVoice } from './voice.js';
@@ -340,6 +341,7 @@ async function init() {
   audioCtl.suspend = () => music.suspend(); audioCtl.resume = () => music.resume();
   const _mochiToasted = new Set();
   music.onChange((song) => { ui.setSong(song); island.music.setPlaying(!!song); if (song?.mochi && !_mochiToasted.has(song.id)) { _mochiToasted.add(song.id); ui.musicToast(song); } });
+  const pushToggle = setupPushToggle(params);
   const setPanel = buildSettingsPanel(document.getElementById('ui'), settings, { music });
   music.onLibrary?.(() => setPanel.refreshSongs?.());
   settings.on((st, patch) => {

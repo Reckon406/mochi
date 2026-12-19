@@ -7,6 +7,7 @@ import { ACTIONS, menuFor, runAction, applyEvent, normInv, STAGES, GAME_TITLE, n
 import { ART_W, ART_H, LOGO_STRIP, cropPollinationsLogo } from './cropjpeg.js';
 import { normalizeBeat, storeBeat } from './beats.js';
 import { newNotifyState, snapshot, diffEvents, trackEvents, fetchManifest, templateEvent, templateRecap, dayFacts, recapPrompt, eventPrompt, sendNtfy, clean, isQuiet, DAILY_MAX, EVENT_MAX, RECAP_HOUR, QUEUE_MAX_AGE, MANIFEST_URL } from './notify.js';
+import { PUSH_SUBS_KEY, PUSH_SUBS_CAP, webPushEnabled, vapidPublicKey, validateSubscription, validEndpointOnly, upsertSub, removeSub, broadcastWebPush } from './webpush.js';
 import { newBdState, bdEnabled, inWeeklyWindow, weekKeyOf, weekFacts, templateWeekly, weeklyPrompt, weeklySubject, sendButtondown, cleanBody, fetchManifest as bdManifest, MANIFEST_URL as BD_MANIFEST_URL, MAX_ATTEMPTS, RETRY_GAP, weeklySkipReason } from './buttondown.js';
 
 const ORIGINS = ['https://reckon406.github.io'];
@@ -89,6 +90,8 @@ export default {
     if (path.startsWith('/art/') && req.method === 'GET') return await stub(env).fetch('https://brain' + path);
     if (path === '/chat' && req.method === 'POST') return withCors(await fwd('/chat'), origin);
     if (path === '/event' && req.method === 'POST') return withCors(await fwd('/event'), origin);
+    if (path === '/push/key' && req.method === 'GET') return json({ enabled: webPushEnabled(env), publicKey: webPushEnabled(env) ? vapidPublicKey(env) : null }, 200, origin);
+    if ((path === '/push/subscribe' || path === '/push/unsubscribe') && req.method === 'POST') return withCors(await fwd(path), origin);
     if ((path === '/tick' || path === '/admin') && req.method === 'POST') {
       const tok = req.headers.get('authorization') || ''; if (!env.ADMIN_TOKEN || tok !== 'Bearer ' + env.ADMIN_TOKEN) return json({ error: 'nope' }, 401, origin);
       return withCors(await fwd(path + url.search, { 'x-mochi-internal': '1' }), origin);
@@ -118,6 +121,8 @@ export class MochiBrain extends DurableObject {
         }));
       }
       if (url.pathname === '/admin' && req.headers.get('x-mochi-internal') === '1') return this.out(await this.admin(req));
+      if (url.pathname === '/push/subscribe' && req.method === 'POST') return await this.pushSubscribe(req, ip);
+      if (url.pathname === '/push/unsubscribe' && req.method === 'POST') return await this.pushUnsubscribe(req, ip);
       if (url.pathname === '/chat') return await this.chat(req, ip);
       if (url.pathname === '/event') return await this.event(req, ip);
     } catch (e) { console.error('brain error', e?.stack || e); return this.out({ error: 'brain hiccup', reply: pick(OFFLINE) }, 500); }
@@ -577,7 +582,9 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
   // Ping state (baseline, queue, daily counters, last 30 sent) lives in DO storage under 'notify'.
   async notifyTick(L, base, c, d, x = {}) {
     const env = this.env;
-    if (String(env.NTFY_ENABLED || '1') === '0') return { skipped: 'disabled' };
+    const wpSubs = webPushEnabled(env) ? ((await this.ctx.storage.get(PUSH_SUBS_KEY)) || []) : [];
+    const wpOn = wpSubs.length > 0;
+    if (String(env.NTFY_ENABLED || '1') === '0' && !wpOn) return { skipped: 'disabled' };
     const S = { ...newNotifyState(), ...((await this.ctx.storage.get('notify')) || {}) };
     const now = Date.now();
     if (S.day !== c.date) { S.day = c.date; S.sentToday = 0; S.eventsToday = 0; }
@@ -585,13 +592,13 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
     const tracks = await fetchManifest(env.NTFY_MANIFEST_URL || MANIFEST_URL);
 
     const gemRoom = () => d.gemini < (+env.GEMINI_DAILY || 480) - 15; // never eat the chat/tick reserve
-    if (!S.init || !env.NTFY_TOPIC) {
+    if (!S.init || (!env.NTFY_TOPIC && !wpOn)) {
       // first run (or pings not configured yet): baseline everything so old history doesn't ping later
       S.seen = snapshot(L, base);
       if (tracks) S.tracks = tracks.map((t) => t.id);
-      if (env.NTFY_TOPIC) S.init = true; else { S.init = false; S.queue = []; }
+      if (env.NTFY_TOPIC || wpOn) S.init = true; else { S.init = false; S.queue = []; }
       await this.ctx.storage.put('notify', S);
-      return { ...report, baseline: true, skipped: env.NTFY_TOPIC ? null : 'NTFY_TOPIC not set' };
+      return { ...report, baseline: true, skipped: (env.NTFY_TOPIC || wpOn) ? null : 'NTFY_TOPIC not set' };
     }
 
     const { cur, ev } = diffEvents(S.seen, L, base, { beat: x.beatEntry, art: x.artEntry, date: c.date, petPingDate: S.petPingDate });
@@ -605,7 +612,18 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
     S.queue = S.queue.filter((q) => now - q.at < QUEUE_MAX_AGE).slice(-12);
 
     const quiet = isQuiet(c.hour);
-    const canSend = !!env.NTFY_TOPIC && !x.dry;
+    const ntfyOn = !!env.NTFY_TOPIC && String(env.NTFY_ENABLED || '1') !== '0';
+    const canSend = (ntfyOn || wpOn) && !x.dry;
+    // Web Push rides along with each ntfy ping (same PG-scrubbed title/message). Failures never affect ntfy.
+    const wpSend = async (title, message, tag, urgency) => {
+      if (!wpOn || x.dry) return null;
+      try {
+        const subs = (await this.ctx.storage.get(PUSH_SUBS_KEY)) || [];
+        const r = await broadcastWebPush(env, subs, { title: clean(title, 60), body: message, url: './', tag, icon: './icons/icon-192.png' }, { urgency });
+        if (r.pruned) await this.ctx.storage.put(PUSH_SUBS_KEY, r.list);
+        return { ok: r.ok, failed: r.failed, pruned: r.pruned, total: r.total };
+      } catch (e) { return { error: String(e?.message || e) }; }
+    };
     const record = (kind, key, title, message, res) => {
       S.sent.push({ at: now, kind, key, title, message, ok: !!res?.ok, status: res?.status ?? null });
       S.sent = S.sent.slice(-30);
@@ -619,8 +637,11 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
       if (out?.message && typeof out.message === 'string' && out.message.trim().length > 8) message = out.message;
       message = clean(message || templateEvent(batch), 300);
       const title = batch.length > 1 ? batch[0].title + ' (+' + (batch.length - 1) + ' more)' : batch[0].title;
-      const res = canSend ? await sendNtfy(env, { title, message, tags: batch[0].tags, priority: 'default' }) : { ok: false, dry: true };
+      const nres = canSend && ntfyOn ? await sendNtfy(env, { title, message, tags: batch[0].tags, priority: 'default' }) : { ok: false, dry: true };
+      const wres = canSend ? await wpSend(title, message, 'mochi-event', 'normal') : null;
+      const res = ntfyOn ? nres : { ok: !!wres && wres.ok > 0, via: 'webpush' };
       report.event = { title, message, res };
+      if (wres) report.event.webpush = wres;
       if (res.ok) {
         S.queue = S.queue.slice(batch.length);
         S.sentToday++; S.eventsToday++;
@@ -640,8 +661,11 @@ reply as json: {"title":"short title","kind":"ocean|muscles|cap|pumpkin|skateboa
         if (out.title && typeof out.title === 'string') title = out.title;
       }
       message = clean(message || templateRecap(F), 320);
-      const res = canSend ? await sendNtfy(env, { title: clean(title, 60), message, tags: 'kiwi_bird,crescent_moon', priority: 'low' }) : { ok: false, dry: true };
+      const nres = canSend && ntfyOn ? await sendNtfy(env, { title: clean(title, 60), message, tags: 'kiwi_bird,crescent_moon', priority: 'low' }) : { ok: false, dry: true };
+      const wres = canSend ? await wpSend(title, message, 'mochi-recap', 'low') : null;
+      const res = ntfyOn ? nres : { ok: !!wres && wres.ok > 0, via: 'webpush' };
       report.recap = { title, message, res };
+      if (wres) report.recap.webpush = wres;
       if (res.ok) { S.lastRecapDate = c.date; S.sentToday++; record('recap', 'recap:' + c.date, title, message, res); report.sent.push('recap'); }
     }
     report.queued = S.queue.length;
@@ -749,6 +773,17 @@ reply as json: {"actions": ["id", ...], "mood": "a short lowercase mood", "thoug
 
   async admin(req) {
     let body = {}; try { body = await req.json(); } catch {}
+    if (body && typeof body.push === 'string') {
+      const subs = (await this.ctx.storage.get(PUSH_SUBS_KEY)) || [];
+      if (body.push === 'status') return { push: { enabled: webPushEnabled(this.env), publicKey: vapidPublicKey(this.env), subscribers: subs.length, cap: PUSH_SUBS_CAP } };
+      if (body.push === 'test') {
+        if (!webPushEnabled(this.env)) return { push: { enabled: false, error: 'VAPID keys not set' } };
+        const r = await broadcastWebPush(this.env, subs, { title: 'mochi test 🥝', body: 'hi corey! web push works. chirp!', url: './', tag: 'mochi-test', icon: './icons/icon-192.png' });
+        if (r.pruned) await this.ctx.storage.put(PUSH_SUBS_KEY, r.list);
+        return { push: { enabled: true, total: r.total, ok: r.ok, failed: r.failed, pruned: r.pruned } };
+      }
+      return { error: 'push must be status or test' };
+    }
     if (body && typeof body.buttondown === 'string') {
       const mode = body.buttondown;
       if (!['preview', 'draft', 'send'].includes(mode)) return { error: 'buttondown must be preview, draft, or send' };
@@ -820,6 +855,27 @@ reply as json: {"reply": "what mochi says", "action": "id or null", "mood": "sho
     L.memories.push({ text: `a visitor said "${msg.slice(0, 70)}" and i said "${reply.slice(0, 70)}"`, tag: 'chat-private', at: Date.now() });
     await this.save(L); await this.ctx.storage.put('day', d);
     return this.out({ reply, action: act?.ok ? { id: act.id, life: act.life, text: act.text } : null, mood: L.mood, caps: L.caps });
+  }
+
+  // ── Web Push subscriptions (browser PushManager) ──
+  async pushSubscribe(req, ip) {
+    if (!this.burstOk(ip, 'push', 10) || !this.burstOk('*', 'push', 60)) return this.out({ ok: false, error: 'slow down' }, 429);
+    if (!webPushEnabled(this.env)) return this.out({ ok: false, error: 'web push not configured' }, 503);
+    let body; try { body = await req.json(); } catch { return this.out({ ok: false, error: 'bad json' }, 400); }
+    const v = validateSubscription(body);
+    if (!v.ok) return this.out({ ok: false, error: v.error }, 400);
+    const list = upsertSub((await this.ctx.storage.get(PUSH_SUBS_KEY)) || [], v.sub);
+    await this.ctx.storage.put(PUSH_SUBS_KEY, list);
+    return this.out({ ok: true, subscribers: list.length });
+  }
+  async pushUnsubscribe(req, ip) {
+    if (!this.burstOk(ip, 'push', 10) || !this.burstOk('*', 'push', 60)) return this.out({ ok: false, error: 'slow down' }, 429);
+    let body; try { body = await req.json(); } catch { return this.out({ ok: false, error: 'bad json' }, 400); }
+    const endpoint = validEndpointOnly(body);
+    if (!endpoint) return this.out({ ok: false, error: 'bad endpoint' }, 400);
+    const { list, removed } = removeSub((await this.ctx.storage.get(PUSH_SUBS_KEY)) || [], endpoint);
+    if (removed) await this.ctx.storage.put(PUSH_SUBS_KEY, list);
+    return this.out({ ok: true, removed });
   }
 
   // ── browser-reported events ──
