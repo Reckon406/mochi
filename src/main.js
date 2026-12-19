@@ -80,6 +80,7 @@ import { setupPushToggle } from './push.js';
 import { createSettings, buildSettingsPanel, QUALITY } from './settings.js';
 import { brainEnabled, fetchBrainState, createBrainLink, buildChat } from './brainlink.js';
 import { createVoice } from './voice.js';
+import { createSkillDock } from './skilldock.js';
 
 const params = new URLSearchParams(location.search);
 const FALLBACK = {
@@ -428,6 +429,7 @@ async function init() {
     site: { x: KNOLL.x + 4.2, z: KNOLL.z - 4.4, yaw: Math.atan2(-4.2, 4.4) + Math.PI }, groundY: (x, z) => walkH(x, z) ?? groundY(x, z),
     onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
     onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; brain.path = []; } }); } catch (e) { console.warn('mine game failed', e); }
+  try { createSkillDock(); } catch (e) { console.warn('skill dock failed', e); }
   if (params.get('mine')) setTimeout(() => mineGame?.start(params.get('mine') === '1' ? undefined : params.get('mine')), 400);
   let forage = null; try { forage = createForage({ scene, camera, dom: renderer.domElement, walk, walkH, zones: ZONES, skills, music, season, isBusy: miniOn, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches }); } catch (e) { console.warn('forage failed', e); } // 🫐 seasonal wild picks (forage.js)
   let letters = null; try { const hz = ZONES.find((z) => z.id === 'hut'); const [sx, sz] = hz.spot, [px, pz] = hz.pos; const dx = sx - px, dz = sz - pz, dl = Math.hypot(dx, dz) || 1; const ox = -dz / dl, oz = dx / dl; /* beside the path in front of the hut, facing the path */
