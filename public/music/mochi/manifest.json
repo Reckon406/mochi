@@ -60,7 +60,19 @@
       "seed": 400944,
       "prompt": "warm acoustic guitar folk, fingerpicked guitar, light upright bass, calm evening mood, gentle slow melody, golden dusk fading to night, crisp cold winter air, cozy and still, clear open sky, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2026-12-19-pine-scented-lantern",
+      "file": "mochi-2026-12-19-pine-scented-lantern.mp3",
+      "title": "pine-scented lantern",
+      "slot": "night",
+      "style": "ambient pads",
+      "mood": "chill",
+      "created": "2026-12-19T12:54-07:00",
+      "seed": 66071,
+      "prompt": "floating ambient pads, slow evolving textures, airy and spacious, calm night mood, gentle slow melody, peaceful starry night, sparse and airy, crisp cold winter air, cozy and still, clear open sky, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-16T16:10-07:00"
+  "updated": "2026-12-19T12:54-07:00"
 }
