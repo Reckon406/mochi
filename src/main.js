@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import './style.css';
+import './theme.js'; // dark mode toggle
 import { ENV } from './water.js';
 import { createSky } from './sky.js';
 import { buildLandscape, TRAPPER_DIR, setLowMountains, terrainH, girlHome, crossingH } from './landscape.js';

@@ -217,7 +217,7 @@ test('event batch: ntfy still sent, web push sent alongside, 410 pruned', async 
   assert.match(payload.title, /game disc/);
   assert.match(payload.body, /game disc/);
   assert.equal(payload.tag, 'mochi-event');
-  assert.deepEqual(rep.event.webpush, { ok: 1, failed: 0, pruned: 1, total: 2 });
+  assert.deepEqual(rep.event.webpush, { ok: 1, failed: 0, pruned: 1, total: 2, skipped: 0 });
   assert.equal(store.get(PUSH_SUBS_KEY).length, 1);
 });
 
@@ -256,3 +256,135 @@ test('admin push test sends to subscribers', async () => {
   assert.deepEqual(r.push, { enabled: true, total: 1, ok: 1, failed: 0, pruned: 0 });
   assert.equal(calls.filter((c) => c.url.startsWith('https://fcm')).length, 1);
 });
+
+// ── notification frequency ──
+import { parseFreq, readFreq, wantsPush, setSubFreq, freqCounts, subFreq, noteEventSent, upsertSub as up2 } from '../src/webpush.js';
+
+test('frequency validation', () => {
+  for (const f of ['all', 'highlights', 'few', 'daily']) assert.equal(parseFreq(f), f);
+  assert.equal(parseFreq(' DAILY '), 'daily');
+  for (const bad of ['', 'lots', 'normal', 3, {}, null, undefined]) assert.equal(parseFreq(bad), null);
+  assert.deepEqual(readFreq({}), { present: false, ok: true });
+  assert.deepEqual(readFreq({ freq: 'few' }), { present: true, ok: true, freq: 'few' });
+  assert.equal(readFreq({ freq: 'hourly' }).ok, false);
+  assert.equal(subFreq({}), 'all'); assert.equal(subFreq({ freq: 'junk' }), 'all');
+});
+
+test('upsert keeps / updates freq and keeps daily counters', () => {
+  const k = { p256dh: 'p', auth: 'a' };
+  let list = up2([], { endpoint: 'e1', keys: k });
+  assert.equal(list[0].freq, undefined, 'legacy default stays unset (= all)');
+  list = up2(list, { endpoint: 'e1', keys: k, freq: 'few' });
+  assert.equal(list[0].freq, 'few');
+  list = [{ ...list[0], evDay: '2026-12-21', evCount: 2 }];
+  list = up2(list, { endpoint: 'e1', keys: k }); // re-subscribe without freq keeps it
+  assert.equal(list[0].freq, 'few'); assert.equal(list[0].evCount, 2);
+  list = up2(list, { endpoint: 'e1', keys: k, freq: 'bogus' });
+  assert.equal(list[0].freq, 'few', 'invalid stored value never overwrites');
+  const r = setSubFreq(list, 'e1', 'daily'); assert.ok(r.found); assert.equal(r.list[0].freq, 'daily');
+  assert.equal(setSubFreq(list, 'nope', 'daily').found, false);
+  assert.deepEqual(freqCounts([{ }, { freq: 'daily' }, { freq: 'few' }, { freq: 'few' }]), { all: 1, highlights: 0, few: 2, daily: 1 });
+});
+
+test('wantsPush per frequency and kind', () => {
+  const d = '2026-12-21';
+  const minor = { kinds: ['fish', 'pet'], date: d }, major = { kinds: ['fish', 'song'], date: d };
+  for (const kind of ['event', 'recap']) assert.ok(wantsPush({}, kind, minor), 'legacy gets everything');
+  assert.ok(wantsPush({ freq: 'all' }, 'event', minor));
+  assert.equal(wantsPush({ freq: 'highlights' }, 'event', minor), false);
+  assert.ok(wantsPush({ freq: 'highlights' }, 'event', major));
+  assert.ok(wantsPush({ freq: 'highlights' }, 'recap', {}));
+  assert.equal(wantsPush({ freq: 'daily' }, 'event', major), false);
+  assert.ok(wantsPush({ freq: 'daily' }, 'recap', {}));
+  assert.ok(wantsPush({ freq: 'few' }, 'event', minor));
+  assert.ok(wantsPush({ freq: 'few', evDay: d, evCount: 1 }, 'event', minor));
+  assert.equal(wantsPush({ freq: 'few', evDay: d, evCount: 2 }, 'event', minor), false);
+  assert.ok(wantsPush({ freq: 'few', evDay: '2026-12-20', evCount: 2 }, 'event', minor), 'counter resets next day');
+  assert.ok(wantsPush({ freq: 'few', evDay: d, evCount: 2 }, 'recap', {}));
+  for (const f of ['all', 'highlights', 'few', 'daily']) assert.ok(wantsPush({ freq: f, evDay: d, evCount: 9 }, 'test', {}), 'test ignores freq');
+  let s = noteEventSent({ freq: 'few' }, d); assert.equal(s.evCount, 1);
+  s = noteEventSent(s, d); assert.equal(s.evCount, 2);
+  s = noteEventSent(s, '2026-12-22'); assert.equal(s.evCount, 1);
+  assert.equal(noteEventSent({ freq: 'all' }, d).evCount, undefined);
+});
+
+test('DO /push/subscribe with freq + /push/prefs updates', async () => {
+  const { env } = await vapidEnv();
+  const ua = await subscriber();
+  const { b, store } = mkDO(env);
+  const ep = 'https://fcm.googleapis.com/wp/f1';
+  let res = await b.pushSubscribe(req({ ...ua.sub(ep), freq: 'daily' }), 'ip');
+  let r = await res.json(); assert.equal(r.ok, true); assert.equal(r.freq, 'daily');
+  res = await b.pushSubscribe(req({ ...ua.sub(ep), freq: 'sometimes' }), 'ip');
+  assert.equal(res.status, 400);
+  r = await (await b.pushSubscribe(req(ua.sub(ep)), 'ip')).json();
+  assert.equal(r.freq, 'daily', 're-subscribe without freq keeps it');
+  r = await (await b.pushPrefs(req({ endpoint: ep, freq: 'highlights' }), 'ip')).json();
+  assert.deepEqual(r, { ok: true, freq: 'highlights' });
+  assert.equal(store.get(PUSH_SUBS_KEY)[0].freq, 'highlights');
+  assert.equal((await b.pushPrefs(req({ endpoint: ep, freq: 'nope' }), 'ip')).status, 400);
+  assert.equal((await b.pushPrefs(req({ endpoint: ep }), 'ip')).status, 400);
+  assert.equal((await b.pushPrefs(req({ endpoint: 'https://fcm.googleapis.com/wp/unknown', freq: 'all' }), 'ip')).status, 404);
+  r = await b.admin(req({ push: 'status' }));
+  assert.deepEqual(r.push.byFreq, { all: 0, highlights: 1, few: 0, daily: 0 });
+  // outer worker forwards /push/prefs
+  const src = await (await import('node:fs/promises')).readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+  assert.match(src, /path === '\/push\/prefs'/);
+});
+
+async function freqSubs() {
+  const { env } = await vapidEnv();
+  const names = ['all', 'highlights', 'few', 'daily', 'legacy'];
+  const uas = {}; const subs = [];
+  for (const n of names) { uas[n] = await subscriber(); subs.push({ ...uas[n].sub('https://fcm.googleapis.com/wp/' + n), ...(n === 'legacy' ? {} : { freq: n }) }); }
+  return { env, names, subs };
+}
+const hits = (calls) => calls.filter((c) => c.url.startsWith('https://fcm.googleapis.com/wp/')).map((c) => c.url.split('/').pop()).sort();
+
+test('event batches are filtered per subscriber frequency; recap reaches everyone', async () => {
+  const { env, subs } = await freqSubs();
+  const { b, store, calls } = notifySetup({ ...env, NTFY_TOPIC: 'test-topic-123' }, subs);
+  // big moment: game disc
+  let rep = await b.notifyTick(Lfound, {}, { date: '2026-12-21', hour: 12 }, { gemini: 0 });
+  assert.deepEqual(rep.sent, ['event']);
+  assert.deepEqual(hits(calls), ['all', 'few', 'highlights', 'legacy']);
+  assert.equal(rep.event.webpush.skipped, 1);
+  assert.equal(calls.filter((c) => c.url.startsWith('https://ntfy.sh/')).length, 1, 'ntfy unchanged');
+  assert.equal(store.get(PUSH_SUBS_KEY).find((s) => s.endpoint.endsWith('/few')).evCount, 1);
+
+  // small stuff: biscuit gets playful -> highlights skips it, few still under cap
+  calls.length = 0;
+  const S = store.get('notify'); S.queue = [{ kind: 'pet', key: 'pet:x', fact: 'biscuit the cat is playful', title: 'biscuit update', tags: 'cat', at: Date.now() }]; store.set('notify', S);
+  rep = await b.notifyTick(Lfound, {}, { date: '2026-12-21', hour: 13 }, { gemini: 0 });
+  assert.deepEqual(rep.sent, ['event']);
+  assert.deepEqual(hits(calls), ['all', 'few', 'legacy']);
+  assert.equal(store.get(PUSH_SUBS_KEY).find((s) => s.endpoint.endsWith('/few')).evCount, 2);
+
+  // third event batch of the day: 'few' hit its cap of 2
+  calls.length = 0;
+  const S2 = store.get('notify'); S2.queue = [{ kind: 'song', key: 'song:x', fact: 'made a brand new song', title: 'new song', tags: 'musical_notes', at: Date.now() }]; store.set('notify', S2);
+  rep = await b.notifyTick(Lfound, {}, { date: '2026-12-21', hour: 14 }, { gemini: 0 });
+  assert.deepEqual(rep.sent, ['event']);
+  assert.deepEqual(hits(calls), ['all', 'highlights', 'legacy']);
+
+  // 7pm recap: everyone
+  calls.length = 0;
+  rep = await b.notifyTick(Lfound, {}, { date: '2026-12-21', hour: 19 }, { gemini: 0 });
+  assert.ok(rep.sent.includes('recap'));
+  assert.deepEqual(hits(calls), ['all', 'daily', 'few', 'highlights', 'legacy']);
+
+  // next day the 'few' counter resets
+  calls.length = 0;
+  const S3 = store.get('notify'); S3.queue = [{ kind: 'fish', key: 'fish:y', fact: 'caught a big fish', title: 'big one', tags: 'fish', at: Date.now() }]; store.set('notify', S3);
+  rep = await b.notifyTick(Lfound, {}, { date: '2026-12-22', hour: 12 }, { gemini: 0 });
+  assert.deepEqual(hits(calls), ['all', 'few', 'legacy']);
+});
+
+test('admin push test ignores frequency', async () => {
+  const { env, subs } = await freqSubs();
+  const { b, calls } = notifySetup(env, subs);
+  const r = await b.admin(req({ push: 'test' }));
+  assert.equal(r.push.ok, 5);
+  assert.deepEqual(hits(calls), ['all', 'daily', 'few', 'highlights', 'legacy']);
+});
+

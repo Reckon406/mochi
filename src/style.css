@@ -221,3 +221,151 @@ body.touchwalk .placesBtn, body.touchwalk .placesPop, body.touchwalk .tools, bod
   body.chatting .tools, body.chatting .placesBtn, body.chatting .placesPop, body.chatting .nowplaying, body.chatting .hint, body.chatting .doing { display: none !important; }
 }
 body.touchwalk .chatSheet { display: none !important; }
+
+/* ── 🌙 dark mode ─────────────────────────────────────────────
+   Toggled by [data-theme-toggle] (⋯ menu + ⚙️ settings); src/theme.js sets html[data-theme="dark"].
+   Warm charcoal surfaces + soft cream text. Only UI chrome is restyled; the 3D canvas is untouched.
+   Paper things (newspaper, letters, polaroids, memory-box notes) stay paper on purpose. */
+html[data-theme="dark"] { --ink: #f3ece1; --ink2: #bcae9c; --cream: rgba(34, 31, 27, 0.88); --line: rgba(243, 220, 180, 0.16); color-scheme: dark; }
+html[data-theme="dark"] body { background: #1c1a17; }
+:root[data-theme="dark"] { --dm-surface: #26231f; --dm-pop: rgba(32, 29, 26, 0.95); --dm-raised: #34302a; --dm-edge: rgba(243, 220, 180, 0.13); --dm-on: #e9c98f; --dm-on-ink: #241c14; }
+
+/* header card */
+html[data-theme="dark"] .card { box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .collapse { background: rgba(243, 220, 180, 0.1); }
+html[data-theme="dark"] .track { background: rgba(243, 220, 180, 0.14); }
+html[data-theme="dark"] .tabs button { background: rgba(243, 220, 180, 0.08); }
+html[data-theme="dark"] .tabs button.on { background: var(--dm-raised); box-shadow: 0 2px 8px rgba(0,0,0,.35), 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .ap, html[data-theme="dark"] .lb-cap span { color: #f08a7a; }
+html[data-theme="dark"] .chk { border-color: #8d7a62; }
+html[data-theme="dark"] .thumb .frame { background: #2e2a25; border-color: #3a352e; box-shadow: 0 3px 10px rgba(0,0,0,.4), 0 0 0 1px var(--dm-edge); }
+html[data-theme="dark"] .life .chips span { background: var(--dm-raised); }
+html[data-theme="dark"] .life .row2 { border-bottom-color: var(--line); }
+html[data-theme="dark"] .life .st { background: #5a4820; color: #f6e3b0; }
+html[data-theme="dark"] .life .st.built { background: #2f4a2a; color: #d4f0c8; }
+html[data-theme="dark"] .life .st.building { background: #5a3d1e; color: #ffdcb0; }
+
+/* pills: places / levels / bottom bar / skills dock */
+html[data-theme="dark"] .placesBtn, html[data-theme="dark"] .tools button, html[data-theme="dark"] #dockLeft #skillsBtn { box-shadow: 0 4px 16px rgba(0,0,0,.4), 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .placesBtn[aria-expanded="true"], html[data-theme="dark"] .tools button.on, html[data-theme="dark"] #chatBtn.on,
+html[data-theme="dark"] #skillDockBtn.on, html[data-theme="dark"] #skillDockBtn[aria-expanded="true"],
+html[data-theme="dark"] #skillsBtn.on, html[data-theme="dark"] #levelsMiniBtn.on { background: var(--dm-on) !important; color: var(--dm-on-ink) !important; }
+
+/* popovers: places, ⋯ menu, skills */
+html[data-theme="dark"] .placesPop, html[data-theme="dark"] .morePop, html[data-theme="dark"] #skillDockPop { background: var(--dm-pop); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .zone { background: var(--dm-raised); }
+html[data-theme="dark"] .zone:hover { background: #403a32; }
+html[data-theme="dark"] .zone.active { background: var(--dm-on); color: var(--dm-on-ink); }
+html[data-theme="dark"] #skillDockPop > button { background: var(--dm-raised); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+html[data-theme="dark"] #skillDockPop > button.on { background: var(--dm-on); color: var(--dm-on-ink); }
+
+/* settings */
+html[data-theme="dark"] .settings { background: var(--dm-pop); box-shadow: 0 10px 34px rgba(0,0,0,.55), 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .settings .srow select { background: var(--dm-raised); color: var(--ink); border-color: rgba(243, 220, 180, 0.22); }
+html[data-theme="dark"] .settings .srow select option { background: var(--dm-surface); color: var(--ink); }
+html[data-theme="dark"] .settings .sclose, html[data-theme="dark"] .settings .sreset, html[data-theme="dark"] .settings .songs button { background: var(--dm-raised); }
+html[data-theme="dark"] .settings .snote a { color: #f0c27a; }
+.settings .stheme { display: block; width: 100%; text-align: left; border: 0; background: rgba(255,255,255,.8); border-radius: 12px; padding: 8px 12px; font: 700 13px var(--font); color: var(--ink); cursor: pointer; }
+html[data-theme="dark"] .settings .stheme { background: var(--dm-raised); }
+html[data-theme="dark"] .settings .stheme[aria-pressed="true"] { background: var(--dm-on); color: var(--dm-on-ink); }
+
+/* bubbles, toasts, chips */
+html[data-theme="dark"] .bubble { background: #2c2823; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(243, 220, 180, 0.08) inset; }
+html[data-theme="dark"] .bubble::after { border-top-color: #2c2823; }
+html[data-theme="dark"] .toast, html[data-theme="dark"] .musictoast { background: #33291d; color: #f6e6cc; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+html[data-theme="dark"] .doing { background: rgba(32, 29, 26, 0.88); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+html[data-theme="dark"] #loading { background: radial-gradient(circle, #2a2621, #1a1815); }
+html[data-theme="dark"] #photobar button { background: rgba(38, 35, 31, 0.94); color: #f3ece1; }
+html[data-theme="dark"] .lb-inner, html[data-theme="dark"] .lb-close, html[data-theme="dark"] .lb-prev, html[data-theme="dark"] .lb-next { background: #2c2823; }
+html[data-theme="dark"] .mToast { background: #2c2823; color: #f3ece1; border-color: #3d3831; }
+html[data-theme="dark"] .mToast.news { background: #312d27; border-color: #5a5147; }
+
+/* chat drawer */
+html[data-theme="dark"] .chatSheet { background: rgba(32, 29, 26, 0.96); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .chatSheet .ava { background: #3d342a; }
+html[data-theme="dark"] .chatSheet .msg.mochi { background: var(--dm-raised); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
+html[data-theme="dark"] .chatSheet .msg.me, html[data-theme="dark"] .chatSheet form button { background: #8a6640; color: #fff6e8; }
+html[data-theme="dark"] .chatSheet input { background: #1f1d1a; border-color: rgba(243, 220, 180, 0.2); }
+html[data-theme="dark"] .chatSheet input::placeholder { color: #9c8e7c; }
+
+/* panels built by meta.js: quests, badges, farm, forge */
+html[data-theme="dark"] .mpanel .mcard { background: var(--dm-surface); color: #f3ece1; border-color: #3d3831; }
+html[data-theme="dark"] .mcard .mx { background: var(--dm-raised); border-color: #4a443b; color: #f3ece1; }
+html[data-theme="dark"] .mcard .row { background: var(--dm-raised); border-color: #45403a; }
+html[data-theme="dark"] .mcard .row.done { background: #2b3a26; border-color: #6aa85a; }
+html[data-theme="dark"] .mcard .bar { background: #45403a; }
+html[data-theme="dark"] .mcard .tabs button { background: var(--dm-raised); border-color: #45403a; color: #f3ece1; }
+html[data-theme="dark"] .mcard .tabs button.on { background: var(--dm-on); color: var(--dm-on-ink); border-color: var(--dm-on); }
+html[data-theme="dark"] .mcard .tile { background: var(--dm-raised); border-color: #45403a; }
+html[data-theme="dark"] .mcard button.go:disabled { background: #4a453e; }
+
+/* 📈 levels / skills panel */
+html[data-theme="dark"] #skillsPanel { background: rgba(32, 29, 26, 0.97); color: #f3ece1; box-shadow: 0 16px 48px rgba(0,0,0,.6), 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] #skillsPanel .x, html[data-theme="dark"] #skillsPanel .tabs2 button { background: rgba(243, 220, 180, 0.1); }
+html[data-theme="dark"] #skillsPanel .tabs2 button.on, html[data-theme="dark"] #skillsPanel button.pill { background: var(--dm-on); color: var(--dm-on-ink); }
+html[data-theme="dark"] #skillsPanel button.pill.alt { background: rgba(243, 220, 180, 0.14); color: #f3ece1; }
+html[data-theme="dark"] #skillsPanel .sk, html[data-theme="dark"] #skillsPanel .stats div, html[data-theme="dark"] #skillsPanel .it, html[data-theme="dark"] #skillsPanel .chip { background: var(--dm-raised); }
+html[data-theme="dark"] #skillsPanel .sk .pb, html[data-theme="dark"] #skillsPanel .bar { background: rgba(255,255,255,.12); }
+html[data-theme="dark"] #skillsPanel .sk.tot { background: #15130f; color: #f3ece1; }
+html[data-theme="dark"] #skillsPanel .strip { background: #22323d !important; }
+html[data-theme="dark"] #skillsPanel .perks { background: #3a3220; border-color: #6a5a2e; }
+html[data-theme="dark"] #skillsPanel .perks b { color: #f0d27a; }
+html[data-theme="dark"] #skillsPanel .nextrw { background: #263627; }
+html[data-theme="dark"] #skillsPanel .it .bf { color: #8fd48a; }
+html[data-theme="dark"] #skillsPanel .it.lock .bf { color: #b8a878; }
+html[data-theme="dark"] #levelsMiniBtn { background: #2c2823; color: #f3ece1; border-color: #4a443b; }
+html[data-theme="dark"] .lvlb { background: linear-gradient(#332e27, #2a251d); color: #f3ece1; border-color: #b8935a; }
+
+/* overlay card wrapper (mail, memory box, newspaper share the .mcard class with the meta panels) */
+html[data-theme="dark"] .mcard-bg > .mcard { background: #26231f; border-color: #3d3831; }
+/* 📬 mail (mailbox card keeps its red; the letter + compose sheet go dark) */
+html[data-theme="dark"] .mcard div[style*="background:#fff;border-radius:10px"] { background: #2c2823 !important; color: #f3ece1 !important; }
+html[data-theme="dark"] .mcard div[style*="background:#fffaf0"] { background: #332e27 !important; color: #f3ece1 !important; }
+html[data-theme="dark"] .mcard textarea#mnote { background: #1f1d1a; color: #f3ece1; border-color: #4a443b; }
+html[data-theme="dark"] .mcard div[style*="color:#777"] { color: #bcae9c !important; }
+
+/* ✉️ letters signup */
+html[data-theme="dark"] .ltCard { background: var(--dm-surface); border-color: #3d3831; }
+html[data-theme="dark"] #lettersPanel { color: #f3ece1; }
+html[data-theme="dark"] .ltX { background: var(--dm-raised); border-color: #4a443b; color: #f3ece1; }
+html[data-theme="dark"] .ltRow input { background: #1f1d1a; color: #f3ece1; border-color: #4a443b; }
+html[data-theme="dark"] .ltOk { color: #8fd48a; }
+html[data-theme="dark"] .ltFoot a { color: #8cc4f0; }
+
+/* "while you were away" card (inline styles) */
+html[data-theme="dark"] [aria-label="while you were away"] { background: var(--dm-surface) !important; color: #f3ece1 !important; border-color: #8a6a3a !important; }
+
+/* mini-game HUD pills + result / ready cards */
+html[data-theme="dark"] #fishHud, html[data-theme="dark"] #chopHud, html[data-theme="dark"] #cookHud, html[data-theme="dark"] #mineHud, html[data-theme="dark"] #boatHud, html[data-theme="dark"] #skateHud { color: #f3ece1; }
+html[data-theme="dark"] .chPill, html[data-theme="dark"] .ckPill, html[data-theme="dark"] .mnPill, html[data-theme="dark"] .brPill, html[data-theme="dark"] .skPill,
+html[data-theme="dark"] #chExit, html[data-theme="dark"] #ckExit, html[data-theme="dark"] #mnExit, html[data-theme="dark"] #brExit, html[data-theme="dark"] #skExit,
+html[data-theme="dark"] #fishHud button { background: rgba(38, 35, 31, 0.94); color: #f3ece1; border-color: #4a443b; }
+html[data-theme="dark"] #fishHud button.on, html[data-theme="dark"] #fishHud .fightBtns button.held { background: var(--dm-on); color: var(--dm-on-ink); }
+html[data-theme="dark"] #chRes, html[data-theme="dark"] #ckPick, html[data-theme="dark"] #ckRes, html[data-theme="dark"] .ckCard, html[data-theme="dark"] #mnRes,
+html[data-theme="dark"] #brReady, html[data-theme="dark"] #brRes, html[data-theme="dark"] #skReady, html[data-theme="dark"] #skRes,
+html[data-theme="dark"] #fishHud .card, html[data-theme="dark"] #fishHud .journal, html[data-theme="dark"] #fishHud .chooser, html[data-theme="dark"] #fishHud .bar, html[data-theme="dark"] #fishHud .tag { background: rgba(38, 35, 31, 0.96); color: #f3ece1; border-color: #8a6a3a; }
+html[data-theme="dark"] .chXp, html[data-theme="dark"] .ckXp, html[data-theme="dark"] .mnXp, html[data-theme="dark"] .chHp, html[data-theme="dark"] .mnHp { background: #45403a; }
+html[data-theme="dark"] .brXp, html[data-theme="dark"] .skXp { background: #3a424a; }
+html[data-theme="dark"] .chRow, html[data-theme="dark"] .ckRow, html[data-theme="dark"] .mnRow { border-bottom-color: #45403a; }
+html[data-theme="dark"] .brRow, html[data-theme="dark"] .skRow, html[data-theme="dark"] .skChips { border-bottom-color: #3a424a; }
+html[data-theme="dark"] .ckSlot { background: #34302a; border-color: #6a5d4a; }
+html[data-theme="dark"] .ckSlot.full { background: #443423; }
+html[data-theme="dark"] .ckChip { background: var(--dm-raised); border-color: #5a5147; }
+html[data-theme="dark"] .ckChip.ckWild { background: #2c3a26; }
+html[data-theme="dark"] .brTier { background: var(--dm-raised); border-color: #46505a; color: #f3ece1; }
+html[data-theme="dark"] .brTier.on { background: #2c3c4c; }
+html[data-theme="dark"] .skChip { background: #2c3a26; }
+html[data-theme="dark"] .skChip.bail { background: #432824; }
+/* ── ⏱️ notification frequency (⋯ menu under 🔔 + ⚙️ settings "Notifications") ── */
+.pushFreq { padding: 6px 6px 4px; border-radius: 12px; background: rgba(120, 80, 40, 0.07); }
+.pushFreq[hidden] { display: none; }
+.pushFreq .pfLabel { font: 700 11px var(--font); letter-spacing: .06em; text-transform: uppercase; opacity: .65; margin: 0 2px 5px; color: var(--ink); }
+.pushFreq .pfPills { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.morePop .pushFreq .pfPills button, .settings .pushFreq .pfPills button { width: 100%; border: 0; border-radius: 99px; padding: 7px 6px; font: 700 12px var(--font);
+  background: rgba(255, 255, 255, 0.85); color: var(--ink); cursor: pointer; text-align: center; justify-content: center; box-shadow: 0 1px 2px rgba(60,30,10,.12); white-space: nowrap; }
+.morePop .pushFreq .pfPills button.on, .settings .pushFreq .pfPills button.on { background: var(--ink); color: #fff8ec; }
+.pushFreq .pfDesc { font: 600 11px var(--font); opacity: .7; margin: 5px 2px 0; color: var(--ink); line-height: 1.3; }
+.settings .pushFreq { padding: 8px; }
+html[data-theme="dark"] .pushFreq { background: rgba(243, 220, 180, 0.06); }
+html[data-theme="dark"] .morePop .pushFreq .pfPills button, html[data-theme="dark"] .settings .pushFreq .pfPills button { background: var(--dm-raised); color: var(--ink); box-shadow: 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .morePop .pushFreq .pfPills button.on, html[data-theme="dark"] .settings .pushFreq .pfPills button.on { background: var(--dm-on); color: var(--dm-on-ink); }

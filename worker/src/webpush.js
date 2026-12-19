@@ -115,7 +115,12 @@ export function validEndpointOnly(body) {
 export function upsertSub(list, sub, now = Date.now(), cap = PUSH_SUBS_CAP) {
   const arr = (Array.isArray(list) ? list : []).filter((x) => x && typeof x.endpoint === 'string' && x.endpoint !== sub.endpoint);
   const prev = (Array.isArray(list) ? list : []).find((x) => x && x.endpoint === sub.endpoint);
-  arr.push({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: prev?.at || now, updated: now });
+  const rec = { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, at: prev?.at || now, updated: now };
+  // frequency + per-day counters survive re-subscribes (the app re-sends its subscription on every toggle-on)
+  const f = isPushFreq(sub.freq) ? parseFreq(sub.freq) : prev?.freq;
+  if (isPushFreq(f)) rec.freq = f;
+  for (const k of ['evDay', 'evCount', 'lastSentAt']) if (prev && prev[k] !== undefined) rec[k] = prev[k];
+  arr.push(rec);
   arr.sort((a, b) => (a.at || 0) - (b.at || 0));
   return arr.length > cap ? arr.slice(arr.length - cap) : arr; // prune oldest
 }
@@ -146,10 +151,73 @@ export async function broadcastWebPush(env, subs, payload, opts = {}) {
   const res = { total: list.length, ok: 0, failed: 0, pruned: 0 };
   if (!webPushEnabled(env) || !list.length) return { ...res, list, skipped: !webPushEnabled(env) ? 'VAPID keys not set' : 'no subscribers' };
   const keep = [];
-  for (let i = 0; i < list.length; i += 10) {
-    const chunk = list.slice(i, i + 10);
+  const shouldSend = typeof opts.shouldSend === 'function' ? opts.shouldSend : null;
+  // opts.shouldSend(sub) -> false keeps that subscriber but skips the send (used for per-subscriber frequency)
+  const targets = [], skipped = [];
+  for (const s of list) (shouldSend && !shouldSend(s) ? skipped : targets).push(s);
+  res.skipped = skipped.length;
+  for (const s of skipped) keep.push(s);
+  for (let i = 0; i < targets.length; i += 10) {
+    const chunk = targets.slice(i, i + 10);
     const rs = await Promise.all(chunk.map((s) => sendWebPush(env, s, payload, opts)));
-    rs.forEach((r, k) => { if (r.gone) res.pruned++; else { keep.push(chunk[k]); if (r.ok) res.ok++; else res.failed++; } });
+    rs.forEach((r, k) => { if (r.gone) { res.pruned++; opts.onResult?.(chunk[k], r); } else { keep.push(chunk[k]); if (r.ok) res.ok++; else res.failed++; opts.onResult?.(chunk[k], r); } });
   }
   return { ...res, list: keep };
+}
+
+// ── notification frequency (per subscription) ──
+// all        = every event batch + the 7 PM recap (today's behaviour; default for existing subscribers)
+// highlights = big-moment event batches (songs, beats, paintings, disc, juniper, goals, treehouse) + the 7 PM recap;
+//              skips batches made only of smaller stuff (big fish, gazette, biscuit)
+// few        = at most FEW_EVENT_MAX event batches per MT day + the 7 PM recap
+// daily      = only the 7 PM daily recap
+export const PUSH_FREQS = ['all', 'highlights', 'few', 'daily'];
+export const DEFAULT_FREQ = 'all';
+export const FEW_EVENT_MAX = 2;
+export const HIGHLIGHT_KINDS = ['song', 'beat', 'art', 'disc', 'crush', 'goal', 'treehouse'];
+
+// returns the preset if valid, otherwise null
+export function parseFreq(v) {
+  const s = String(v ?? '').trim().toLowerCase();
+  return PUSH_FREQS.includes(s) ? s : null;
+}
+export const isPushFreq = (v) => parseFreq(v) !== null;
+export const subFreq = (s) => parseFreq(s?.freq) || DEFAULT_FREQ;
+
+// read an optional freq from a request body: { present, ok, freq }
+export function readFreq(body) {
+  if (!body || typeof body !== 'object' || body.freq === undefined || body.freq === null) return { present: false, ok: true };
+  const f = parseFreq(body.freq);
+  return f ? { present: true, ok: true, freq: f } : { present: true, ok: false, error: 'freq must be one of: ' + PUSH_FREQS.join(', ') };
+}
+
+export function setSubFreq(list, endpoint, freq) {
+  const arr = Array.isArray(list) ? list : [];
+  let found = false;
+  const out = arr.map((x) => { if (x && x.endpoint === endpoint) { found = true; return { ...x, freq }; } return x; });
+  return { list: out, found };
+}
+
+export function freqCounts(list) {
+  const c = Object.fromEntries(PUSH_FREQS.map((f) => [f, 0]));
+  for (const s of Array.isArray(list) ? list : []) if (s) c[subFreq(s)]++;
+  return c;
+}
+
+// should this subscriber get this push? kind: 'event' | 'recap' | 'test'. date = MT date string.
+export function wantsPush(sub, kind, { kinds = [], date = null } = {}) {
+  if (kind === 'test') return true;
+  const f = subFreq(sub);
+  if (kind === 'recap' || f === 'all') return true;
+  if (f === 'daily') return false;
+  if (kind !== 'event') return true;
+  if (f === 'highlights') return (kinds || []).some((k) => HIGHLIGHT_KINDS.includes(k));
+  if (f === 'few') return !(sub.evDay === date && (sub.evCount || 0) >= FEW_EVENT_MAX);
+  return true;
+}
+
+// count a delivered event batch against the 'few' daily cap
+export function noteEventSent(sub, date, now = Date.now()) {
+  if (subFreq(sub) !== 'few') return sub;
+  return { ...sub, evDay: date, evCount: (sub.evDay === date ? (sub.evCount || 0) : 0) + 1, lastSentAt: now };
 }

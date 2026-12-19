@@ -5,6 +5,23 @@ import { BRAIN_URL } from './brainlink.js';
 const b64uToBytes = (s) => { s = String(s).replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s); const o = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; };
 const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
+// ⏱️ notification frequency (per device). Saved in localStorage ('mochi_push_freq') and synced to mochi-brain.
+export const FREQ_KEY = 'mochi_push_freq';
+export const FREQS = [
+  ['all', 'all updates', 'every update + the 7 PM recap'],
+  ['highlights', 'highlights', 'big moments (songs, art, beats…) + 7 PM recap'],
+  ['few', 'a few a day', 'up to 2 updates a day + 7 PM recap'],
+  ['daily', 'recap only', 'just the 7 PM daily recap'],
+];
+const FREQ_IDS = FREQS.map((f) => f[0]);
+export function getPushFreq() { try { const v = localStorage.getItem(FREQ_KEY); return FREQ_IDS.includes(v) ? v : 'all'; } catch { return 'all'; } }
+function savePushFreq(v) { try { localStorage.setItem(FREQ_KEY, v); } catch {} }
+const freqBoxHTML = (where) => '<div class="pushFreq pf-' + where + '" data-pushfreq hidden>'
+  + '<div class="pfLabel">⏱️ how often</div>'
+  + '<div class="pfPills" role="radiogroup" aria-label="notification frequency">' + FREQS.map(([id, label]) => '<button type="button" role="radio" data-freq="' + id + '" aria-checked="false">' + label + '</button>').join('') + '</div>'
+  + '<div class="pfDesc" data-pfdesc></div>'
+  + '</div>';
+
 export function setupPushToggle(params) {
   const btn = document.getElementById('pushBtn'); if (!btn) return null;
   const root = document.getElementById('ui');
@@ -15,7 +32,33 @@ export function setupPushToggle(params) {
     const t = document.createElement('div'); t.className = 'toast pushToast'; t.textContent = msg; root.appendChild(t);
     setTimeout(() => t.classList.add('gone'), 4200); setTimeout(() => t.remove(), 5000);
   };
-  const render = () => { btn.textContent = LABEL[state] || LABEL.off; btn.classList.toggle('on', state === 'on'); btn.dataset.state = state; btn.setAttribute('aria-pressed', state === 'on' ? 'true' : 'false'); };
+  // frequency controls: one right under 🔔 in the ⋯ menu, one in ⚙️ settings under "Notifications"
+  const boxes = [];
+  {
+    const menu = document.createElement('div'); menu.innerHTML = freqBoxHTML('menu');
+    const mb = menu.firstElementChild; btn.insertAdjacentElement('afterend', mb); boxes.push(mb);
+  }
+  let freq = getPushFreq(), syncedOnce = false;
+  const paintFreq = () => {
+    const on = state === 'on';
+    for (const box of boxes) {
+      box.hidden = !on;
+      box.querySelectorAll('[data-freq]').forEach((b) => { const sel = b.dataset.freq === freq; b.classList.toggle('on', sel); b.setAttribute('aria-checked', String(sel)); });
+      const d = box.querySelector('[data-pfdesc]'); if (d) d.textContent = (FREQS.find((f) => f[0] === freq) || FREQS[0])[2];
+    }
+  };
+  const mountSettings = () => {
+    const panel = document.querySelector('#ui .settings'); if (!panel || panel.querySelector('[data-pushfreq]')) return !!panel;
+    const wrap = document.createElement('div'); wrap.innerHTML = '<h4>Notifications</h4>' + freqBoxHTML('settings');
+    const look = [...panel.querySelectorAll('h4')].find((h) => /graphics/i.test(h.textContent));
+    const nodes = [...wrap.childNodes];
+    if (look) look.before(...nodes); else panel.appendChild(wrap);
+    boxes.push(panel.querySelector('.pf-settings'));
+    paintFreq();
+    return true;
+  };
+  if (!mountSettings()) { const mo = new MutationObserver(() => { if (mountSettings()) mo.disconnect(); }); mo.observe(document.getElementById('ui') || document.body, { childList: true, subtree: true }); }
+  const render = () => { btn.textContent = LABEL[state] || LABEL.off; btn.classList.toggle('on', state === 'on'); btn.dataset.state = state; btn.setAttribute('aria-pressed', state === 'on' ? 'true' : 'false'); paintFreq(); };
   const reg = async () => {
     const r = await navigator.serviceWorker.getRegistration();
     if (r) return r;
@@ -42,7 +85,29 @@ export function setupPushToggle(params) {
       state = sub ? 'on' : 'off';
     } catch { state = 'off'; }
     render();
+    if (state === 'on' && !syncedOnce) { syncedOnce = true; syncFreq(); } // once per page load, not on every tab refocus
   }
+
+  const currentSub = async () => { try { const r = await navigator.serviceWorker.getRegistration(); return r ? await r.pushManager.getSubscription() : null; } catch { return null; } };
+  // push the saved frequency to the brain for this device's subscription
+  async function syncFreq() {
+    const sub = await currentSub(); if (!sub) return false;
+    let res = await post('/push/prefs', { endpoint: sub.endpoint, freq });
+    if (res.status === 404) res = await post('/push/subscribe', { ...sub.toJSON(), freq }); // brain lost it (or pruned): re-register
+    return res.ok;
+  }
+  async function chooseFreq(v) {
+    if (!FREQ_IDS.includes(v) || v === freq) return;
+    freq = v; savePushFreq(v); paintFreq();
+    const label = (FREQS.find((f) => f[0] === v) || FREQS[0])[1];
+    try { const ok = await syncFreq(); toast(ok ? 'notification frequency: ' + label : 'saved "' + label + '" on this device. mochi\'s brain didn\'t answer, it\'ll sync next time.'); }
+    catch { toast('saved "' + label + '" on this device. it\'ll sync next time.'); }
+  }
+  document.addEventListener('click', (e) => { // capture: the ⋯ menu stops clicks from bubbling
+    const b = e.target.closest?.('[data-pushfreq] [data-freq]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); b.blur(); chooseFreq(b.dataset.freq);
+  }, true);
+  addEventListener('storage', (e) => { if (e.key === FREQ_KEY) { freq = getPushFreq(); paintFreq(); } });
 
   async function enable() {
     const perm = await Notification.requestPermission();
@@ -57,7 +122,7 @@ export function setupPushToggle(params) {
       if (cur && cur !== key) { try { await sub.unsubscribe(); } catch {} sub = null; }
     }
     if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) });
-    const res = await post('/push/subscribe', sub.toJSON());
+    const res = await post('/push/subscribe', { ...sub.toJSON(), freq });
     if (!res.ok) { state = 'off'; render(); toast("couldn't save notifications with mochi's brain. try again in a bit."); return; }
     state = 'on'; render(); toast('notifications on! mochi will ping you here 🥝');
   }
@@ -86,5 +151,5 @@ export function setupPushToggle(params) {
   render();
   refresh();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !busy) refresh(); });
-  return { refresh, get state() { return state; } };
+  return { refresh, get state() { return state; }, get freq() { return freq; } };
 }

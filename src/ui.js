@@ -76,6 +76,7 @@ export function buildUI(state, weather, { onZone, onFollow, onWalk, onSettings, 
       <button id="mailBtn" title="mochi's mailbox: write him a note, read his letters">📬 mail</button>
       <button id="flyBtn" title="camera follows the plane while Mochi is flying">✈️ fly-cam</button>
       <button id="pushBtn" type="button" title="get mochi's updates as notifications from this app" aria-pressed="false">🔔 notifications…</button>
+      <button id="themeBtn" type="button" data-theme-toggle aria-pressed="false" title="switch to dark mode (easier on the eyes at night)">🌙 dark mode: off</button>
     </div>
     <span class="hint">drag to look around · tap mochi to make him hop · tap a place to send him${canWalk ? (matchMedia('(pointer: coarse)').matches ? ' · 🚶 walk = stick + drag' : ' · 🚶 walk = WASD') : ''}</span>
   </div>

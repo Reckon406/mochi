@@ -36,6 +36,7 @@ export function buildSettingsPanel(root, settings, { music }) {
   const sel = (k, label, opts) => `<label class="srow"><span>${label}</span><select data-k="${k}">${opts.map(([v, t]) => `<option value="${v}" ${s[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   const songs = music.songs;
   el.innerHTML = `<header><b>⚙️ Settings</b><button class="sclose" aria-label="close">✕</button></header>
+    <h4>Look</h4><button type="button" class="stheme" data-theme-toggle aria-pressed="false">🌙 dark mode: off</button>
     <h4>Graphics</h4>${sel('quality', 'Quality', [['auto', 'Auto (' + autoQuality() + ')'], ['low', 'Low (fast)'], ['medium', 'Medium'], ['high', 'High (pretty)'], ['ultra', 'Ultra (AO, heavy)']])}${chk('shadows', 'Shadows')}${chk('bloom', 'Glow / bloom')}${sel('wildlife', 'Wildlife', [['off', 'Off'], ['few', 'A few'], ['normal', 'Normal'], ['lots', 'Lots']])}${sel('season', 'Season', [['auto', 'Real date'], ['spring', 'Spring'], ['summer', 'Summer'], ['fall', 'Fall'], ['winter', 'Winter']])}
     ${rng('particles', 'Rain / snow amount', 0, 1.5, 0.1)}${rng('detail', 'Grass & flowers', 0.2, 1.5, 0.1)}<p class="snote" data-note hidden>grass + weather amount change after a <a href="#" data-reload>reload</a></p>
     <h4>Mochi</h4>${sel('mochiStyle', 'Mochi style', [['new', 'New'], ['classic', 'Classic']])}${sel('squirrelStyle', 'Squirrel style', [['new', 'New'], ['classic', 'Classic']])}${sel('wildlifeStyle', 'Wildlife style', [['new', 'New'], ['classic', 'Classic']])}
