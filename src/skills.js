@@ -1,11 +1,15 @@
 // RuneScape-style skills for Mochi's world. Pure logic + localStorage (no DOM, no network, no accounts): each visitor's levels and
 // unlocked tools live in THEIR browser only. Nothing here talks to the shared brain.
 
-/* ── the real RuneScape XP curve ──
-   xp(L) = floor( 1/4 * sum_{n=1}^{L-1} floor( n + 300 * 2^(n/7) ) ); level 99 = 13,034,431 */
+/* ── a gentler RuneScape-style XP curve (Dec 2026 pacing pass) ──
+   xp(L) = floor( 1/4 * sum_{n=1}^{L-1} floor( n + 300 * 2^(n/10) ) ); level 99 = 998,458 (was 2^(n/7), 13,034,431).
+   The table only went DOWN, so saved xp can only mean the same or a higher level: nobody loses progress. */
+import { bindSynergySkills, getSkillMultiplier, onSkillXp } from './synergies.js'; // 🔗 cross-skill synergies
+
 export const MAX_LEVEL = 99;
 export const MAX_XP = 200000000;
-export const XP_TABLE = (() => { const t = [0, 0]; let pts = 0; for (let L = 2; L <= MAX_LEVEL; L++) { const n = L - 1; pts += Math.floor(n + 300 * Math.pow(2, n / 7)); t[L] = Math.floor(pts / 4); } return t; })();
+export const XP_RATE = 4; /* ⚡ global pacing boost: every xp grant (all skills, offline too) pays 4x */
+export const XP_TABLE = (() => { const t = [0, 0]; let pts = 0; for (let L = 2; L <= MAX_LEVEL; L++) { const n = L - 1; pts += Math.floor(n + 300 * Math.pow(2, n / 10)); t[L] = Math.floor(pts / 4); } return t; })();
 export const xpForLevel = (L) => XP_TABLE[Math.max(1, Math.min(MAX_LEVEL, L | 0))];
 export function levelForXp(xp) { xp = Math.max(0, +xp || 0); let lo = 1, hi = MAX_LEVEL; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (XP_TABLE[mid] <= xp) lo = mid; else hi = mid - 1; } return lo; }
 
@@ -26,6 +30,7 @@ export const SKILLS = {
   flying:     { name: 'Flying',     icon: '✈️', color: '#8ab8d8', blurb: 'the bush plane over the Bitterroot (once it is owned).' },
   gaming:     { name: 'Gaming',     icon: '🎮', color: '#48b8a8', blurb: 'hunting the game disc and playing video games.' },
   wildlife:   { name: 'Wildlife',   icon: '🐦', color: '#8aa84a', blurb: 'the petrel burrow and whale watching at the telescope.' },
+  construction:{ name: 'Construction',icon: '🔨', color: '#c87f3a', blurb: 'start with the treehouse, build a cozy cabin for mochi and juniper, and add upgrades onto it for extra xp.' },
 };
 export const SKILL_IDS = Object.keys(SKILLS);
 
@@ -34,7 +39,7 @@ export const ACTIVITY_XP = {
   dig: ['foraging', 16], shells: ['foraging', 26], honey: ['foraging', 32], trade: ['foraging', 20],
   plant: ['farming', 14], water: ['farming', 9], harvest: ['farming', 38],
   fish: ['fishing', 6], cook: ['cooking', 45],
-  treehouse: ['woodcutting', 48],
+  treehouse: ['construction', 48], // 🔨 building the treehouse trains Construction (was Woodcutting)
   jam: ['music', 38], beats: ['music', 55],
   paint: ['art', 60], curate: ['art', 28],
   skate: ['agility', 42], cruise: ['agility', 36], swing: ['agility', 30], skip: ['agility', 14],
@@ -43,6 +48,7 @@ export const ACTIVITY_XP = {
   fly: ['flying', 90],
   gaming: ['gaming', 40], disc: ['gaming', 50],
   burrow: ['wildlife', 34], telescope: ['wildlife', 30],
+  cabin_stage: ['construction', 120], cabin_addon: ['construction', 160], cabin_tinker: ['construction', 22],
 };
 /* activities that only count when something actually happened (bag set by life.js steps) */
 const NEEDS = { cook: (b) => !!b.what, plant: (b) => !!b.p, water: (b) => !!b.p, harvest: (b) => !!b.p };
@@ -159,6 +165,17 @@ const T = {
     [30, '🎧', 'big headphones', '+5% gaming xp.', { xp: 0.05 }],
     [50, '🪑', 'gaming beanbag', '+5% gaming xp.', { xp: 0.05 }],
     cape('gaming')],
+  construction: [
+    [1, '🔨', 'treehouse planks', 'start with the treehouse: every time Mochi works on it, you earn Construction xp.'],
+    [2, '📐', 'cabin foundation plans', 'unlocks stage 1 of the cabin: a stone foundation + timber floor deck on the cabin plot.'],
+    [3, '🪵', 'log wall kit', 'unlocks stage 2 of the cabin: warm log walls, a framed doorway + side windows.'],
+    [4, '🏠', 'roof trusses', 'unlocks stage 3 of the cabin: a pitched timber roof, wooden door, glowing windows + welcome mat.'],
+    [5, '🪚', 'hand saw', 'steady cuts. +3% construction xp.', { xp: 0.03 }],
+    [12, '🧰', "builder's tool belt", 'hammer, nails + tape measure. +3% construction xp.', { xp: 0.03 }],
+    [20, '📏', 'brass level', 'everything sits straight. +5% construction xp.', { xp: 0.05 }],
+    [35, '🦺', "builder's vest", 'hi-vis kiwi. +5% construction xp.', { xp: 0.05 }],
+    [50, '🏗️', 'master builder badge', 'the cabin is only the beginning. +5% construction xp, 5% chance of double xp.', { xp: 0.05, lucky: 0.05 }],
+    cape('construction')],
   wildlife: [
     [1, '👁️', 'curious beak', 'it sniffs out friends.'],
     [5, '📓', 'field notebook', '+3% wildlife xp.', { xp: 0.03 }],
@@ -307,6 +324,14 @@ const MS = {
     [55, '🖥️', 'second screen', 'walkthrough open.', { speed: 0.08, perks: { find: 0.08 } }],
     [75, '🥋', 'speedrun belt', 'any% unlocked.', { speed: 0.08, lucky: 0.1 }],
   ],
+  construction: [
+    [6, '🪑', 'porch know-how', 'cabin add-ons unlocked from here on: porch, fireplace, tackle bench, smokehouse, workshop, flower boxes + lanterns. +3% construction xp.', { xp: 0.03 }],
+    [15, '🪛', 'cordless drill', 'zip zip. building goes faster.', { speed: 0.06 }],
+    [30, '🧱', 'stone chisel', 'tidy stonework.', { lucky: 0.06 }],
+    [45, '🏘️', 'architect drawings', 'plans for everything.', { speed: 0.06, xp: 0.03 }],
+    [60, '🏆', 'master builder', 'nothing on the island is beyond you.', { lucky: 0.08, speed: 0.06 }],
+    [80, '👑', 'grand architect', 'the Bitterroot builds differently now.', { xp: 0.05, lucky: 0.08 }],
+  ],
   wildlife: [
     [3, '🥜', 'trail mix', 'friends follow snacks.', { perks: { find: 0.06 } }],
     [12, '📷', 'trail cam', 'caught on camera.', { lucky: 0.06 }],
@@ -384,14 +409,20 @@ export function createSkills({ storage = (typeof localStorage !== 'undefined' ? 
   const boost = (sk) => ITEMS.reduce((a, it) => a + (owned(it) && it.skill === sk && it.fx?.xp ? it.fx.xp : 0), 0);
   const gateLevel = (gate) => ITEMS.find((i) => i.fx?.gate === gate)?.lvl ?? 1;
   const gateOpen = (gate) => { const it = ITEMS.find((i) => i.fx?.gate === gate); return !it || owned(it); };
-  /* grant xp. amount is the base; tools boost it; `mult` is a testing knob (?xpx=) */
+  /* grant xp. amount is the base; tools boost it; `mult` is a testing knob (?xpx=); synergy = 🔗 cross-skill multiplier (opts.synergy === false skips it) */
+  let synDepth = 0;
   function grant(sk, amount, opts = {}) {
     if (!SKILLS[sk] || !(amount > 0)) return null;
-    const before = level(sk); const lucky = opts.roll !== false && Math.random() < luck(sk); const gain = Math.max(1, Math.round(amount * (1 + boost(sk)) * mult * (lucky ? 2 : 1))); const was = S.xp[sk];
+    let syn = 1; if (opts.synergy !== false) { try { syn = getSkillMultiplier(sk).mult || 1; } catch (e) { console.warn('synergy', e); } }
+    const before = level(sk); const lucky = opts.roll !== false && Math.random() < luck(sk); const gain = Math.max(1, Math.round(amount * XP_RATE * (1 + boost(sk)) * mult * syn * (lucky ? 2 : 1))); const was = S.xp[sk];
     S.xp[sk] = Math.min(MAX_XP, was + gain); S.acts++; const after = level(sk);
     const res = { skill: sk, gain: S.xp[sk] - was, before, after, src: opts.src || '', unlocked: [], lucky };
     if (after > before) res.unlocked = ITEMS.filter((i) => i.skill === sk && i.lvl > before && i.lvl <= after);
-    save(); emit('xp', res); if (after > before) emit('level', res); emit('change', res); return res;
+    save();
+    /* 🔗 Woodcutting drops 🪵 lumber for the cabin, Cooking starts the Well-Fed buff. Guarded against re-entry; onSkillXp never grants xp. */
+    if (synDepth === 0) { synDepth++; try { const sx = onSkillXp(sk, res.gain, opts); if (sx?.lumber) res.lumber = sx.lumber; if (sx?.wellFed) res.wellFed = true; } catch (e) { console.warn('synergy', e); } finally { synDepth--; } }
+    if (syn > 1) res.synergy = Math.round((syn - 1) * 100);
+    emit('xp', res); if (after > before) emit('level', res); emit('change', res); return res;
   }
   /* life.js calls this when an activity finishes. who: { user, tag } -> full xp when the visitor directed it, half when Mochi did it on his own */
   function grantActivity(id, bag = {}, who = {}) {
@@ -403,10 +434,12 @@ export function createSkills({ storage = (typeof localStorage !== 'undefined' ? 
   const reset = () => { for (const k of SKILL_IDS) S.xp[k] = 0; S.acts = 0; save(); emit('change', null); };
   const set = (sk, lv) => { if (SKILLS[sk]) { S.xp[sk] = xpForLevel(lv); save(); emit('change', null); } };
   const setXp = (sk, x) => { if (SKILLS[sk]) { S.xp[sk] = Math.max(0, Math.min(MAX_XP, Math.floor(x))); save(); emit('change', null); } }; /* quiet (testing/debug) */
-  return {
+  const api = {
     level, xp, total, totalXp, owned, perk, boost, speed, speedFor, luck, benefits, gateOpen, gateLevel, grant, grantActivity, grantCatch, reset, set, setXp, save,
     get acts() { return S.acts; }, get maxTotal() { return SKILL_IDS.length * MAX_LEVEL; },
     progress(sk) { const L = level(sk), x = xp(sk); if (L >= MAX_LEVEL) return { L, x, cur: XP_TABLE[L], next: null, frac: 1, toNext: 0 }; const a = XP_TABLE[L], b = XP_TABLE[L + 1]; return { L, x, cur: a, next: b, frac: (x - a) / (b - a), toNext: b - x }; },
     on(t, f) { ls[t]?.push(f); return () => { ls[t] = ls[t].filter((q) => q !== f); }; },
   };
+  bindSynergySkills(api);
+  return api;
 }

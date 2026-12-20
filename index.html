@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#f6e7cf" />
+<meta name="theme-color" content="#1c1a17" />
 <script>
 // apply the saved theme before first paint so dark mode never flashes light
 (function () { try { if (localStorage.getItem('mochi_theme') === 'dark') { document.documentElement.dataset.theme = 'dark'; document.documentElement.style.colorScheme = 'dark'; document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1c1a17'); } } catch (e) {} })();
@@ -13,6 +13,7 @@
 <meta name="mobile-web-app-capable" content="yes" />
 <title>Mochi's World 🥝</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥝</text></svg>" />
+<style id="boot-dark">html,body{background:#1a1815;margin:0}#loading{position:fixed;inset:0;display:grid;place-content:center;text-align:center;gap:8px;background:radial-gradient(circle,#2a2621,#1a1815);color:#f3ece1;z-index:10;font-weight:700;font-family:ui-rounded,system-ui,sans-serif}</style>
 </head>
 <body>
 <div id="app">

@@ -8,6 +8,7 @@ import { ART_W, ART_H, LOGO_STRIP, cropPollinationsLogo } from './cropjpeg.js';
 import { normalizeBeat, storeBeat } from './beats.js';
 import { newNotifyState, snapshot, diffEvents, trackEvents, fetchManifest, templateEvent, templateRecap, dayFacts, recapPrompt, eventPrompt, sendNtfy, clean, isQuiet, DAILY_MAX, EVENT_MAX, RECAP_HOUR, QUEUE_MAX_AGE, MANIFEST_URL } from './notify.js';
 import { PUSH_SUBS_KEY, PUSH_SUBS_CAP, webPushEnabled, vapidPublicKey, validateSubscription, validEndpointOnly, upsertSub, removeSub, broadcastWebPush, readFreq, setSubFreq, freqCounts, subFreq, wantsPush, noteEventSent, PUSH_FREQS } from './webpush.js';
+import { syncCreate, syncGet, syncPut, countSyncSlots, SYNC_MAX_BYTES } from './sync.js';
 import { newBdState, bdEnabled, inWeeklyWindow, weekKeyOf, weekFacts, templateWeekly, weeklyPrompt, weeklySubject, sendButtondown, cleanBody, fetchManifest as bdManifest, MANIFEST_URL as BD_MANIFEST_URL, MAX_ATTEMPTS, RETRY_GAP, weeklySkipReason } from './buttondown.js';
 
 const ORIGINS = ['https://reckon406.github.io'];
@@ -72,7 +73,7 @@ function parseRssItems(xml, max = 4) {
 
 function cors(origin) {
   const h = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', vary: 'Origin' };
-  if (okOrigin(origin)) Object.assign(h, { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' });
+  if (okOrigin(origin)) Object.assign(h, { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' });
   return h;
 }
 const json = (o, status, origin) => new Response(JSON.stringify(o), { status, headers: cors(origin) });
@@ -82,19 +83,32 @@ export default {
     const url = new URL(req.url), origin = req.headers.get('origin') || '';
     if (req.method === 'OPTIONS') return new Response(null, { status: okOrigin(origin) ? 204 : 403, headers: cors(origin) });
     const path = url.pathname.replace(/\/+$/, '') || '/';
-    if (req.method === 'POST' && origin && !okOrigin(origin)) return json({ error: 'origin not allowed' }, 403, origin);
+    if ((req.method === 'POST' || req.method === 'PUT') && origin && !okOrigin(origin)) return json({ error: 'origin not allowed' }, 403, origin);
     const ip = req.headers.get('cf-connecting-ip') || 'local';
-    const fwd = (p, extra = {}) => stub(env).fetch('https://brain' + p, { method: req.method, body: req.method === 'POST' ? req.body : undefined, headers: { 'content-type': 'application/json', 'x-ip': ip, 'x-origin': origin, ...extra } });
+    const fwd = (p, extra = {}, body) => stub(env).fetch('https://brain' + p, { method: req.method, body: body !== undefined ? body : (req.method === 'POST' ? req.body : undefined), headers: { 'content-type': 'application/json', 'x-ip': ip, 'x-origin': origin, ...extra } });
     if (path === '/' && req.method === 'GET') return json({ name: 'mochi-brain', hi: 'chirp. try GET /state', endpoints: ['GET /state', 'GET /art/:id', 'POST /chat {message}', 'POST /event {type,...}'], game: GAME_TITLE, cron: '*/5 * * * *' }, 200, origin);
     if (path === '/state' && req.method === 'GET') return withCors(await fwd('/state'), origin);
     if (path.startsWith('/art/') && req.method === 'GET') return await stub(env).fetch('https://brain' + path);
     if (path === '/chat' && req.method === 'POST') return withCors(await fwd('/chat'), origin);
     if (path === '/event' && req.method === 'POST') return withCors(await fwd('/event'), origin);
+    // ☁️ save sync: personal saves shared across a player's devices by an 8-char code
+    if (path === '/sync/create' && req.method === 'POST') {
+      const len = +(req.headers.get('content-length') || 0); if (len > SYNC_MAX_BYTES + 4096) return json({ ok: false, error: 'save too big (max 64 KB)' }, 413, origin);
+      return withCors(await fwd('/sync/create', {}, await req.text()), origin);
+    }
+    if (path.startsWith('/sync/')) {
+      const code = path.slice(6);
+      if (req.method === 'GET') return withCors(await fwd('/sync/' + encodeURIComponent(code)), origin);
+      if (req.method === 'PUT') {
+        const len = +(req.headers.get('content-length') || 0); if (len > SYNC_MAX_BYTES + 4096) return json({ ok: false, error: 'save too big (max 64 KB)' }, 413, origin);
+        return withCors(await fwd('/sync/' + encodeURIComponent(code), {}, await req.text()), origin);
+      }
+    }
     if (path === '/push/key' && req.method === 'GET') return json({ enabled: webPushEnabled(env), publicKey: webPushEnabled(env) ? vapidPublicKey(env) : null }, 200, origin);
     if ((path === '/push/subscribe' || path === '/push/unsubscribe' || path === '/push/prefs') && req.method === 'POST') return withCors(await fwd(path), origin);
     if ((path === '/tick' || path === '/admin') && req.method === 'POST') {
       const tok = req.headers.get('authorization') || ''; if (!env.ADMIN_TOKEN || tok !== 'Bearer ' + env.ADMIN_TOKEN) return json({ error: 'nope' }, 401, origin);
-      return withCors(await fwd(path + url.search, { 'x-mochi-internal': '1' }), origin);
+      return withCors(await fwd(path + url.search, { 'x-mochi-internal': '1' }, await req.text()), origin);
     }
     return json({ error: 'not found' }, 404, origin);
   },
@@ -121,6 +135,8 @@ export class MochiBrain extends DurableObject {
         }));
       }
       if (url.pathname === '/admin' && req.headers.get('x-mochi-internal') === '1') return this.out(await this.admin(req));
+      if (url.pathname === '/sync/create' && req.method === 'POST') return await this.syncRoute('create', req, ip);
+      if (url.pathname.startsWith('/sync/') && (req.method === 'GET' || req.method === 'PUT')) return await this.syncRoute(req.method === 'GET' ? 'get' : 'put', req, ip, url.pathname.slice(6));
       if (url.pathname === '/push/subscribe' && req.method === 'POST') return await this.pushSubscribe(req, ip);
       if (url.pathname === '/push/unsubscribe' && req.method === 'POST') return await this.pushUnsubscribe(req, ip);
       if (url.pathname === '/push/prefs' && req.method === 'POST') return await this.pushPrefs(req, ip);
@@ -782,6 +798,10 @@ reply as json: {"actions": ["id", ...], "mood": "a short lowercase mood", "thoug
 
   async admin(req) {
     let body = {}; try { body = await req.json(); } catch {}
+    if (body && typeof body.sync === 'string') {
+      if (body.sync === 'status') return { sync: { slots: await countSyncSlots(this.ctx.storage), maxSlots: 5000, maxBytes: SYNC_MAX_BYTES } };
+      return { error: 'sync must be status' };
+    }
     if (body && typeof body.push === 'string') {
       const subs = (await this.ctx.storage.get(PUSH_SUBS_KEY)) || [];
       if (body.push === 'status') return { push: { enabled: webPushEnabled(this.env), publicKey: vapidPublicKey(this.env), subscribers: subs.length, cap: PUSH_SUBS_CAP, byFreq: freqCounts(subs), freqs: PUSH_FREQS } };
@@ -902,6 +922,24 @@ reply as json: {"reply": "what mochi says", "action": "id or null", "mood": "sho
     const { list, removed } = removeSub((await this.ctx.storage.get(PUSH_SUBS_KEY)) || [], endpoint);
     if (removed) await this.ctx.storage.put(PUSH_SUBS_KEY, list);
     return this.out({ ok: true, removed });
+  }
+
+  // ☁️ save sync routes (rate limited per IP + globally; codes are ~1.1 trillion combos so guessing is hopeless)
+  async syncRoute(kind, req, ip, code) {
+    const lim = kind === 'create' ? [5, 40] : kind === 'put' ? [12, 300] : [30, 600];
+    if (!this.burstOk(ip, 'sync:' + kind, lim[0]) || !this.burstOk('*', 'sync:' + kind, lim[1])) return this.out({ ok: false, error: 'slow down' }, 429);
+    let body = {};
+    if (kind !== 'get') {
+      const txt = await req.text();
+      if (new TextEncoder().encode(txt).length > SYNC_MAX_BYTES + 4096) return this.out({ ok: false, error: 'save too big (max 64 KB)' }, 413);
+      if (txt.trim()) { try { body = JSON.parse(txt); } catch { return this.out({ ok: false, error: 'bad json' }, 400); } }
+      else if (kind === 'put') return this.out({ ok: false, error: 'bad json' }, 400);
+      if (!txt.trim()) body = { data: {} };
+    }
+    const st = this.ctx.storage;
+    const r = kind === 'create' ? await syncCreate(st, body) : kind === 'put' ? await syncPut(st, code, body) : await syncGet(st, code);
+    const { status, ...rest } = r;
+    return this.out(rest, status);
   }
 
   // ── browser-reported events ──

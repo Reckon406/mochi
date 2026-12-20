@@ -163,8 +163,9 @@ ${SKYREFL_GLSL}
 float riverX(float z){ return 30.0*sin(z/240.0) + 12.0*sin(z/83.0); }
 float riverXd(float z){ return 30.0/240.0*cos(z/240.0) + 12.0/83.0*cos(z/83.0); }
 float riverW(float z){ return 8.0 + 58.0*exp(-pow(z/118.0, 2.0)); }
+float riverWidenE(float z){ return 9.0*exp(-pow((z - 3.0)/30.0, 2.0)); } // matches layout.js riverWidenE
 float bedH(vec2 p){
-  float w = riverW(p.y); float adx = abs(p.x - riverX(p.y));
+  float w = riverW(p.y) + (p.x > riverX(p.y) ? riverWidenE(p.y) : 0.0); float adx = abs(p.x - riverX(p.y));
   float h = mix(uFloorY, uBedY, smoothstep(w + 5.0, w - 3.0, adx));
   vec2 uv = (p - uRect.xy) / uRect.z;
   if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) h = max(h, texture2D(uDepth, uv).r * 8.0 - 4.0);
@@ -226,7 +227,12 @@ void main(){
   // foam: waterline + riffles over shallows + wakes trailing downstream of rocks/bars/the island
   float fn = vnoise(qa * vec2(3.0, 1.2)) * 0.6 + vnoise(qa * vec2(7.0, 2.5) + 3.0) * 0.4;
   float foam = smoothstep(0.06, 0.0, depth) * 0.35;
-  foam += smoothstep(0.3, 0.04, depth) * smoothstep(0.6, 0.95, sin(depth * 22.0 - t * 2.2 + fn * 4.0) * 0.5 + 0.5) * 0.28; // lapping shoreline bands
+  // lapping shoreline bands: wider bands (lower depth frequency) + slower drift, faded with distance and when the bands get
+    // thinner than a pixel (grazing angles / far shore), so the island edges lap gently instead of shimmering or strobing
+    float shoreFade = 1.0 - smoothstep(45.0, 140.0, length(cameraPosition - vWorld));
+    float bandPh = depth * 11.0 - t * 1.1 + fn * 2.5;
+    float bandAA = 1.0 - smoothstep(0.6, 2.2, fwidth(bandPh));
+    foam += smoothstep(0.3, 0.04, depth) * mix(0.14, smoothstep(0.6, 0.95, sin(bandPh) * 0.5 + 0.5) * 0.28, bandAA) * shoreFade;
   foam += smoothstep(0.35, 0.1, depth) * smoothstep(0.65, 0.9, fn) * 0.35;
   float wake = 0.0;
   for (int k = 1; k <= 4; k++) { float fk = float(k); float du = uWaterY - bedH(p - fd * fk * 0.9); wake += smoothstep(0.25, 0.0, du) * (1.0 - fk * 0.2); }

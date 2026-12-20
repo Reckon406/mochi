@@ -88,6 +88,12 @@ export function isletSurfH(x, z) {
 // the Bitterroot's centreline + half-width (must match the GLSL copy in water.js). Widened in v2 for the bigger island
 export function riverX(z) { return 30 * Math.sin(z / 240) + 12 * Math.sin(z / 83); }
 export function riverW(z) { return 8 + 58 * Math.exp(-Math.pow(z / 118, 2)); }
+// Dec 2026: the east channel beside Mochi's farm peninsula was only ~4-8 m wide. Push the east (Sapphire side) bank out by up to
+// RIVER_EAST_WIDEN metres along the farm, easing back to the old bank upstream and downstream. The west bank is unchanged.
+export const RIVER_EAST_WIDEN = 9;
+export function riverWidenE(z) { return RIVER_EAST_WIDEN * Math.exp(-Math.pow((z - 3) / 30, 2)); }
+// half-width of the river on one side (side > 0 = east bank, side < 0 = west bank)
+export function riverSideW(z, side) { return riverW(z) + (side > 0 ? riverWidenE(z) : 0); }
 export const RIVER_ROCKS = [[-21, -5, 1.0], [-20, 9, 0.75], [-25, 1.5, 0.6], [24, 2, 1.1], [27, 10, 0.8], [21, -9, 0.7], [-10, -27, 0.8], [6, 27, 1.0], [-3, 31, 0.7], [27, -18, 0.9], [-25, 18, 0.7], [16, -31, 0.8], [-16, -18, 0.6], [12, 22, 0.6]].map(([x, z, r]) => [x * K * G, z * K * G, r * 1.2]).filter(([x, z]) => Math.abs(x - riverX(z)) < riverW(z) - 6);
 export function rockH(x, z) { let h = -Infinity; for (const [rx, rz, rr] of RIVER_ROCKS) { const d = Math.hypot(x - rx, z - rz); if (d < rr) h = Math.max(h, WATER_Y + 0.3 * rr - 1.6 * rr * (d / rr) * (d / rr)); } return h; }
 
@@ -160,6 +166,9 @@ export const WISH = { tub: { x: -10.0 * SP, z: -17.6 * SP }, burrow: { x: -4.5 *
 // gaming nook (TV + console + beanbag) just east of the hut: TV at GAMING, screen faces the cushion
 export const GAMING = { x: -3.0 * SP, z: -16.7 * SP, cx: -3.55 * SP, cz: -14.85 * SP }; GAMING.yaw = Math.atan2(GAMING.cx - GAMING.x, GAMING.cz - GAMING.z);
 export const RANGE = { x: -22.6 * SP, z: -6.6 * SP, bench: -19.4 * SP, len: 6.3 }; RANGE.tgt = RANGE.bench - RANGE.len;
+// 🔨 Construction (Dec 2026): the cabin plot on the open east meadow edge. Local +z of the cabin = its front (door + porch), turned to face the island centre.
+export const CABIN = { x: 33.6, z: 13.6, w: 3.6, d: 3.0 }; { const L = Math.hypot(CABIN.x, CABIN.z); CABIN.fx = -CABIN.x / L; CABIN.fz = -CABIN.z / L; CABIN.yaw = Math.atan2(CABIN.fx, CABIN.fz); }
+CABIN.spot = [CABIN.x + CABIN.fx * 5.2, CABIN.z + CABIN.fz * 5.2];
 export const ZONES = [
   { id: 'hut', name: 'Hut & Nest', emoji: '🛖', pos: Z(-4.2, -8.0), spot: S(-2.6, -5.9, -4.2, -8.0), keys: ['hut', 'home', 'house', 'nest', 'roof', 'ladder', 'bed', 'sleep', 'inside', 'door'] },
   { id: 'tree', name: 'Big Tree', emoji: '🌳', pos: Z(4.4, -9.0), spot: S(3.4, -7.0, 4.4, -9.0), keys: ['big tree', 'treehouse', 'tree house', 'oak', 'tree', 'shade', 'leaves', 'branch', 'climb', 'owl'] },
@@ -187,6 +196,7 @@ export const ZONES = [
   { id: 'grove', name: 'Ponderosa Grove', emoji: '🌲', pos: [GROVE.x, GROVE.z], spot: [GROVE.x + 2.4, GROVE.z + 2.8], keys: ['grove', 'ponderosa', 'aspen', 'cottonwood', 'woods', 'forest', 'trees'] },
   { id: 'knoll', name: 'River Overlook', emoji: '🌅', pos: [KNOLL.x, KNOLL.z], spot: [KNOLL.x - 3.2, KNOLL.z - 2.8], keys: ['knoll', 'hill', 'overlook', 'rise', 'bench', 'river view', 'knoll overlook'] },
   { id: 'southdock', name: 'South Fishing Spot', emoji: '🎣', pos: [FISH2.x0 + FISH2.dx * FISH2.len * 0.45, FISH2.z0 + FISH2.dz * FISH2.len * 0.45], spot: [FISH2.x0 + FISH2.dx * FISH2.len * 0.7, FISH2.z0 + FISH2.dz * FISH2.len * 0.7], keys: ['south fishing', 'south dock', 'second dock', 'new dock', 'south pier', 'south shore fishing', 'fishing rock'] },
+  { id: 'cabin', name: 'Cabin Plot', emoji: '🏡', pos: [CABIN.x, CABIN.z], spot: [CABIN.spot[0], CABIN.spot[1]], keys: ['cabin', 'cabin plot', 'cottage', 'build site', 'building plot', 'construction', 'porch'] },
 ];
 
 
@@ -213,6 +223,7 @@ export const OBSTACLES = [
   { x: WISH.tub.x, z: WISH.tub.z, r: 0.85 }, { x: WISH.burrow.x, z: WISH.burrow.z, r: 1.0 }, { x: WISH.owlbox.x, z: WISH.owlbox.z, r: 0.3 }, { x: WISH.scope.x, z: WISH.scope.z, r: 0.3 },
   ...PROP_SPOTS.map((p) => ({ x: p.x, z: p.z, r: p.r })),
   { x: GAMING.x, z: GAMING.z, r: 0.75 },
+  { x: CABIN.x, z: CABIN.z, r: 2.5 }, // cabin (construction plot / built cabin)
   { x: RANGE.tgt - 0.3, z: RANGE.z, r: 1.6 }, { x: RANGE.bench, z: RANGE.z, r: 0.4 }, { x: RANGE.bench + 0.4, z: RANGE.z - 2.5, r: 0.7 }, { x: RANGE.bench + 0.2, z: RANGE.z + 2.4, r: 0.6 }, { x: RANGE.x - 1.6, z: RANGE.z - 2.2, r: 0.5 }, // range: targets/berm, bench, vending, rack, clay thrower
 ];
 export const WALLS = [];

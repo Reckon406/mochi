@@ -6,7 +6,7 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "tick": "curl -s -X POST -H 'origin: http://localhost:5173' http://localhost:8787/tick",
-    "test": "node --test test/buttondown.test.mjs test/webpush.test.mjs && node test/do-harness.mjs"
+    "test": "node --test test/buttondown.test.mjs test/webpush.test.mjs test/sync.test.mjs && node test/do-harness.mjs"
   },
   "dependencies": {
     "jpeg-js": "^0.4.4",

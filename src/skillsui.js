@@ -4,6 +4,7 @@
 // Everything is local to this visitor.
 import { SKILLS, SKILL_IDS, ITEMS, itemsFor, fmtXp, MAX_LEVEL, benefitText } from './skills.js';
 import { FISH } from './fish.js';
+import { getSkillMultiplier, getActiveSynergies, wellFedLeft, fmtLeft } from './synergies.js'; // 🔗 cross-skill synergies
 import { CROPS } from './features.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -24,6 +25,7 @@ const LINES = {
   flying: ['flying {L}!! contact! (i still do not know what that means)', 'flying {L}. wings AND an airplane. unfair advantage'],
   gaming: ['gaming {L}! the avocado game stands no chance', 'gaming {L}. snacks + skill'],
   wildlife: ['wildlife {L}! the petrels and i are tight', 'wildlife {L}. i can whisper to whales (they ignore me)'],
+  construction: ['construction {L}! i built that. with my wings. mostly', 'construction {L}. measure twice, bonk once'],
 };
 
 export function createSkillsUI({ skills, trainer, life, say = () => {}, music, mochi, sfx }) {
@@ -94,7 +96,27 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
     #skillsPanel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: min(84vh, 720px); border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); }
     #skillsPanel .sk { min-height: 84px; } #skillsPanel .sk .lv { font-size: 26px; }
     #xpDrops { top: calc(max(10px, env(safe-area-inset-top)) + 112px); } #lvlBanner { top: calc(max(10px, env(safe-area-inset-top)) + 140px); }
-  }`;
+  }
+  /* 🔗 cross-skill synergies */
+  #skillsPanel .syn-strip { background: #eef6ff; border: 2px solid #c9dcf2; border-radius: 14px; padding: 8px 10px; margin: 2px 0 8px; }
+  #skillsPanel .syn-strip > b { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; margin-bottom: 4px; }
+  #skillsPanel .syn-strip > b .wf { font-size: 11.5px; background: #ffe2b8; color: #6a3d10; border-radius: 99px; padding: 2px 8px; }
+  #skillsPanel .syn-row { display: flex; gap: 6px; align-items: baseline; font-size: 12px; line-height: 1.35; padding: 2px 0; }
+  #skillsPanel .syn-row.off { opacity: .6; }
+  #skillsPanel .syn-row .sx-ic { flex: 0 0 auto; }
+  #skillsPanel .syn-row .sx-tx { flex: 1; min-width: 0; }
+  #skillsPanel .syn-row .sx-tx small { opacity: .72; font-weight: 700; }
+  #skillsPanel .syn-none { font-size: 12px; opacity: .75; }
+  #skillsPanel .sxp { display: inline-block; background: #d9f2d4; color: #1f6b2a; border-radius: 99px; padding: 0 6px; font-size: 10.5px; font-weight: 900; margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+  #skillsPanel .sk .sxp { position: absolute; right: 6px; top: 6px; margin: 0; }
+  #skillsPanel .sk { position: relative; }
+  #skillsPanel .syn-detail { background: #eef6ff; border: 2px solid #c9dcf2; border-radius: 14px; padding: 8px 10px; margin: 8px 0; font-size: 12.5px; }
+  #skillsPanel .syn-detail b.hd { display: block; margin-bottom: 3px; }
+  #skillsPanel .syn-detail .syn-row { justify-content: space-between; }
+  html[data-theme="dark"] #skillsPanel .syn-strip, html[data-theme="dark"] #skillsPanel .syn-detail { background: #1f2a36; border-color: #3a4f66; color: #e6eef7; }
+  html[data-theme="dark"] #skillsPanel .syn-strip > b .wf { background: #4a3820; color: #ffd9a0; }
+  html[data-theme="dark"] #skillsPanel .sxp { background: #243a26; color: #a6e0a0; }
+`;
   document.head.appendChild(css);
 
   const drops = document.createElement('div'); drops.id = 'xpDrops'; document.body.appendChild(drops);
@@ -167,13 +189,31 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
       : c.id ? `he walks there and does it (3 in a row, then he goes back to his own plans). ${esc(c.note || '')}` : '';
     return `<div class="strip" style="background:#fff2da"><span>${c.id ? `send Mochi to train ${esc(S.name.toLowerCase())}: ${how}` : `🚫 ${esc(c.why)}`}</span><button class="pill" data-act="train" data-sk="${sk}" ${c.id ? '' : 'disabled'}>🧭 train</button></div>`;
   };
+
+  /* 🔗 cross-skill synergies: summary strip + per-skill +% pills */
+  const synPill = (k) => { let m; try { m = getSkillMultiplier(k); } catch { return ''; } return m.pct > 0 ? `<span class="sxp" title="${esc(m.reasons.map((r) => '+' + r.pct + '% ' + r.label).join(' · '))}">+${m.pct}%</span>` : ''; };
+  const skName = (k) => k === 'all' ? 'all skills' : (SKILLS[k]?.name || k);
+  function synStrip() {
+    let list = []; try { list = getActiveSynergies(); } catch { return ''; }
+    const left = wellFedLeft();
+    const rows = list.map((a) => {
+      const pctTxt = a.pct ? (a.per && new Set(Object.values(a.per)).size > 1 ? Object.entries(a.per).map(([k, v]) => '+' + v + '% ' + skName(k)).join(', ') : '+' + a.pct + '% ' + a.skills.map(skName).join(' / ')) : '';
+      return `<div class="syn-row ${a.active ? '' : 'off'}"><span class="sx-ic">${a.icon}</span><span class="sx-tx">${esc(a.label)}${a.left ? ' · ' + fmtLeft(a.left) + ' left' : ''}${pctTxt ? ' <b>' + esc(pctTxt) + '</b>' : ''}${a.active ? '' : ' <small>(not active yet)</small>'}</span></div>`;
+    }).join('');
+    return `<div class="syn-strip"><b><span>🔗 Active Synergies</span>${left > 0 ? '<span class="wf">🍽️ well-fed ' + fmtLeft(left) + '</span>' : ''}</b>${rows || '<div class="syn-none">none yet</div>'}</div>`;
+  }
+  function synDetail(sk) {
+    let m; try { m = getSkillMultiplier(sk); } catch { return ''; }
+    if (!m.pct) return `<div class="syn-detail"><b class="hd">🔗 Synergies</b><span style="opacity:.75">no bonus right now. level linked skills, cook a meal, or build cabin add-ons.</span></div>`;
+    return `<div class="syn-detail"><b class="hd">🔗 Synergies · +${m.pct}% ${esc(SKILLS[sk].name)} xp</b>${m.reasons.map((r) => `<div class="syn-row"><span class="sx-tx">${esc(r.label)}</span><span class="sxp">+${r.pct}%</span></div>`).join('')}</div>`;
+  }
   function gridView() {
     const st = trainer?.status?.();
     const tiles = SKILL_IDS.map((k) => { const S = SKILLS[k], p = skills.progress(k); return `<button class="sk ${p.L >= MAX_LEVEL ? 'max' : ''}" data-sk="${k}" aria-label="${esc(S.name)} level ${p.L}">
-      <div class="r1"><span class="ic">${S.icon}</span><span class="lv">${p.L}<i>/99</i></span></div><div><div class="nm">${esc(S.name)}</div><div class="pb"><b style="width:${(p.frac * 100).toFixed(1)}%;background:${S.color}"></b></div></div></button>`; }).join('');
+      <div class="r1"><span class="ic">${S.icon}</span><span class="lv">${p.L}<i>/99</i></span></div><div><div class="nm">${esc(S.name)}${synPill(k)}</div><div class="pb"><b style="width:${(p.frac * 100).toFixed(1)}%;background:${S.color}"></b></div></div></button>`; }).join('');
     const tot = `<div class="sk tot"><div class="r1"><span class="ic">🏅</span><span class="lv">${skills.total()}<i>/${skills.maxTotal}</i></span></div><div><div class="nm">Total level</div><div class="pb"><b style="width:${(skills.total() / skills.maxTotal * 100).toFixed(1)}%;background:#ffe08a"></b></div></div></div>`;
     const txp = `<div class="sk tot"><div class="r1"><span class="ic">✨</span><span class="lv" style="font-size:17px">${fmtXp(skills.totalXp())}</span></div><div><div class="nm">Total xp</div></div></div>`;
-    return `${st ? `<div class="strip"><span>🧭 Mochi is training <b>${esc(SKILLS[st.skill].name.toLowerCase())}</b> ${st.done}/${st.total}</span><button class="pill alt" data-act="stop">stop</button></div>` : '<div class="note">tap a skill to see xp, unlocks, and to send Mochi to train it. levels run 1–99 on the real RuneScape curve (level 99 = 13,034,431 xp).</div>'}
+    return synStrip() + `${st ? `<div class="strip"><span>🧭 Mochi is training <b>${esc(SKILLS[st.skill].name.toLowerCase())}</b> ${st.done}/${st.total}</span><button class="pill alt" data-act="stop">stop</button></div>` : '<div class="note">tap a skill to see xp, unlocks, and to send Mochi to train it. levels run 1–99 on the real RuneScape curve (level 99 = 13,034,431 xp).</div>'}
       <div class="grid">${tiles}${tot}${txp}</div>`;
   }
   function detailView(sk) {
@@ -187,7 +227,7 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
       <div class="bar"><i style="width:${(p.frac * 100).toFixed(1)}%;background:${S.color}"></i></div>
       <div class="stats"><div><small>current xp</small><b>${fmtXp(p.x)}</b></div><div><small>${p.next ? `xp to level ${p.L + 1}` : 'maxed'}</small><b>${p.next ? fmtXp(p.toNext) : '🌟 99'}</b></div>
         <div><small>level ${Math.min(MAX_LEVEL, p.L + 1)} at</small><b>${p.next ? fmtXp(p.next) : fmtXp(p.cur)}</b></div><div><small>tool bonus</small><b>+${Math.round(skills.boost(sk) * 100)}% xp${skills.speed(sk) ? ` · +${Math.round(skills.speed(sk) * 100)}% speed` : ''}</b></div></div>
-      ${perksBox}${nextRw}${trainRow(sk)}${note ? `<div class="note">${esc(note)}</div>` : ''}
+      ${synDetail(sk)}${perksBox}${nextRw}${trainRow(sk)}${note ? `<div class="note">${esc(note)}</div>` : ''}
       <h4>unlocks${nextIt ? ` · next: ${nextIt.icon} ${esc(nextIt.name)} at ${nextIt.lvl}` : ''}</h4>${un}`;
   }
   const BAG_EM = { worms: '🪱', honey: '🍯', shells: '🐚', firewood: '🪵', acorns: '🌰', caps: '🧢' };
@@ -224,7 +264,7 @@ export function createSkillsUI({ skills, trainer, life, say = () => {}, music, m
   function open(sk, which) {
     if (typeof sk === 'string' && SKILLS[sk]) { view = sk; tab = 'skills'; } else { view = 'grid'; if (which === 'items') tab = 'items'; else tab = 'skills'; }
     if (which === 'items') tab = 'items';
-    note = ''; panel.hidden = false; scrim.hidden = false; btn.classList.add('on'); mini.classList.add('on'); render(); clearInterval(timer); timer = setInterval(() => { if (!panel.hidden && (tab === 'items' || trainer?.active)) { const sc = panel.querySelector('.body')?.scrollTop || 0; render(); const b = panel.querySelector('.body'); if (b) b.scrollTop = sc; } }, 1500);
+    note = ''; panel.hidden = false; scrim.hidden = false; btn.classList.add('on'); mini.classList.add('on'); render(); clearInterval(timer); timer = setInterval(() => { if (!panel.hidden && (tab === 'items' || trainer?.active || wellFedLeft() > 0)) { const sc = panel.querySelector('.body')?.scrollTop || 0; render(); const b = panel.querySelector('.body'); if (b) b.scrollTop = sc; } }, 1500);
   }
   function close() { panel.hidden = true; scrim.hidden = true; btn.classList.remove('on'); mini.classList.remove('on'); clearInterval(timer); }
   btn.addEventListener('click', toggle);

@@ -80,7 +80,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #c6dcec; fon
 .hint { font-size: 11.5px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); max-width: 210px; text-align: right; font-weight: 600; }
 .toast { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); background: #fff3e0; border-radius: 14px; padding: 10px 14px; font-size: 13px; box-shadow: 0 6px 20px rgba(60,30,10,.18); transition: opacity .6s; }
 .toast.gone { opacity: 0; pointer-events: none; }
-#loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; background: radial-gradient(circle, #fff4e0, #f2d9b8); z-index: 10; font-weight: 700; transition: opacity .8s; color: var(--ink); }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 8px; background: radial-gradient(circle, #2a2621, #1a1815); z-index: 10; font-weight: 700; transition: opacity .8s; color: #f3ece1; }
 #loading.gone { opacity: 0; pointer-events: none; }
 .egg { font-size: 54px; animation: wob 1s ease-in-out infinite; }
 @keyframes wob { 50% { transform: rotate(12deg); } }
@@ -369,3 +369,42 @@ html[data-theme="dark"] .skChip.bail { background: #432824; }
 html[data-theme="dark"] .pushFreq { background: rgba(243, 220, 180, 0.06); }
 html[data-theme="dark"] .morePop .pushFreq .pfPills button, html[data-theme="dark"] .settings .pushFreq .pfPills button { background: var(--dm-raised); color: var(--ink); box-shadow: 0 0 0 1px var(--dm-edge) inset; }
 html[data-theme="dark"] .morePop .pushFreq .pfPills button.on, html[data-theme="dark"] .settings .pushFreq .pfPills button.on { background: var(--dm-on); color: var(--dm-on-ink); }
+
+/* ── ☁️ Save Sync (⚙️ settings) ── */
+.settings .saveSync { padding: 10px; border-radius: 14px; background: rgba(120, 80, 40, 0.07); display: flex; flex-direction: column; gap: 8px; }
+.settings .saveSync p { margin: 0; }
+.settings .saveSync .ssIntro { font-size: 12px; line-height: 1.35; opacity: .85; }
+.settings .saveSync .ssNote { font-size: 11px; line-height: 1.3; opacity: .62; }
+.settings .saveSync .ssBtn { border: 0; border-radius: 99px; padding: 7px 12px; font: 700 12px var(--font); background: rgba(255, 255, 255, 0.85); color: var(--ink);
+  cursor: pointer; box-shadow: 0 1px 2px rgba(60,30,10,.12); white-space: nowrap; }
+.settings .saveSync .ssBtn:disabled { opacity: .45; cursor: default; }
+.settings .saveSync .ssBtn.ssPrimary { background: var(--ink); color: #fff8ec; }
+.settings .saveSync .ssBtn.ssSmall { padding: 5px 10px; font-size: 11.5px; }
+.settings .saveSync .ssBtn.ssDanger { background: transparent; box-shadow: 0 0 0 1px rgba(120,80,40,.28) inset; opacity: .8; }
+.settings .saveSync .ssLinkRow { display: flex; gap: 6px; }
+.settings .saveSync .ssInput { flex: 1; min-width: 0; border: 1px solid rgba(120,80,40,.25); border-radius: 10px; padding: 6px 10px; font: 800 14px ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: .12em; text-transform: uppercase; background: #fffdf8; color: var(--ink); }
+.settings .saveSync .ssInput::placeholder { opacity: .45; letter-spacing: .12em; }
+.settings .saveSync .ssCodeRow { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 0 1px rgba(242, 179, 61, .45) inset; }
+.settings .saveSync .ssCodeLabel { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .6; }
+.settings .saveSync .ssCode { flex: 1; font: 800 18px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .14em; color: #a0641a; user-select: all; }
+.settings .saveSync .ssStatus { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .85; }
+.settings .saveSync .ssStatus.ssErr { color: #b3392a; opacity: 1; }
+.settings .saveSync .ssStatus.ssWarn { color: #a0641a; opacity: 1; font-weight: 700; }
+.settings .saveSync .ssDot { width: 8px; height: 8px; border-radius: 50%; background: #5cb85c; flex: none; }
+.settings .saveSync .ssDot.ss-syncing { background: #f2b33d; }
+.settings .saveSync .ssDot.ss-error { background: #d9534f; }
+.settings .saveSync .ssDot.ss-conflict, .settings .saveSync .ssDot.ss-newer { background: #e9a23b; }
+.settings .saveSync .ssBtns { display: flex; flex-wrap: wrap; gap: 6px; }
+.toast.syncToast { z-index: 20; display: flex; align-items: center; gap: 10px; }
+.toast .syncToastBtn { border: 0; border-radius: 99px; padding: 5px 10px; font: 700 12px var(--font); background: var(--ink); color: #fff8ec; cursor: pointer; }
+html[data-theme="dark"] .settings .saveSync { background: rgba(243, 220, 180, 0.06); box-shadow: 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .settings .saveSync .ssBtn { background: var(--dm-raised); color: var(--ink); box-shadow: 0 0 0 1px var(--dm-edge) inset; }
+html[data-theme="dark"] .settings .saveSync .ssBtn.ssPrimary { background: var(--dm-on); color: var(--dm-on-ink); box-shadow: none; }
+html[data-theme="dark"] .settings .saveSync .ssBtn.ssDanger { background: transparent; color: var(--ink2); box-shadow: 0 0 0 1px rgba(243, 220, 180, 0.22) inset; }
+html[data-theme="dark"] .settings .saveSync .ssInput { background: var(--dm-raised); color: var(--ink); border-color: rgba(243, 220, 180, 0.22); }
+html[data-theme="dark"] .settings .saveSync .ssCodeRow { background: var(--dm-surface); box-shadow: 0 0 0 1px rgba(233, 201, 143, .4) inset; }
+html[data-theme="dark"] .settings .saveSync .ssCode { color: var(--dm-on); }
+html[data-theme="dark"] .settings .saveSync .ssStatus.ssErr { color: #ff9a8a; }
+html[data-theme="dark"] .settings .saveSync .ssStatus.ssWarn { color: var(--dm-on); }
+html[data-theme="dark"] .toast .syncToastBtn { background: var(--dm-on); color: var(--dm-on-ink); }

@@ -3,7 +3,7 @@
 // gets nervous and watches. Only sometimes do they wade or swim over to the island and set off a (cute, no-gore) defense.
 // Species are checked against FWP, Bitterroot NF, Lee Metcalf NWR (Ravalli County) and the Montana Field Guide (see README).
 import * as THREE from 'three';
-import { riverX, riverW, WATER_Y, groundY, islandRadius, ZONES, DOCK, mv } from './layout.js';
+import { riverX, riverW, riverSideW, WATER_Y, groundY, islandRadius, ZONES, DOCK, mv } from './layout.js';
 import { farmSurf } from './farm.js';
 /* shakedown: animals on the east farm peninsula stand on the farm surface (groundY is the old riverbed there) */
 const gY = (x, z) => { const f = farmSurf(x, z); const g = groundY(x, z); return isFinite(f) && f > g ? f : g; };
@@ -151,7 +151,7 @@ export function createWildlife(scene, { state, mochi, life, features, say, music
   settings.on?.((st, patch) => { if (patch && 'wildlifeStyle' in patch) setWildStyle(st.wildlifeStyle); });
 
   // places
-  const sideX = (z, side, off) => riverX(z) + side * (riverW(z) + off);
+  const sideX = (z, side, off) => riverX(z) + side * (riverSideW(z, side) + off);
   const bankY = (x, z) => Math.max(terrainH(x, z), WATER_Y);
   function edgePt(side, z) { const x = sideX(z, side, 1.2); return new THREE.Vector3(x, bankY(x, z), z); }
   // beaver lodge on the west bank

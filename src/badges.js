@@ -35,7 +35,7 @@ export const BADGES = [
   { id: 'lvl99', icon: '👑', name: 'Legend', desc: 'reach level 99 in any skill', test: (c) => c.maxLv >= 99, brag: null },
   { id: 'jack', icon: '🧰', name: 'Jack of all trades', desc: 'get 6 different skills to level 10', test: (c) => c.n10 >= 6, prog: (c) => [Math.min(6, c.n10), 6], brag: ['Kiwi Good At Everything, Say Locals', 'Six different hobbies, one extremely busy bird.'] },
 ];
-const MILES = [10, 25, 50, 75, 99]; const PUNS = { fishing: ['Reel Deal', 'Hooked on Success'], mining: ['Rock Solid', 'Striking Gold'], woodcutting: ['Timber!', 'Wood You Believe It'], cooking: ['Sizzling Success', 'Well Done'], farming: ['Growing Strong', 'Harvest Hero'], foraging: ['Berry Impressive', 'Wild About Foraging'], sailing: ['Smooth Sailing', 'Making Waves'], smithing: ['Forged In Fire', 'Hammering It Home'] };
+const MILES = [10, 25, 50, 75, 99]; const PUNS = { fishing: ['Reel Deal', 'Hooked on Success'], mining: ['Rock Solid', 'Striking Gold'], woodcutting: ['Timber!', 'Wood You Believe It'], cooking: ['Sizzling Success', 'Well Done'], farming: ['Growing Strong', 'Harvest Hero'], foraging: ['Berry Impressive', 'Wild About Foraging'], sailing: ['Smooth Sailing', 'Making Waves'], smithing: ['Forged In Fire', 'Hammering It Home'], construction: ['Nailed It', 'Home Improvement'] };
 
 export function createBadges({ skills, say = () => {}, sfx = () => {}, open: openFlag = false }) {
   const ctx = () => { const ls = SKILL_IDS.map((k) => skills?.level?.(k) ?? 1); return { maxLv: Math.max(1, ...ls), n10: ls.filter((l) => l >= 10).length, ls }; };

@@ -32,6 +32,7 @@ export function createTrainer({ life, features, sky, ZONES, planTo, say, isBusy 
       case 'flying': return ok('fly') ? { id: 'fly' } : { why: 'no bush plane yet' };
       case 'gaming': return ok('gaming') ? { id: 'gaming' } : ok('disc') ? { id: 'disc' } : { why: 'no game console to play' };
       case 'wildlife': return { id: pick(['burrow', 'telescope']) };
+      case 'construction': return { id: 'treehouse', note: 'he works on the treehouse. the cabin plot is built from the 🔨 build panel' };
       default: return { why: 'unknown skill' };
     }
   }

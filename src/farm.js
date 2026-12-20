@@ -17,7 +17,7 @@ export function farmRho(x, z) { const dx = (x - FARM.cx) / FARM.rx, dz = (z - FA
   return rho / k; }
 /* tilled field + greenhouse footprint: keep them level-ish so plots sit flat */
 function farmFlat(x, z) { const inField = x > 44.9 && x < 58.0 && z > -4.4 && z < 2.6; const inGh = Math.abs(x - 52.6) < 3.6 && Math.abs(z - 11.6) < 2.9; return inField || inGh; }
-export function farmSurf(x, z) { const rho = farmRho(x, z); if (rho > 1.3) return -Infinity;
+function farmSurf0(x, z) { const rho = farmRho(x, z); if (rho > 1.3) return -Infinity;
   const isl = islandSurfH(x, z);
   const bumps = 0.11 * fbm(x * 0.11 + 3, z * 0.11 - 1, 3) + 0.035 * noise(x * 0.55, z * 0.55);
   let top = 0.07 + bumps * (farmFlat(x, z) ? 0.25 : 1);
@@ -27,15 +27,15 @@ export function farmSurf(x, z) { const rho = farmRho(x, z); if (rho > 1.3) retur
   if (isFinite(isl) && isl > y) y = isl - 0.05; /* tuck under the island where it is higher */
   return y; }
 export const CROPS = {
-  potato:     { name: 'potatoes', icon: '🥔', hours: 4, seasons: ['spring', 'summer'], n: [4, 6], xp: 26, pantry: 'farmpotato' },
-  carrot:     { name: 'carrots', icon: '🥕', hours: 3, seasons: ['spring', 'summer', 'fall'], n: [4, 6], xp: 22, pantry: 'farmcarrot' },
-  peas:       { name: 'snap peas', icon: '🫛', hours: 2, seasons: ['spring', 'fall'], n: [5, 7], xp: 16, pantry: 'farmpeas' },
-  corn:       { name: 'sweet corn', icon: '🌽', hours: 5, seasons: ['summer'], n: [3, 4], xp: 34, pantry: 'farmcorn' },
-  pumpkin:    { name: 'pumpkins', icon: '🎃', hours: 6, seasons: ['summer', 'fall'], n: [2, 3], xp: 40, pantry: 'farmpumpkin' },
-  strawberry: { name: 'strawberries', icon: '🍓', hours: 3, seasons: ['spring', 'summer'], n: [5, 7], xp: 24, pantry: 'farmberry' },
-  garlic:     { name: 'garlic', icon: '🧄', hours: 5, seasons: ['spring', 'fall'], n: [3, 5], xp: 30, pantry: 'farmgarlic' },
+  potato:     { name: 'potatoes', icon: '🥔', hours: 1, seasons: ['spring', 'summer'], n: [4, 6], xp: 26, pantry: 'farmpotato' },
+  carrot:     { name: 'carrots', icon: '🥕', hours: 0.75, seasons: ['spring', 'summer', 'fall'], n: [4, 6], xp: 22, pantry: 'farmcarrot' },
+  peas:       { name: 'snap peas', icon: '🫛', hours: 0.5, seasons: ['spring', 'fall'], n: [5, 7], xp: 16, pantry: 'farmpeas' },
+  corn:       { name: 'sweet corn', icon: '🌽', hours: 1.25, seasons: ['summer'], n: [3, 4], xp: 34, pantry: 'farmcorn' },
+  pumpkin:    { name: 'pumpkins', icon: '🎃', hours: 1.5, seasons: ['summer', 'fall'], n: [2, 3], xp: 40, pantry: 'farmpumpkin' },
+  strawberry: { name: 'strawberries', icon: '🍓', hours: 0.75, seasons: ['spring', 'summer'], n: [5, 7], xp: 24, pantry: 'farmberry' },
+  garlic:     { name: 'garlic', icon: '🧄', hours: 1.25, seasons: ['spring', 'fall'], n: [3, 5], xp: 30, pantry: 'farmgarlic' },
 };
-const CHERRY = { name: 'Flathead cherries', icon: '🍒', hours: 8, seasons: ['summer'], n: [7, 10], xp: 46, pantry: 'farmcherry' };
+const CHERRY = { name: 'Flathead cherries', icon: '🍒', hours: 2, seasons: ['summer'], n: [7, 10], xp: 46, pantry: 'farmcherry' };
 export const CROP_IDS = Object.keys(CROPS);
 const PLOT_SPOTS = [[46.6, -2.6], [49.8, -2.6], [53.0, -2.6], [56.2, -2.6], [46.6, 0.7], [49.8, 0.7], [53.0, 0.7], [56.2, 0.7]];
 const GH = { x: 52.6, z: 11.6, w: 5.8, d: 4.2 }; const GH_SPOTS = [[-1.45, -0.85], [1.45, -0.85], [-1.45, 0.95], [1.45, 0.95]].map(([a, b]) => [GH.x + a, GH.z + b]);
@@ -270,3 +270,24 @@ export function createFarm({ scene, camera, dom, walk, skills, season, tier = 2,
   return { update, open, close: P.close, group: root, plots: F.plots, plant, water, harvest, harvestCherry, tick, get isOpen() { return P.isOpen; }, get walkupOn() { return !btn.hidden; }, state: F, GH, WELL, CHERRY_AT,
     debug: { grow(ms) { for (const p of F.plots) if (p.crop) p.prog = Math.min(need(p), p.prog + ms); F.cherry.prog = Math.min(CHERRY.hours * 3600e3, F.cherry.prog + ms); refreshAll(); }, ready() { for (const p of F.plots) if (p.crop) p.prog = need(p); F.cherry.prog = CHERRY.hours * 3600e3; refreshAll(); } } };
 }
+
+/* Dec 2026: merge the farm into the main island. Two meadow lobes fill the water notches between the island's east shore and the
+   farm's north and south flanks, so the farm reads as one broad peninsula joined to the island instead of a near-detached islet. */
+const LOBES = [
+  { cx: 42.6, cz: 17.6, rx: 7.8, rz: 6.4 },   // north notch
+  { cx: 43.6, cz: -8.4, rx: 8.4, rz: 6.6 },   // south notch
+];
+function lobeSurf(x, z) {
+  let best = Infinity;
+  for (const L of LOBES) { const dx = (x - L.cx) / L.rx, dz = (z - L.cz) / L.rz; const d = Math.sqrt(dx * dx + dz * dz) * (1 + 0.07 * noise(x * 0.35 + 3, z * 0.35 - 1)); if (d < best) best = d; }
+  if (best > 1.3) return -Infinity;
+  const isl = islandSurfH(x, z);
+  const bumps = 0.09 * fbm(x * 0.11 + 5, z * 0.11 - 2, 3);
+  let top = 0.07 + bumps;
+  if (isFinite(isl) && isl > -0.35) top = isl + (top - isl) * sm(33.0, 38.0, x) + 0.012; // meet the island's dry ground on the west side (ignore its underwater skirt)
+  const rim = top;
+  let y = rim + (-2.8 - rim) * Math.pow(sm(0.8, 1.24, best), 1.35);
+  if (isFinite(isl) && isl > y) y = isl - 0.05; // tuck under the island where the island is higher
+  return y;
+}
+export function farmSurf(x, z) { return Math.max(farmSurf0(x, z), lobeSurf(x, z)); }

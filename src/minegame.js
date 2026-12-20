@@ -52,13 +52,16 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
   const local = (lx, lz) => { const c = Math.cos(site.yaw), s = Math.sin(site.yaw); return [site.x + lx * c + lz * s, site.z - lx * s + lz * c]; };
   const placeY = (m, lx, lz, dy = 0) => { const [wx, wz] = local(lx, lz); m.position.set(lx, groundY(wx, wz) - site3.position.y + dy, lz); };
   const backs = []; { const back = flat(0x7d7872); for (let i = 0; i < 9; i++) { const a = -1.25 + i * 0.31; const r = 6.0 + (i % 2) * 0.6; const m = new THREE.Mesh(RG, back); const s = 1.3 + (i * 37 % 10) / 9; m.scale.set(s * 1.3, s * 1.1, s); placeY(m, Math.sin(a) * r, -Math.cos(a) * r * 0.55 - 1.2, s * 0.35); m.rotation.set(i, i * 2.1, 0); m.castShadow = true; m.receiveShadow = true; site3.add(m); backs.push(m); } }
-  const nodes = ORES.map((o, i) => {
-    const a = -1.0 + i * (2.0 / (ORES.length - 1)); const lx = Math.sin(a) * 4.6, lz = -Math.cos(a) * 2.0 + 0.2; const g = new THREE.Group(); placeY(g, lx, lz, 0); site3.add(g);
-    const rm = flat(o.rock); const body = new THREE.Mesh(RG, rm); const sc = 0.62 + o.t * 0.06; body.scale.set(sc * 1.15, sc * 0.95, sc); body.position.y = sc * 0.7; body.rotation.set(0.3 + i, i * 1.3, 0.2); body.castShadow = true; g.add(body);
+  /* extra rocks of each ore in front of the outcrop (3 more per ore = 4 per tier), checked on dry walkable ground clear of obstacles */
+  const EXTRA_ROCKS = [[0, -2.75, 0.8], [1, -0.75, 0.3], [2, 1.25, 0.3], [3, 0.25, 2.05], [4, 3.25, 1.05], [5, 2.25, 2.8], [6, 4.25, 2.8], [0, -4.25, 2.3], [1, -1.75, 2.55], [2, -0.25, 4.05], [3, -2.75, 4.3], [4, 3.25, 4.55], [5, 8, 0.3], [6, 6, 3.8], [0, -7.25, 0.05], [1, -5.25, 4.05], [2, -1.25, 5.8], [3, 1.25, 5.55], [4, 8.25, 2.55], [5, 5, 5.55], [6, 8, 4.55]];
+  const ROCK_SPOTS = ORES.map((o, i) => { const a = -1.0 + i * (2.0 / (ORES.length - 1)); return [i, Math.sin(a) * 4.6, -Math.cos(a) * 2.0 + 0.2]; }).concat(EXTRA_ROCKS);
+  const nodes = ROCK_SPOTS.map(([i, lx, lz], ni) => { const o = ORES[i];
+    const g = new THREE.Group(); placeY(g, lx, lz, 0); site3.add(g);
+    const rm = flat(o.rock); const body = new THREE.Mesh(RG, rm); const sc = 0.62 + o.t * 0.06; body.scale.set(sc * 1.15, sc * 0.95, sc); body.position.y = sc * 0.7; body.rotation.set(0.3 + ni, ni * 1.3, 0.2); body.castShadow = true; g.add(body);
     const om = flat(o.ore, o.gem ? 0.25 : 0.5, { metalness: o.gem ? 0.1 : o.id === 'stone' ? 0 : 0.55, emissive: o.gem ? o.ore : 0x000000, emissiveIntensity: o.gem ? 0.35 : 0 });
-    const chunks = []; for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(OG, om); const u = k / 6 * Math.PI * 2 + i; const cs = (o.gem ? 0.13 : 0.11) * (0.8 + (k % 3) * 0.2); c.scale.set(cs, cs * (o.gem ? 1.6 : 1), cs); c.position.set(Math.cos(u) * sc * 0.82, sc * (0.55 + (k % 3) * 0.22), Math.sin(u) * sc * 0.82); c.rotation.set(u, u * 2, 0.4); g.add(c); chunks.push(c); }
+    const chunks = []; for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(OG, om); const u = k / 6 * Math.PI * 2 + ni; const cs = (o.gem ? 0.13 : 0.11) * (0.8 + (k % 3) * 0.2); c.scale.set(cs, cs * (o.gem ? 1.6 : 1), cs); c.position.set(Math.cos(u) * sc * 0.82, sc * (0.55 + (k % 3) * 0.22), Math.sin(u) * sc * 0.82); c.rotation.set(u, u * 2, 0.4); g.add(c); chunks.push(c); }
     const [wx, wz] = local(lx, lz);
-    return { i, ore: o, g, body, chunks, rm, om, sc, x: wx, z: wz, y: g.position.y + site3.position.y, regrow: 0, shake: 0, grow: 0, rubble: null };
+    return { i: ni, ore: o, g, body, chunks, rm, om, sc, x: wx, z: wz, y: g.position.y + site3.position.y, regrow: 0, shake: 0, grow: 0, rubble: null };
   });
   const sign = new THREE.Group(); placeY(sign, -6.2, 1.8, 0); site3.add(sign); { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), flat(0x7a5232)); p.position.y = 0.8; sign.add(p); const b = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.49), new THREE.MeshStandardMaterial({ map: signTex('⛏️ MINE', 'stone · ore · gems'), side: THREE.DoubleSide })); b.position.set(0, 1.45, 0.06); sign.add(b); sign.rotation.y = 0.4; }
   /* collection shelf: one cubby per ore, a lump shows up once you have found it and grows with how many you have */
@@ -234,7 +237,7 @@ export function createMineGame({ scene, camera, controls, dom, mochi, life = nul
     ST.ores[N.ore.id] = (ST.ores[N.ore.id] | 0) + total; ST.rocks++; saveMine(ST); refreshShelf();
     sfx('crack'); call('CRACK!', 'great', `+${total} ${N.ore.emoji} ${N.ore.name}`, 1.6); mochi.hop?.(0.55); mochi.flap?.(1);
     const p = rockPoint().clone(); chipBurst(p, 24, N.ore.rock, 1.6); chipBurst(p, 12, N.ore.ore, 1.5); puff('dust', p, 8, 1.6); puff('star', p, 6, 1.4);
-    N.regrow = 45; N.body.visible = false; for (const c of N.chunks) c.visible = false;
+    N.regrow = 10; /* was 45 s */ N.body.visible = false; for (const c of N.chunks) c.visible = false;
     if (!N.rubble) { const g = new THREE.Group(); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(RG, N.rm); const s = N.sc * (0.22 + k * 0.05); m.scale.setScalar(s); m.position.set((k - 1.5) * N.sc * 0.4, s * 0.5, ((k * 7) % 3 - 1) * N.sc * 0.3); m.rotation.set(k, k * 2, 0); g.add(m); } N.g.add(g); N.rubble = g; } N.rubble.visible = true;
   }
   function finish() {

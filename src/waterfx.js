@@ -11,18 +11,27 @@ export function createWaterFx(scene, { lights = [], mobile = false, music }) {
   const N = mobile ? 180 : 280; const pos = [], uv = [], idx = [];
   for (let i = 0; i <= N; i++) { const th = (i / N) * TAU; const R = islandRadius(th), D = skirtD(th); let rw = R + D * 0.5;
     for (let r = R - 1; r < R + D; r += 0.12) { if (islandSurfH(Math.cos(th) * r, Math.sin(th) * r) < WATER_Y + 0.02) { rw = r; break; } }
-    for (const [o, v] of [[-0.12, 0], [0.5, 1]]) { pos.push(Math.cos(th) * (rw + o), WATER_Y + 0.025, Math.sin(th) * (rw + o)); uv.push(i / N * 60, v); }
+    for (const [o, v] of [[-0.12, 0], [0.5, 1]]) { pos.push(Math.cos(th) * (rw + o), WATER_Y + 0.04, Math.sin(th) * (rw + o)); uv.push(i / N * 60, v); }
     if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setIndex(idx);
   const FU = { uT: { value: 0 }, uN: { value: 0 } };
-  const foam = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: FU, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1,
+  const foam = new THREE.Mesh(fg, new THREE.ShaderMaterial({ uniforms: FU, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform float uT; uniform float uN; varying vec2 vUv;
-      float h(float n){ return fract(sin(n) * 43758.5453); }
-      void main(){ float v = vUv.y; float wave = 0.5 + 0.5 * sin(vUv.x * 2.1 + uT * 0.9) * sin(vUv.x * 0.7 - uT * 0.5);
-        float front = smoothstep(0.0, 0.12, v) * (1.0 - smoothstep(0.25 + 0.35 * wave, 0.75 + 0.2 * wave, v));
-        float bubbles = step(0.55, fract(sin(floor(vUv.x * 9.0) * 12.9 + floor(v * 14.0 - uT * 0.6) * 78.2) * 43758.5)) * (1.0 - v);
-        float a = clamp(front * 0.07 + bubbles * 0.04, 0.0, 0.12); /* a hint of lapping, not a white outline */ gl_FragColor = vec4(mix(vec3(0.95, 0.98, 1.0), vec3(0.55, 0.62, 0.75), uN), a); }` }));
+      // smooth value noise (continuous in space and time) so the foam never pops between frames
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main(){ float v = vUv.y;
+        // one slow lap every ~7 s: the foam front slides out and eases back, with a gentle along-shore variation
+        float lap = 0.5 + 0.5 * sin(uT * 0.9 + vUv.x * 0.35);
+        float wob = vn(vec2(vUv.x * 0.12, uT * 0.08));
+        float reach = 0.42 + 0.26 * lap + 0.08 * (wob - 0.5);
+        float front = smoothstep(0.0, 0.14, v) * (1.0 - smoothstep(reach - 0.22, reach + 0.06, v));
+        // soft drifting bubbles (smooth noise instead of the old floor()/step() hash cells that flicked on and off)
+        float bubbles = smoothstep(0.52, 0.78, vn(vec2(vUv.x * 0.45, v * 3.0 - uT * 0.25))) * (1.0 - smoothstep(0.2, 0.9, v));
+        float a = clamp(front * (0.05 + 0.03 * lap) + bubbles * 0.035, 0.0, 0.12); /* a hint of lapping, not a white outline */
+        gl_FragColor = vec4(mix(vec3(0.95, 0.98, 1.0), vec3(0.55, 0.62, 0.75), uN), a); }`}));
   foam.renderOrder = 2; group.add(foam);
   // ── jumping fish + splash rings + droplets ──
   const fish = fishMesh('rainbow'); fish.scale.setScalar(0.5); fish.visible = false; group.add(fish);

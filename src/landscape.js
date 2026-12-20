@@ -14,7 +14,7 @@ export const TRAPPER = { x: Math.sin(BEAR) * 900, z: -Math.cos(BEAR) * 900 };
 export const TRAPPER_DIR = new THREE.Vector2(Math.sin(BEAR), -Math.cos(BEAR));
 
 // must match the GLSL copy in water.js
-import { riverX, riverW, DOCK } from './layout.js';
+import { riverX, riverW, riverWidenE, riverSideW, DOCK } from './layout.js';
 export { riverX, riverW };
 
 // with the AI Bitterroot backdrop on (Medium+), the big procedural ranges are pressed down so the photo range reads behind them
@@ -60,7 +60,7 @@ function terrainH0(x, z) {
   h += 200 * Math.exp(-Math.pow(td / 180, 2)) * (0.85 + 0.25 * ridged(x * 0.01, z * 0.01, 3));
   h += 55 * Math.exp(-Math.pow(td / 55, 2));
   // river channel
-  const w = riverW(z);
+  const w = riverW(z) + (dx > 0 ? riverWidenE(z) : 0); // east bank pushed out beside the farm
   h += (BED_Y - h) * smoothstep(w + 5, w - 3, adx);
   return h;
 }
@@ -82,7 +82,7 @@ function colorAt(x, z, h, slope, snowy) {
   else c.copy(rock);
   if (slope > 1.1) c.lerp(rock, smoothstep(1.1, 1.8, slope));
   // riverbanks: grassy fringe -> sand/cobble at the waterline -> bed
-  const adx = Math.abs(x - riverX(z)) - riverW(z);
+  const adx = Math.abs(x - riverX(z)) - riverSideW(z, x >= riverX(z) ? 1 : -1);
   c.lerp(PAL.bank, smoothstep(28, 10, adx) * 0.6);
   if (h < FLOOR_Y + 0.15) { const g = PAL.gravel.clone().lerp(PAL.sand, 0.5 + 0.5 * noise(x * 0.3, z * 0.3)); c.lerp(g, smoothstep(FLOOR_Y + 0.15, FLOOR_Y - 0.4, h)); }
   if (h < WATER_Y) c.lerp(PAL.bed, smoothstep(WATER_Y, WATER_Y - 0.8, h));
@@ -156,7 +156,7 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
   const aspenC = seasonColors('aspen', season, snowy);
   const willowC = seasonColors('willow', season, snowy);
   const placeBank = (mesh, count, cols, minD, maxD, scale, zr, clearR, trunkTint = null) => { let k = 0, tr = 0;
-    while (k < count && tr < count * 40) { tr++; const z = (r() - 0.5) * 2 * zr; const side = r() < 0.5 ? -1 : 1; const off = riverW(z) + minD + Math.pow(r(), 1.6) * (maxD - minD); const x = riverX(z) + side * off;
+    while (k < count && tr < count * 40) { tr++; const z = (r() - 0.5) * 2 * zr; const side = r() < 0.5 ? -1 : 1; const off = riverSideW(z, side) + minD + Math.pow(r(), 1.6) * (maxD - minD); const x = riverX(z) + side * off;
       const h = terrainH(x, z); if (h < FLOOR_Y - 0.25 || h > FLOOR_Y + 14) continue; if (Math.hypot(x, z) < clearR) continue; { const G = girlHome(); if (Math.hypot(x - G.cx, z - G.cz) < G.r) continue; }
       const sc = scale * (0.75 + r() * 0.55); p.set(x, h - 0.2, z); q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, r() * 6.28); s.set(sc, sc * (0.9 + r() * 0.35), sc); m4.compose(p, q, s);
       mesh.setMatrixAt(k, m4);
@@ -178,7 +178,7 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
     const rocks = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.95, flatShading: true }), NR); let k = 0, tr = 0;
     while (k < NR && tr < NR * 60) { tr++; let x, z, h;
       if (r() < 0.3) { const th = r() * 6.283, rr = 24 + r() * 32; x = Math.cos(th) * rr; z = Math.sin(th) * rr; h = islandSurfH(x, z); }
-      else { z = (r() < 0.5 ? -1 : 1) * Math.pow(r(), 1.8) * 420; const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverW(z) + (r() - 0.6) * 6); h = terrainH(x, z); if (Math.hypot(x, z) < 52) continue; }
+      else { z = (r() < 0.5 ? -1 : 1) * Math.pow(r(), 1.8) * 420; const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverSideW(z, side) + (r() - 0.6) * 6); h = terrainH(x, z); if (Math.hypot(x, z) < 52) continue; }
       if (!isFinite(h) || h < WATER_Y - 0.3 || h > WATER_Y + 0.55) continue;
       const sc = 0.35 + Math.pow(r(), 2.2) * 1.4; p.set(x, h - 0.12 * sc, z); q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.4, r() * 6.28, (r() - 0.5) * 0.4)); s.set(sc * (1 + r() * 0.5), sc * (0.6 + r() * 0.4), sc);
       m4.compose(p, q, s); rocks.setMatrixAt(k++, m4); }
@@ -188,7 +188,7 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
     const drift = new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ color: 0x8a7c68, roughness: 0.95 }), ND); let k = 0, tr = 0;
     while (k < ND && tr < ND * 80) { tr++; let x, z, h;
       if (r() < 0.25) { const th = r() * 6.283, rr = 22 + r() * 24; x = Math.cos(th) * rr; z = Math.sin(th) * rr; h = islandSurfH(x, z); }
-      else { z = (r() < 0.5 ? -1 : 1) * (r() < 0.45 ? 34 + r() * 40 : Math.pow(r(), 2.2) * 260); const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverW(z) + 0.2 + r() * 3.5); h = terrainH(x, z); if (Math.hypot(x, z) < 52) continue; }
+      else { z = (r() < 0.5 ? -1 : 1) * (r() < 0.45 ? 34 + r() * 40 : Math.pow(r(), 2.2) * 260); const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverSideW(z, side) + 0.2 + r() * 3.5); h = terrainH(x, z); if (Math.hypot(x, z) < 52) continue; }
       if (!isFinite(h) || h < WATER_Y - 0.1 || h > WATER_Y + 0.7) continue;
       const sc = 0.8 + r() * 0.9; p.set(x, h + 0.12, z); q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.12, r() * 6.28, (r() - 0.5) * 0.12)); s.set(sc, 0.8 + r() * 0.4, 0.8 + r() * 0.4);
       m4.compose(p, q, s); drift.setMatrixAt(k++, m4); }

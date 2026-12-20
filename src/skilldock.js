@@ -1,7 +1,7 @@
 // Groups the right-side activity buttons (🎣 fish, 🔥 cook, 🪵 wood run, 🛹 skate, 🚣 river, 🪓 chop, ⛏️ mine) behind ONE
 // "🎮 skills" pill on the right. The real buttons are moved (not cloned) into the popup, so their icons, labels, .on state,
 // titles and click handlers are untouched. Popup closes on outside tap, Escape, tapping the trigger again, or picking a skill.
-const IDS = ['fishBtn', 'cookBtn', 'genBtn', 'skateBtn', 'boatBtn', 'chopBtn', 'mineBtn'];
+const IDS = ['fishBtn', 'cookBtn', 'genBtn', 'skateBtn', 'boatBtn', 'chopBtn', 'mineBtn', 'buildBtn'];
 
 export function createSkillDock() {
   const tools = document.getElementById('tools');
@@ -31,12 +31,12 @@ export function createSkillDock() {
     #skillDockPop > button { padding: 10px 14px; font-size: 15px; }
     /* same top-to-bottom order the phone stack had */
     #skillDockPop #mineBtn { order: 1; } #skillDockPop #chopBtn { order: 2; } #skillDockPop #genBtn { order: 3; } #skillDockPop #boatBtn { order: 4; }
-    #skillDockPop #skateBtn { order: 5; } #skillDockPop #cookBtn { order: 6; } #skillDockPop #fishBtn { order: 7; }
+    #skillDockPop #skateBtn { order: 5; } #skillDockPop #cookBtn { order: 6; } #skillDockPop #fishBtn { order: 7; } #skillDockPop #buildBtn { order: 8; }
   }
   `; document.head.appendChild(css);
 
   const dock = document.createElement('div'); dock.id = 'skillDock';
-  const btn = document.createElement('button'); btn.id = 'skillDockBtn'; btn.type = 'button'; btn.title = 'skills + activities: fish, cook, wood run, skate, river, chop, mine';
+  const btn = document.createElement('button'); btn.id = 'skillDockBtn'; btn.type = 'button'; btn.title = 'skills + activities: fish, cook, wood run, skate, river, chop, mine, build';
   btn.setAttribute('aria-haspopup', 'true'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'skillDockPop'); btn.setAttribute('aria-label', 'open skills');
   const pop = document.createElement('div'); pop.id = 'skillDockPop'; pop.hidden = true; pop.setAttribute('role', 'group'); pop.setAttribute('aria-label', 'skills');
   dock.append(btn, pop);

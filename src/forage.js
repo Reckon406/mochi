@@ -87,7 +87,7 @@ export function createForage({ scene, camera, dom, walk, walkH, zones, skills, m
   // ---- perks
   const perk = (k) => (skills?.perk ? skills.perk(k) || 0 : 0);
   const level = () => (skills ? skills.level('foraging') : 1);
-  const regrowMs = (s) => (240000 + ((s.i * 7919) % 5) * 60000) * Math.max(0.4, 1 - perk('regrow'));
+  const regrowMs = (s) => (60000 + ((s.i * 7919) % 5) * 15000) /* 60-120 s (was 4-8 min) */ * Math.max(0.4, 1 - perk('regrow'));
 
   // ---- picking
   let near = null, picking = null, lastPick = 0;

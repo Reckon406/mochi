@@ -118,6 +118,8 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
   }
   // layout: a little woodlot a few metres past the landing, set off to one side of the cottage
   const TREE_SPOTS = [[0, 6.5, -7.5], [1, 9.5, -10.0], [2, 12.5, -6.5], [3, 14.5, -11.5], [4, 17.0, -8.5], [0, 8.5, -13.5]];
+  // more choppable trees: 3 extra per kind so every tier has 4-5 trees (21 total), spaced >= ~2.9 m on walkable far-bank ground
+  TREE_SPOTS.push([0, 4, -12], [0, 3, -8.5], [0, 6.5, -10.5], [1, 5.5, -18], [1, 4.5, -15], [1, 9, -17.5], [2, 9, -4], [2, 9.5, -7], [2, 13, -3], [3, 12.5, -16], [3, 11.5, -12.5], [3, 17, -3], [4, 22.5, -3], [4, 21, -7], [4, 18, -11.5]);
   for (const [i, u, v] of TREE_SPOTS) { const p = yardAt(u, v); buildTree(TREES[i], p.x, p.z, 1.0 + (u % 3) * 0.04); }
   // log pile + chopping block + sign (the "free wood" supply, always stocked)
   const PILE = (() => { const p = yardAt(4.5, -4.2); return { x: p.x, z: p.z, y: fy(p.x, p.z) }; })();
@@ -192,7 +194,7 @@ export function createNightGen({ scene, camera, mochi, walk, skills, say, music,
   /* ═════════ chop / feed (shared by the player and Mochi) ═════════ */
   const chopTime = (T) => Math.max(0.9, 3.2 * T.def.t * (1 - Math.min(0.6, skills?.speed?.('woodcutting') || 0)) / (1 + Math.min(1.5, perk('chop'))));
   const canChop = (T) => T.standing && lv() >= T.def.lvl;
-  function fellTree(T, fromX, fromZ) { T.standing = false; T.fell = 0.0001; T.lie = 0; T.regrow = 55 + T.def.t * 25; T.lean = Math.atan2(T.x - fromX, T.z - fromZ); burst(T.x, T.root.position.y + 1.0, T.z); try { music?.sfx?.('thunk'); } catch { /* sfx optional */ } }
+  function fellTree(T, fromX, fromZ) { T.standing = false; T.fell = 0.0001; T.lie = 0; T.regrow = 7 + T.def.t * 1.5; /* ~8.5-10.6 s (was 80-115 s) */ T.lean = Math.atan2(T.x - fromX, T.z - fromZ); burst(T.x, T.root.position.y + 1.0, T.z); try { music?.sfx?.('thunk'); } catch { /* sfx optional */ } }
   function yieldFor(T, who) {
     const extra = Math.floor(perk('cutyield') + Math.random()); const n = 1 + extra; let got = 0; const room = Math.max(0, carryMax() - S.carried.length);
     for (let i = 0; i < n && i < Math.max(room, 0); i++) { S.carried.push({ fuel: T.def.fuel, id: T.def.id }); got++; }

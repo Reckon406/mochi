@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import './style.css';
+import './sync.js'; // ☁️ save sync: must run before any module reads localStorage (top-level await boot pull)
 import './theme.js'; // dark mode toggle
 import { ENV } from './water.js';
 import { createSky } from './sky.js';
@@ -79,9 +80,12 @@ import { buildWorldState } from './worldstate.js';
 import { createMusic } from './music.js';
 import { setupPushToggle } from './push.js';
 import { createSettings, buildSettingsPanel, QUALITY } from './settings.js';
+import { setupSaveSync } from './sync.js';
 import { brainEnabled, fetchBrainState, createBrainLink, buildChat } from './brainlink.js';
 import { createVoice } from './voice.js';
 import { createSkillDock } from './skilldock.js';
+import { createCabin } from './cabin.js'; // 🔨 Construction: buildable cabin + add-ons (local save mochi.cabin)
+import { buildChristmas } from './christmas.js'; // 🎄 December island decorations (?christmas=1 to preview)
 
 const params = new URLSearchParams(location.search);
 const FALLBACK = {
@@ -346,6 +350,7 @@ async function init() {
   const pushToggle = setupPushToggle(params);
   const setPanel = buildSettingsPanel(document.getElementById('ui'), settings, { music });
   music.onLibrary?.(() => setPanel.refreshSongs?.());
+  try { setupSaveSync(); } catch (e) { console.warn('save sync ui failed', e); }
   settings.on((st, patch) => {
     if ('quality' in patch && QUALITY[st.quality]?.ao && !ao && !isMobile) { ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 }); composer.insertPass(ao, 1); }
     if ('quality' in patch && ao) ao.enabled = !!QUALITY[st.quality]?.ao;
@@ -430,7 +435,9 @@ async function init() {
     site: { x: KNOLL.x + 4.2, z: KNOLL.z - 4.4, yaw: Math.atan2(-4.2, 4.4) + Math.PI }, groundY: (x, z) => walkH(x, z) ?? groundY(x, z),
     onEnter: () => { trainer?.cancel(); if (walk.on) walk.set(false); follow = false; ui.setFollow(false); controls.autoRotate = false; brain.path = []; brain.busy = 0; },
     onExit: () => { lastInteract = performance.now(); brain.wait = 2; brain.acted = true; brain.path = []; } }); } catch (e) { console.warn('mine game failed', e); }
+  let cabin = null; try { cabin = createCabin({ scene, camera, dom: renderer.domElement, skills, features, mochi, params, say: (s, d) => say(s, d), sfx: (k) => music.sfx(k), isBusy: miniOn }); cabin.setWalk(() => walk); } catch (e) { console.warn('cabin failed', e); }
   try { createSkillDock(); } catch (e) { console.warn('skill dock failed', e); }
+  let christmas = null; try { christmas = buildChristmas(scene, { groundY }); } catch (e) { console.warn('christmas failed', e); }
   if (params.get('mine')) setTimeout(() => mineGame?.start(params.get('mine') === '1' ? undefined : params.get('mine')), 400);
   let forage = null; try { forage = createForage({ scene, camera, dom: renderer.domElement, walk, walkH, zones: ZONES, skills, music, season, isBusy: miniOn, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches }); } catch (e) { console.warn('forage failed', e); } // 🫐 seasonal wild picks (forage.js)
   let letters = null; try { const hz = ZONES.find((z) => z.id === 'hut'); const [sx, sz] = hz.spot, [px, pz] = hz.pos; const dx = sx - px, dz = sz - pz, dl = Math.hypot(dx, dz) || 1; const ox = -dz / dl, oz = dx / dl; /* beside the path in front of the hut, facing the path */
@@ -671,7 +678,7 @@ async function init() {
     if (features.plane?.applyPilot(mochi.root, brain)) { /* seated in the cockpit: pose already applied */ }
     mochi.update(dt, moving); extras?.update(dt); nightSky?.update(t, dt, sky.state.night || 0, camera);
     squirrel.update(dt); elk.update(dt, t); blobs?.update();
-    island.update(t, dt, night); gen?.update(dt, t, night, (v) => { if (walk.on) v.copy(camera.position); else v.copy(controls.target); }); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
+    island.update(t, dt, night); gen?.update(dt, t, night, (v) => { if (walk.on) v.copy(camera.position); else v.copy(controls.target); }); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); cabin?.update(t, dt, night); christmas?.update(t, night); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
     for (const g of glow) g.m.emissiveIntensity = g.day + (g.night - g.day) * night;
     if (lifeDirty && document.querySelector('#pane-life')) { lifeDirty = 0; ui.renderLife(lifeHtml()); }
     promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn && !cookGame?.walkupOn && !skateGame?.walkupOn && !boatGame?.walkupOn && !chopGame?.walkupOn && !mineGame?.walkupOn && !letters?.walkupOn && !forage?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
@@ -717,7 +724,7 @@ async function init() {
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   if (devfly) devfly.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { offlineXp, smith, quests, badges, winter: winterX, biscuit, farm, meta, act, letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { cabin, offlineXp, smith, quests, badges, winter: winterX, biscuit, farm, meta, act, letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {
