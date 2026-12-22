@@ -72,7 +72,19 @@
       "seed": 66071,
       "prompt": "floating ambient pads, slow evolving textures, airy and spacious, calm night mood, gentle slow melody, peaceful starry night, sparse and airy, crisp cold winter air, cozy and still, clear open sky, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2026-12-22-wintry-cloud-watch",
+      "file": "mochi-2026-12-22-wintry-cloud-watch.mp3",
+      "title": "wintry cloud watch",
+      "slot": "day",
+      "style": "jazzy keys",
+      "mood": "chill",
+      "created": "2026-12-22T14:36-07:00",
+      "seed": 421395,
+      "prompt": "smooth jazzy electric piano, walking upright bass, brushed drums, cozy jazz club, bright and gentle, major key, light playful melody, cheerful but relaxed, crisp cold winter air, cozy and still, soft overcast light, feels like a snug little nest, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-19T12:54-07:00"
+  "updated": "2026-12-22T14:36-07:00"
 }
