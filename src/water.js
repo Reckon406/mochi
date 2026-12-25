@@ -183,47 +183,81 @@ void main(){
   float e = 0.06;
   #define H(z) (vnoise((z)*vec2(1.2,0.55))*0.55 + vnoise((z)*vec2(2.6,1.1) + 7.0)*0.3 + vnoise((z)*vec2(6.0,3.0) - vec2(0.0, t*0.6))*0.15)
   float h0 = H(qa); float hx = H(qa + vec2(e,0.0)); float hz = H(qa + vec2(0.0,e));
-  vec2 g = vec2(hx - h0, hz - h0) / e * 0.16;
+  float camDist = length(cameraPosition - vWorld);
+  float procAmp = mix(0.15, 0.032, smoothstep(22.0, 110.0, camDist));
+  vec2 g = vec2(hx - h0, hz - h0) / e * procAmp;
   vec2 gw = pr * g.x + fd * g.y;
   vec3 n = normalize(vec3(-gw.x, 1.0, -gw.y));
   vec3 v = normalize(cameraPosition - vWorld);
   #ifdef HQ
-  // two normal-map layers scrolling with the current (fast fine chop + slow broad swell), fading with distance
-  { float dist = length(cameraPosition - vWorld); float nf = 1.0 - smoothstep(30.0, 160.0, dist);
-    vec2 qa2 = q - vec2(0.0, t * spd * 1.15); vec3 n1 = texture2D(uNrm, qa2 * vec2(0.22, 0.12)).xyz * 2.0 - 1.0; vec3 n2 = texture2D(uNrm, (qa2 * 0.6 + vec2(0.37, t * 0.05)) * vec2(0.06, 0.035)).xyz * 2.0 - 1.0;
-    vec2 tg = (n1.xy * 0.55 * nf + n2.xy * 0.45) * (0.55 + uWind * 0.6) * smoothstep(0.05, 0.6, depth + 0.2);
-    vec2 tw = pr * tg.x + fd * tg.y; n = normalize(n + vec3(tw.x, 0.0, tw.y) * 0.5); }
+  // dual-layer rotated normal-map ripples (crisp capillary chop + broad cross-swell, zero tiling)
+  { float dist = length(cameraPosition - vWorld); float nf = 1.0 - smoothstep(28.0, 175.0, dist);
+    vec2 qa2 = q - vec2(0.0, t * spd * 1.15);
+    vec2 qaRot = mat2(0.82, -0.57, 0.57, 0.82) * (q - vec2(t * 0.18, t * spd * 0.68));
+    vec3 n1 = texture2D(uNrm, qa2 * vec2(0.24, 0.14)).xyz * 2.0 - 1.0;
+    vec3 n2 = texture2D(uNrm, qaRot * vec2(0.095, 0.065) + vec2(0.37, t * 0.04)).xyz * 2.0 - 1.0;
+    vec2 tg = (n1.xy * 0.58 * nf + n2.xy * 0.52) * (0.62 + uWind * 0.65) * smoothstep(0.04, 0.55, depth + 0.18);
+    #ifdef ULTRA
+    vec2 qaFine = mat2(0.6, 0.8, -0.8, 0.6) * (q - vec2(0.0, t * spd * 1.55));
+    vec3 n3 = texture2D(uNrm, qaFine * 0.52).xyz * 2.0 - 1.0;
+    tg += n3.xy * 0.24 * (1.0 - smoothstep(14.0, 75.0, dist)) * (0.5 + uWind * 0.5);
+    #endif
+    float waveAmp = mix(0.32, 0.06, smoothstep(18.0, 95.0, dist));
+    vec2 tw = pr * tg.x + fd * tg.y; n = normalize(n + vec3(tw.x, 0.0, tw.y) * waveAmp); }
   #endif
   applyRipples(p, n);
-  float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-  float dk = smoothstep(0.0, 1.8, depth);
-  vec3 col = mix(mix(uBed, uShallow, 0.55), uShallow, smoothstep(0.0, 0.5, depth));
+  float ndv = max(dot(n, v), 0.0);
+  float fres = 0.04 + 0.96 * pow(1.0 - ndv, 4.2);
+  float dk = smoothstep(0.0, 1.9, depth);
+  vec3 col = mix(mix(uBed, uShallow, 0.58), uShallow, smoothstep(0.0, 0.55, depth));
   col = mix(col, uDeep, dk);
-  col *= 0.9 + 0.2 * h0;
-  // reflections: procedural sky (sun, clouds, moon) + dark green banks near the shore; HQ also mirrors the mountain ring
+  col *= 0.88 + 0.24 * h0;
+  float sunUp = smoothstep(-0.05, 0.12, uSunDir.y);
+  #ifdef HQ
+  // sunlit shallow riverbed caustic dappling
+  { float cFade = (1.0 - smoothstep(0.12, 1.35, depth)) * smoothstep(0.04, 0.22, depth) * sunUp * (1.0 - uNight);
+    if (cFade > 0.005) {
+      float ca1 = vnoise(qa * 2.8 + vec2(t * 0.4, -t * 0.3));
+      float ca2 = vnoise(qa * 4.2 - vec2(t * 0.35, t * 0.5) + 4.1);
+      float caust = pow(clamp(1.0 - abs(ca1 - ca2) * 2.6, 0.0, 1.0), 3.0);
+      col += uSunColor * caust * cFade * 0.24;
+    } }
+  #endif
+  // reflections: procedural sky (sun, clouds, moon) + Bitterroot mountain ring mirror
   vec3 rd = reflect(-v, n);
   vec3 refl = skyRefl(rd);
-  float shoreRefl = smoothstep(1.6, 0.25, depth) * (1.0 - uNight);
-  refl = mix(refl, vec3(0.16, 0.22, 0.13), shoreRefl * 0.7);
+  float shoreRefl = smoothstep(1.5, 0.22, depth) * (1.0 - uNight);
+  refl = mix(refl, mix(vec3(0.14, 0.20, 0.15), uHorizon * 0.55, uIce), shoreRefl * 0.55);
   #ifdef HQ
-  // mirror of the Bitterroot / Sapphire ring: reflected ray -> bearing + elevation on the 1850 m backdrop cylinder
   if (uRingOn > 0.5) { vec3 r2 = normalize(vec3(rd.x, abs(rd.y), rd.z)); float br = atan(r2.x, -r2.z) / 6.2831853; float lv = (r2.y / max(0.05, length(r2.xz)) * 1850.0 + 40.0) / 560.0;
-    vec4 rc = texture2D(uRing, vec2(fract(br), 1.0 - lv)); rc.a *= smoothstep(0.02, 0.14, lv) * step(lv, 1.0);
-    vec3 rcol = mix(rc.rgb * uRLight, uRFog, clamp(uRHaze + 0.15, 0.0, 1.0)); refl = mix(refl, rcol, rc.a * (1.0 - shoreRefl * 0.5)); }
-  float shallowK = mix(0.2, 1.0, smoothstep(0.1, 1.6, depth)); // shallow water shows the bed, not the sky (no light-teal rim at grazing angles)
-  col = mix(col, refl, clamp(0.08 + 0.9 * fres, 0.0, 0.85) * (1.0 - 0.35 * shoreRefl) * shallowK);
+    vec4 rc = texture2D(uRing, vec2(fract(br), 1.0 - lv)); rc.a *= smoothstep(0.015, 0.12, lv) * step(lv, 1.0);
+    vec3 rcol = mix(rc.rgb * uRLight * 1.08, uRFog, clamp(uRHaze + 0.12, 0.0, 1.0));
+    refl = mix(refl, rcol, rc.a * (1.0 - shoreRefl * 0.38)); }
+  float shallowK = mix(0.24, 1.0, smoothstep(0.08, 1.35, depth));
+  // Keep reflected sky/mountains rich and glassy (prevent bright white horizon washout at grazing angles)
+  refl = mix(refl, uDeep * 1.15 + uSkyColor * 0.28, 0.20 * (1.0 - uNight));
+  float reflMix = clamp(0.12 + 0.66 * fres, 0.0, 0.72) * (1.0 - 0.30 * shoreRefl) * shallowK;
+  #ifdef ULTRA
+  reflMix = clamp(0.16 + 0.66 * fres, 0.0, 0.76) * (1.0 - 0.24 * shoreRefl) * shallowK;
+  #endif
+  col = mix(col, refl, reflMix);
   #else
   col = mix(col, refl, (0.1 + 0.42 * fres) * mix(0.35, 1.0, smoothstep(0.05, 0.9, depth)));
   #endif
-  // depth colour: deep pools go a richer teal, shallows warm over the gravel
-  col = mix(col, col * vec3(0.78, 0.92, 0.95), smoothstep(1.2, 2.2, depth) * 0.6);
-  float sunUp = smoothstep(-0.05, 0.12, uSunDir.y);
+  // deep glacial channel absorption
+  col = mix(col, col * vec3(0.72, 0.90, 0.98), smoothstep(1.0, 2.3, depth) * 0.55);
+  // crisp sun specular glitter path + broad satin sheen
   vec3 hv = normalize(uSunDir + v);
   float nh = max(dot(n, hv), 0.0);
-  float glint = pow(nh, 1100.0) * 1.4 + pow(nh, 70.0) * 0.1; // small sparkles + a gentle sheen
-  col += uSunColor * min(glint, 0.8) * sunUp * (0.55 + 0.45 * smoothstep(0.2, 1.0, depth));
-  col *= mix(1.0, 0.45, uNight);
-  col += vec3(0.6,0.7,1.0) * pow(max(dot(n, normalize(vec3(-0.3,0.5,0.2) + v)), 0.0), 300.0) * 1.5 * uNight;
+  float glint = pow(nh, 820.0) * 1.85 + pow(nh, 95.0) * 0.18;
+  col += uSunColor * min(glint, 0.95) * sunUp * (0.6 + 0.4 * smoothstep(0.15, 1.0, depth));
+  // night: rich moonlit reflections + subtle warm lantern bounce near island banks
+  col *= mix(1.0, 0.52, uNight);
+  vec3 mhv = normalize(normalize(uMoonDir) + v);
+  float mnh = max(dot(n, mhv), 0.0);
+  col += vec3(0.68, 0.78, 1.0) * (pow(mnh, 280.0) * 1.35 + pow(mnh, 36.0) * 0.14) * uNight;
+  float bankWarm = smoothstep(4.5, 0.35, depth) * (1.0 - smoothstep(26.0, 58.0, length(vWorld.xz))) * uNight;
+  col += vec3(0.26, 0.16, 0.07) * bankWarm * (0.35 + 0.65 * fres) * (0.7 + 0.5 * h0);
   // foam: waterline + riffles over shallows + wakes trailing downstream of rocks/bars/the island
   float fn = vnoise(qa * vec2(3.0, 1.2)) * 0.6 + vnoise(qa * vec2(7.0, 2.5) + 3.0) * 0.4;
   float foam = smoothstep(0.06, 0.0, depth) * 0.35;
@@ -250,16 +284,16 @@ void main(){
   gl_FragColor = vec4(min(col, vec3(1.1)), 1.0);
   #include <fog_fragment>
 }`;
-export function makeRiverMaterial({ depthTex, rect, snowy = false, hq = false }) {
+export function makeRiverMaterial({ depthTex, rect, snowy = false, hq = false, ultra = false }) {
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
     uDepth: { value: null }, uRect: { value: new THREE.Vector3(rect.x0, rect.z0, rect.size) },
-    uDeep: { value: new THREE.Color(0x1f5560) }, uShallow: { value: new THREE.Color(0x3f6a56) }, uBed: { value: new THREE.Color(0x645a40) },
+    uDeep: { value: new THREE.Color(0x154458) }, uShallow: { value: new THREE.Color(0x356c64) }, uBed: { value: new THREE.Color(0x695c42) },
     uWaterY: { value: -0.9 }, uFloorY: { value: 0.5 }, uBedY: { value: -2.8 }, uIce: { value: snowy ? 1 : 0 },
   }]);
   uniforms.uDepth.value = depthTex;
   Object.assign(uniforms, ENV, rippleUniforms());
   const defines = {};
-  if (hq) { defines.HQ = 1; const nt = new THREE.TextureLoader().load((import.meta.env?.BASE_URL || '/') + 'tex/water_n.webp'); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.anisotropy = 4;
+  if (hq) { defines.HQ = 1; if (ultra) defines.ULTRA = 1; const nt = new THREE.TextureLoader().load((import.meta.env?.BASE_URL || '/') + 'tex/water_n.webp'); nt.wrapS = nt.wrapT = THREE.RepeatWrapping; nt.anisotropy = 4;
     Object.assign(uniforms, { uNrm: { value: nt }, uRing: { value: null }, uRingOn: { value: 0 }, uRLight: { value: new THREE.Color(1, 1, 1) }, uRFog: { value: new THREE.Color(0xc6dcec) }, uRHaze: { value: 0.1 } }); }
   const m = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: riverVert, fragmentShader: riverFrag, fog: true });
   // hook the backdrop's combined ring strip in (shares its light / fog / haze uniforms)

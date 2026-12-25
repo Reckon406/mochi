@@ -36,9 +36,9 @@ export function buildChristmas(scene, { groundY, layout = LAYOUT, params } = {})
 
   // twinkling light materials: one per colour, intensity animated together in update()
   const LIGHT_COLS = [0xff3b3b, 0xffd23b, 0x3ba0ff, 0x4cff6a, 0xff7ad8, 0xfff2c0];
-  const twinkleMats = LIGHT_COLS.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.35 }));
+  const twinkleMats = LIGHT_COLS.map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.2, roughness: 0.35 })); twinkleMats.forEach((m) => (m.userData.lamp = true));
   const ornMats = [0xd8202a, 0xf2c230, 0x2a6fd8, 0xd8dde6, 0x2fa34a].map((c) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, roughness: 0.18, metalness: 0.55 }));
-  const starMat = new THREE.MeshStandardMaterial({ color: 0xffe07a, emissive: 0xffc22e, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.4 });
+  const starMat = new THREE.MeshStandardMaterial({ color: 0xffe07a, emissive: 0xffc22e, emissiveIntensity: 1.6, roughness: 0.3, metalness: 0.4 }); starMat.userData.lamp = true;
 
   // ── instanced bulbs: collected per colour, built once ──
   const bulbSets = LIGHT_COLS.map(() => []);
@@ -177,6 +177,12 @@ export function buildChristmas(scene, { groundY, layout = LAYOUT, params } = {})
   }
   const snowmen = [[TX - 3.6, TZ + 3.2, 0.6, M.red], [C.x + C.fx * 6.5 - 3.0, C.z + C.fz * 6.5 - 1.2, C.yaw + Math.PI, M.green], [5.0, 30.0, 0.2, M.red]];
   snowmen.forEach(([x, z, yw, sc]) => { if (gY(x, z) < -0.5) return; snowman(x, z, yw, sc); });
+  // snowmen hold a little warm lantern (emissive only, no extra light) — tagged as a lamp so the night glow boost picks it up
+  const snowLanternM = new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffc46b, emissiveIntensity: 1.2, roughness: 0.4 }); snowLanternM.userData.lamp = true;
+  snowmen.forEach(([x, z, yw]) => { if (gY(x, z) < -0.5) return; const g = new THREE.Group(); g.position.set(x, gY(x, z), z); g.rotation.y = yw; group.add(g);
+    add(g, new THREE.BoxGeometry(0.16, 0.22, 0.16), snowLanternM, [0.98, 0.86, 0.12]);
+    add(g, new THREE.BoxGeometry(0.2, 0.03, 0.2), M.trunk, [0.98, 0.985, 0.12]); add(g, new THREE.BoxGeometry(0.2, 0.03, 0.2), M.trunk, [0.98, 0.735, 0.12]);
+    add(g, new THREE.TorusGeometry(0.05, 0.012, 5, 10), M.trunk, [0.98, 1.04, 0.12]); });
 
   // ── scattered presents near the hut + cabin ──
   [[hutW(2.6, 0, -1.4), 0.55, 0], [hutW(3.2, 0, -0.6), 0.4, 3], [hutW(-2.7, 0, 1.4), 0.5, 1],
@@ -197,11 +203,12 @@ export function buildChristmas(scene, { groundY, layout = LAYOUT, params } = {})
   function update(t, isNight = 0) {
     const n = typeof isNight === 'boolean' ? (isNight ? 1 : 0) : Math.max(0, Math.min(1, +isNight || 0));
     const tw = 0.5 + 0.5 * Math.sin(t * 3.1);
-    twinkleMats.forEach((m, i) => { const ph = 0.5 + 0.5 * Math.sin(t * (2.4 + i * 0.37) + i * 1.3); m.emissiveIntensity = 0.7 + 0.5 * ph + n * (1.4 + 1.6 * ph); });
-    ornMats.forEach((m, i) => { m.emissiveIntensity = 0.18 + 0.12 * Math.sin(t * 1.7 + i) + n * (0.5 + 0.25 * Math.sin(t * 2.2 + i * 1.1)); });
-    star.rotation.y = t * 0.6; starMat.emissiveIntensity = 1.3 + 0.4 * tw + n * (1.6 + 0.8 * tw);
+    twinkleMats.forEach((m, i) => { const ph = 0.5 + 0.5 * Math.sin(t * (2.4 + i * 0.37) + i * 1.3); m.emissiveIntensity = 0.52 + 0.32 * ph + n * (0.62 + 0.52 * ph); });
+    ornMats.forEach((m, i) => { m.emissiveIntensity = 0.14 + 0.09 * Math.sin(t * 1.7 + i) + n * (0.32 + 0.16 * Math.sin(t * 2.2 + i * 1.1)); });
+    snowLanternM.emissiveIntensity = 0.30 + n * 1.15;
+    star.rotation.y = t * 0.6; starMat.emissiveIntensity = 0.85 + 0.25 * tw + n * (0.85 + 0.35 * tw);
     star.scale.setScalar(1 + 0.05 * Math.sin(t * 2.0));
-    lights[0].intensity = 1.5 + n * 9 + tw * 0.6; lights[1].intensity = 0.6 + n * 4; lights[2].intensity = 0.6 + n * 4;
+    lights[0].intensity = 1.1 + n * 4.4 + tw * 0.35; lights[1].intensity = 0.5 + n * 2.3; lights[2].intensity = 0.5 + n * 2.3;
   }
   update(0, 0);
   return { group, update, on: true, tree: XMAS_TREE };

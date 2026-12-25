@@ -61,5 +61,5 @@ export function buildWorldState(scene, state) {
   const pick = [...marks.slice(-2), ...notes.slice(-2)].reverse(); while (pick.length < 4 && notes.length + marks.length > pick.length) { const more = [...notes, ...marks].reverse().find((t) => !pick.includes(t)); if (!more) break; pick.push(more); }
   if (pick.length) { const bd = noticeBoard(group, "MOCHI'S NOTES", pick.map((t) => t.slice(0, 70)), [BOARD.x, groundY(BOARD.x, BOARD.z) - 0.02, BOARD.z], BOARD.yaw, { width: 1.5 });
     bd.userData.note = pick.join(' · '); placed.push({ id: 'notice-board', kind: 'board', x: BOARD.x, z: BOARD.z, note: pick[0] }); }
-  return { group, placed, notes: [...notes, ...marks], update(night) { for (const m of ctx.glow) m.emissiveIntensity = 0.4 + night * 4.5; } };
+  return { group, placed, notes: [...notes, ...marks], update(night) { for (const m of ctx.glow) { m.emissiveIntensity = 0.4 + night * 4.5; m.userData.lamp = true; } } };
 }

@@ -82,37 +82,47 @@ void main(){
   float mw = exp(-mwd * mwd * 18.0) * smoothstep(0.0, 0.2, y);
   mw *= 0.4 + 0.6 * fbm(d.xz * 7.0 / (abs(d.y) + 0.35));
   mw += exp(-mwd * mwd * 70.0) * 0.35 * (0.5 + 0.5 * fbm(d.xz * 18.0));
-  col += vec3(0.42, 0.46, 0.68) * mw * 0.32 * uNight * (1.0 - uCloudy);
+  col += vec3(0.46, 0.52, 0.78) * mw * 0.45 * uNight * (1.0 - uCloudy * 0.65);
   float md = max(dot(d, uMoonDir), 0.0);
   float mdisc = smoothstep(0.99942, 0.99962, md);
   vec3 ml = d - uMoonDir * dot(d, uMoonDir);
   float maria = 0.72 + 0.28 * vn(ml.xy * 22.0 + 1.7);
   col += vec3(0.93, 0.94, 0.90) * maria * mdisc * 2.6 * uNight * (1.0 - uCloudy * 0.45);
   col += vec3(0.45, 0.52, 0.75) * (pow(md, 70.0) * 0.38 + pow(md, 10.0) * 0.08) * uNight;
-  // soft drifting clouds (painted, low-poly friendly): lit warm from the sun side at sunset
+  // layered sculpted clouds: high wispy cirrus + lower sunlit cumulus with directional self-shadowing
   if (y > 0.0) {
-    vec2 uv = d.xz / (y + 0.12) * 0.7 + vec2(uTime * 0.004, uTime * 0.0015);
-    float n = fbm(uv * 1.3);
-    float cov = mix(0.6, 0.3, uCloudy);
-    float c = smoothstep(cov, cov + 0.22, n) * smoothstep(0.0, 0.12, y);
-    vec3 lit = mix(vec3(1.0, 0.99, 0.97), uSunColor * 1.2 + vec3(0.2, 0.1, 0.1), uGolden * 0.8);
-    vec3 shade = mix(uHorizon * 0.85, uZenith * 0.6, 0.4);
-    float dens = smoothstep(cov, cov + 0.35, n); // thicker cores
     #ifdef HQ
-    // march a step toward the sun: denser cloud there = this point is self-shadowed (darker belly, bright sun-facing rims)
-    float n2 = fbm((uv + normalize(uSunDir.xz + 1e-4) * 0.09) * 1.3); float occ = clamp((n2 - n) * 3.0 + 0.5, 0.0, 1.0);
-    float light = mix(1.0, 0.35, occ) + pow(sd, 4.0) * 0.6 * (1.0 - dens);
+    // high-altitude cirrus veil (adds alpine sky depth even on clear days)
+    vec2 cuv = d.xz / (y + 0.22) * 1.15 + vec2(uTime * 0.0022, -uTime * 0.001);
+    float cn = fbm(cuv * vec2(1.8, 0.75) + fbm(cuv * 2.2) * 0.45);
+    float cir = smoothstep(0.56, 0.84, cn) * smoothstep(0.02, 0.22, y) * (1.0 - smoothstep(0.78, 0.98, y)) * 0.36;
+    vec3 cirCol = mix(mix(vec3(0.95, 0.97, 1.0), uSunColor * 1.15, uGolden * 0.75), vec3(0.22, 0.28, 0.42), uNight);
+    col = mix(col, cirCol, cir * mix(1.0, 0.45, uNight));
+    #endif
+    vec2 uv = d.xz / (y + 0.14) * 0.72 + vec2(uTime * 0.004, uTime * 0.0015);
+    float n = fbm(uv * 1.35 + vec2(fbm(uv * 2.6) * 0.18, 0.0));
+    float cov = mix(0.58, 0.36, uCloudy);
+    float c = smoothstep(cov, cov + 0.22, n) * smoothstep(0.0, 0.13, y);
+    vec3 lit = mix(vec3(1.02, 1.0, 0.98), uSunColor * 1.25 + vec3(0.22, 0.11, 0.08), uGolden * 0.82);
+    vec3 shade = mix(uHorizon * 0.72, uZenith * 0.52, 0.48);
+    float dens = smoothstep(cov, cov + 0.34, n);
+    #ifdef HQ
+    vec2 sStep = normalize(uSunDir.xz + 1e-4) * 0.085;
+    float n2 = fbm((uv + sStep) * 1.35);
+    float n3 = fbm((uv + sStep * 2.1) * 1.35);
+    float occ = clamp(((n2 * 0.65 + n3 * 0.35) - n) * 3.4 + 0.48, 0.0, 1.0);
+    float light = mix(1.08, 0.28, occ) + pow(sd, 4.0) * 0.65 * (1.0 - dens);
     #else
     float light = 0.75 + 0.25 * (1.0 - dens) + pow(sd, 3.0) * 0.4;
     #endif
-    vec3 cc = mix(shade * 0.92, lit, clamp(light * (0.75 - 0.35 * dens) + 0.25 * (n - cov) + 0.2 * (1.0 - dens), 0.0, 1.2));
-    cc += lit * smoothstep(0.35, 0.0, abs(n - cov - 0.05)) * pow(sd, 2.0) * 0.35; // silver lining toward the sun
-    cc += lit * (1.0 - dens) * (0.12 + 0.4 * pow(sd, 5.0)); // thin parts transmit / glow
-    float mdS = pow(max(dot(d, uMoonDir), 0.0), 8.0);
-    vec3 nightC = mix(vec3(0.10, 0.13, 0.22), vec3(0.22, 0.26, 0.36), 1.0 - dens);
-    nightC += vec3(0.70, 0.78, 1.0) * (1.0 - dens) * (0.2 + 0.7 * mdS); // moonlit edges + forward scatter
-    cc = mix(cc, nightC, uNight * 0.78);
-    col = mix(col, cc, c * mix(0.85, 0.42, uNight)); // night: wispy, sky and stars show through
+    vec3 cc = mix(shade * 0.88, lit, clamp(light * (0.78 - 0.36 * dens) + 0.26 * (n - cov) + 0.22 * (1.0 - dens), 0.0, 1.22));
+    cc += lit * smoothstep(0.32, 0.0, abs(n - cov - 0.05)) * pow(sd, 2.2) * 0.42; // crisp silver lining
+    cc += lit * (1.0 - dens) * (0.14 + 0.45 * pow(sd, 5.0));
+    float mdS = pow(max(dot(d, uMoonDir), 0.0), 7.0);
+    vec3 nightC = mix(vec3(0.08, 0.11, 0.20), vec3(0.20, 0.26, 0.38), 1.0 - dens);
+    nightC += vec3(0.72, 0.82, 1.0) * (1.0 - dens) * (0.24 + 0.75 * mdS);
+    cc = mix(cc, nightC, uNight * 0.82);
+    col = mix(col, cc, c * mix(0.86, 0.40, uNight));
   }
   gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
 }`;
@@ -202,8 +212,8 @@ export function createSky(scene, { hour = null, cloudy = 0, storm = 0, hq = fals
     // weather greys things out
     const grey = new THREE.Color(0x9aa3ad).multiplyScalar(lerp(1, 0.25, night));
     const cl = clamp(cloudy * 0.75 + storm * 0.25, 0, 0.9);
-    uniforms.uZenith.value.copy(s.zen).lerp(grey, cl * 0.8);
-    uniforms.uHorizon.value.copy(s.hor).lerp(grey.clone().multiplyScalar(1.1), cl * 0.7);
+    uniforms.uZenith.value.copy(s.zen).lerp(grey, cl * 0.52);
+    uniforms.uHorizon.value.copy(s.hor).lerp(grey.clone().multiplyScalar(1.12), cl * 0.48);
     uniforms.uGround.value.copy(s.fog).multiplyScalar(0.55);
     uniforms.uSunColor.value.copy(s.sun);
     ENV.uSkyColor.value.copy(uniforms.uZenith.value); ENV.uHorizon.value.copy(uniforms.uHorizon.value);
@@ -212,10 +222,10 @@ export function createSky(scene, { hour = null, cloudy = 0, storm = 0, hq = fals
     const lightDir = night > 0.5 ? moonDir : dir.clone().setY(Math.max(dir.y, 0.06)).normalize();
     state.lightDir.copy(lightDir); sun.position.copy(lightDir).multiplyScalar(60); sun.target.position.set(3, 0, 0);
     const moonI = 0.9 * night;
-    sun.intensity = Math.max(s.si * (1 - cl * 0.55), moonI);
+    sun.intensity = Math.max(s.si * (1 - cl * 0.36), moonI);
     sun.color.copy(night > 0.5 ? new THREE.Color(0x9fb4ff) : s.sun);
     hemi.color.copy(s.hs).lerp(grey, cl * 0.5); hemi.groundColor.copy(s.hg); hemi.intensity = s.hi * (1 + cl * 0.25);
-    starMat.opacity = night * (1 - cl * 0.85);
+    starMat.opacity = night * (1 - cl * 0.55);
     state.fogColor.copy(s.fog).lerp(grey, cl * 0.6);
     if (dawnFog > 0.02) state.fogColor.lerp(new THREE.Color(0xd8e4ee), dawnFog * 0.55);
     state.sunDir.copy(dir);

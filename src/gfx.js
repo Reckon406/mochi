@@ -110,9 +110,18 @@ export function isFlagshipGpu(renderer = gpuRendererString()) {
   const g = String(renderer || '').toLowerCase();
   return /adreno[^0-9]*7\d{2}|adreno \(tm\) 7\d{2}|mali-g7\d|immortalis|apple gpu|apple a1[5-9]|apple a[2-9]\d|apple m[1-9]/.test(g);
 }
+/** Discrete desktop GPU (NVIDIA GeForce/RTX/Quadro, AMD Radeon RX/Pro, Intel Arc, Apple M) -> Ultra-capable. */
+export function isStrongDesktopGpu(renderer = gpuRendererString()) {
+  const g = String(renderer || '').toLowerCase();
+  if (!g || /swiftshader|llvmpipe|software/.test(g)) return false;
+  return /nvidia|geforce|rtx|quadro|radeon (rx|pro)|intel.*arc|apple m[1-9]/.test(g);
+}
 export function autoQuality() {
   const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const cores = navigator.hardwareConcurrency || 4; const small = Math.min(innerWidth, innerHeight) < 700;
   if (coarse || small) return isFlagshipGpu() ? 'medium' : 'low';
-  return cores <= 4 ? 'medium' : 'high';
+  if (cores <= 4) return 'medium';
+  // strong desktop (e.g. an RTX card) -> Ultra; integrated / unknown GPUs stay High
+  const mem = navigator.deviceMemory || 8;
+  return cores >= 8 && mem >= 8 && isStrongDesktopGpu() ? 'ultra' : 'high';
 }

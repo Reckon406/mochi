@@ -320,7 +320,7 @@ export function createCabin({ scene, camera, dom, skills, features, mochi, say =
   let moveInT = 0.5, cdT = 0;
   function update(t, dt, night = 0) {
     moveInT -= dt; if (moveInT <= 0) { moveInT = 2; refreshMoveIn(); }
-    for (const gm of glowMats) gm.m.emissiveIntensity = gm.day + (gm.night - gm.day) * night;
+    for (const gm of glowMats) { gm.m.emissiveIntensity = gm.day + (gm.night - gm.day) * night; gm.m.userData.lamp = true; }
     winLight.intensity = S.stage >= 3 ? night * 2.2 : 0;
     loveLight.intensity = loveG.visible ? 0.6 + night * 2.6 : 0;
     const anim = (arr, drift) => { for (const s of arr) { s.p.userData.t = (s.p.userData.t + dt * 0.22) % 1; const u = s.p.userData.t; s.p.position.set(s.sx + Math.sin(u * 5 + s.sx) * 0.12 + u * drift, s.top + u * 1.6, s.sz + u * 0.25); s.p.scale.setScalar(0.6 + u * 1.3); s.p.material.opacity = 0.7 * (1 - u) * Math.min(1, u * 6); } };

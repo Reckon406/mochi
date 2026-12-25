@@ -7,7 +7,7 @@ import { canopy as seasonCanopy } from './season.js';
 import { makeBigCottonwood, makePonderosa, makeFir, makeCottonwood, makeAspen, makeWillow, bindSway } from './trees.js';
 import { makeBigCottonwood2 } from './bigtree.js';
 import { aiTex } from './aitex.js';
-import { barkBump, rockBump } from './gfx.js';
+import { barkBump, rockBump, addInstancedSway } from './gfx.js';
 import { plank, signpost } from './signs.js';
 const BARK = new Set([0x6b4a33, 0x5a3a24, 0x6a4a30]); const ROCK = new Set([0x9a948e, 0x8f8a84, 0x8a8580, 0x8a8490, 0x7a7670]);
 import { makeWaterMaterial, ENV } from './water.js';
@@ -478,22 +478,31 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   // ── wind-swaying meadow grass (instanced tufts, cheap; density follows quality + Grass slider) ──
   const grass = (() => {
     // Low/phone stays lean; Medium+ gets a denser Bitterroot meadow. Each instance is two crossed blades.
-    const N = Math.round((mobile || lite ? 3400 : 15500 * 1.35 * (tier >= 3 ? 2.05 : tier >= 2 ? 1.5 : tier >= 1 ? 1.12 : 0.72)) * detail);
+    const N = Math.round((mobile || lite ? 3400 : 15500 * 1.35 * (tier >= 3 ? 2.45 : tier >= 2 ? 1.65 : tier >= 1 ? 1.12 : 0.72)) * detail);
     const makeBlade = (w, h) => {
       const segs = 4; const pos = [], nor = [], uv = [];
-      const pushStrip = (yaw, outPos, outNor, outUv) => {
+      const pushStrip = (yaw, lean, outPos, outNor, outUv) => {
         const cs = Math.cos(yaw), sn = Math.sin(yaw);
         const pts = [];
         for (let row = 0; row <= segs; row++) {
-          const yy = row / segs, y = yy * h, taper = 1 - yy * 0.9;
-          pts.push([(-w * 0.5 * taper) * cs, y, (-w * 0.5 * taper) * sn, 0, yy], [(w * 0.5 * taper) * cs, y, (w * 0.5 * taper) * sn, 1, yy]);
+          const yy = row / segs, y = yy * h * (1 - 0.08 * yy * yy), taper = 1 - yy * 0.92;
+          const bend = yy * yy * lean; // natural arched grass blade curve
+          const bx = -sn * bend, bz = cs * bend;
+          pts.push([bx + (-w * 0.5 * taper) * cs, y, bz + (-w * 0.5 * taper) * sn, 0, yy], [bx + (w * 0.5 * taper) * cs, y, bz + (w * 0.5 * taper) * sn, 1, yy]);
         }
         for (let row = 0; row < segs; row++) {
           const i = row * 2; const quads = [pts[i], pts[i + 1], pts[i + 3], pts[i], pts[i + 3], pts[i + 2]];
           for (const q of quads) { outPos.push(q[0], q[1], q[2]); outNor.push(0, 1, 0); outUv.push(q[3], q[4]); }
         }
       };
-      pushStrip(0, pos, nor, uv); pushStrip(Math.PI / 2, pos, nor, uv);
+      if (tier >= 2) {
+        pushStrip(0, 0.09, pos, nor, uv);
+        pushStrip(Math.PI / 3, 0.11, pos, nor, uv);
+        pushStrip((2 * Math.PI) / 3, -0.09, pos, nor, uv);
+      } else {
+        pushStrip(0, 0.06, pos, nor, uv);
+        pushStrip(Math.PI / 2, 0.06, pos, nor, uv);
+      }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -547,13 +556,113 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     return false;
   }
 
+  // sculpted organic boulder helper (replaces flat low-poly dodecahedrons on High/Ultra)
+  function boulderGeo(rad, seed = 1) {
+    const g = new THREE.IcosahedronGeometry(rad, tier >= 2 ? 2 : 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+      const n1 = noise(vx * 2.1 + seed * 7.3, vz * 2.1 - vy * 1.6 + seed * 3.1);
+      const n2 = noise(vy * 4.3 - seed, vx * 4.3 + vz * 2.9);
+      const s = 0.82 + 0.24 * n1 + 0.10 * n2;
+      p.setXYZ(i, vx * s, vy * s, vz * s);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+  const rockPbrMat = mat(snowy ? 0xbec6d0 : 0x8a857e, { roughness: 0.92 });
+  rockPbrMat.userData.pbrRock = true;
+
   // ── river rocks, cobbles on the bars, driftwood, willows on the island banks ──
-  for (const [rx, rz, rr] of RIVER_ROCKS) { add(world, new THREE.DodecahedronGeometry(rr, 1), mat(snowy ? 0xd8dde4 : 0x8f8a84), [rx, WATER_Y - 0.55 * rr + 0.3 * rr, rz], [R0(), R0(), R0()], [1.1, 0.7, 0.9]).userData.real = 'boulder'; }
+  for (let ri = 0; ri < RIVER_ROCKS.length; ri++) { const [rx, rz, rr] = RIVER_ROCKS[ri]; add(world, boulderGeo(rr, ri + 1), rockPbrMat, [rx, WATER_Y - 0.55 * rr + 0.3 * rr, rz], [R0(), R0(), R0()], [1.15, 0.72, 0.92]).userData.real = 'boulder'; }
   { const cob = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 520); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(); const cc = new THREE.Color(); let k = 0;
     for (let i = 0; i < 9000 && k < 520; i++) { const a = R0() * 6.28; const R = islandRadius(a); const rr = R + R0() * islandSkirtD(a) * 0.7; const x = Math.cos(a) * rr, z = Math.sin(a) * rr; const y = groundOrShore(x, z); if (y < WATER_Y - 0.1 || y > WATER_Y + 0.6) continue;
       const s0 = 0.06 + R0() * 0.14; v.set(x, y + s0 * 0.3, z); q.setFromEuler(new THREE.Euler(R0() * 3, R0() * 3, R0() * 3)); sc.set(s0 * 1.3, s0 * 0.7, s0); m4.compose(v, q, sc); cob.setMatrixAt(k, m4); cob.setColorAt(k, cc.setHSL(0.08, 0.08 + R0() * 0.1, 0.45 + R0() * 0.3)); k++; }
     cob.count = k; cob.receiveShadow = true; cob.userData.real = 'pebble'; world.add(cob); }
   function groundOrShore(x, z) { const r = Math.hypot(x, z), th = Math.atan2(z, x), R = islandRadius(th); if (r <= R) return topH(x, z); return islandSkirtY(topH(Math.cos(th) * R, Math.sin(th) * R), Math.min(1, (r - R) / islandSkirtD(th)), th); }
+
+  // ── High/Ultra natural ground clutter: snow-dusted evergreen juniper shrubs, sculpted rock clusters, shoreline sedge reeds ──
+  if (!mobile && !lite && tier >= 2) {
+    const RC = rng(707);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
+    // 1. Layered evergreen juniper shrubs (clear of paths, zones & skate ramp)
+    const bushN = tier >= 3 ? 95 : 52;
+    const bushGeo = new THREE.IcosahedronGeometry(0.42, 1);
+    { const bp = bushGeo.attributes.position; for (let i = 0; i < bp.count; i++) { const bx = bp.getX(i), by = bp.getY(i), bz = bp.getZ(i);
+      const bump = 0.78 + 0.34 * noise(bx * 5.2 + 2.1, bz * 5.2 + by * 3.4); bp.setXYZ(i, bx * bump, Math.max(-0.1, by * bump * 0.68 + 0.18), bz * bump); } bushGeo.computeVertexNormals(); }
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
+    bushMat.userData.foliage = true;
+    addInstancedSway(bushMat, 0.04, 0.6);
+    const bushIM = new THREE.InstancedMesh(bushGeo, bushMat, bushN * 3);
+    let bk = 0;
+    for (let i = 0; i < bushN * 14 && bk < bushN * 3 - 3; i++) {
+      const a = RC() * 6.283, R = islandRadius(a), rr = Math.sqrt(RC()) * (R - 1.6);
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (blocked(x, z) || !clear(x, z, 2.2) || pathD(x, z) < 2.2) continue;
+      const y = topH(x, z); if (y < WATER_Y + 0.45) continue;
+      const baseS = 0.65 + RC() * 0.75;
+      const lobes = 2 + ((RC() * 2) | 0);
+      for (let j = 0; j < lobes && bk < bushN * 3; j++) {
+        const ox = (RC() - 0.5) * 0.45 * baseS, oz = (RC() - 0.5) * 0.45 * baseS;
+        const ls = baseS * (j === 0 ? 1.0 : 0.62 + RC() * 0.35);
+        v.set(x + ox, topH(x + ox, z + oz) - 0.04, z + oz);
+        q.setFromEuler(new THREE.Euler((RC() - 0.5) * 0.25, RC() * 6.28, (RC() - 0.5) * 0.25));
+        sc.set(ls * (1 + RC() * 0.3), ls * (0.75 + RC() * 0.35), ls * (1 + RC() * 0.3));
+        m4.compose(v, q, sc); bushIM.setMatrixAt(bk, m4);
+        c.setHSL(0.30 + (RC() - 0.5) * 0.06, snowy ? 0.30 : 0.42, snowy ? 0.24 + RC() * 0.14 : 0.22 + RC() * 0.12);
+        if (snowy && j === 0 && RC() < 0.55) c.lerp(snowC, 0.32);
+        bushIM.setColorAt(bk, c); bk++;
+      }
+    }
+    bushIM.count = bk; bushIM.castShadow = true; bushIM.receiveShadow = true; world.add(bushIM);
+
+    // 2. Sculpted natural rock clusters on hillsides & edges
+    const rkN = tier >= 3 ? 110 : 60;
+    const rkGeo = boulderGeo(0.28, 19);
+    const rkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.90 });
+    rkMat.userData.pbrRock = true;
+    const rkIM = new THREE.InstancedMesh(rkGeo, rkMat, rkN);
+    let rkk = 0;
+    for (let i = 0; i < rkN * 14 && rkk < rkN; i++) {
+      const a = RC() * 6.283, R = islandRadius(a), rr = (0.35 + 0.65 * Math.sqrt(RC())) * (R - 0.6);
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (blocked(x, z) || !clear(x, z, 2.0) || pathD(x, z) < 2.0) continue;
+      const y = topH(x, z); if (y < WATER_Y + 0.2) continue;
+      const s0 = 0.55 + RC() * 1.15;
+      v.set(x, y + s0 * 0.05, z);
+      q.setFromEuler(new THREE.Euler(RC() * 3, RC() * 6.28, RC() * 3));
+      sc.set(s0 * (0.9 + RC() * 0.5), s0 * (0.45 + RC() * 0.35), s0 * (0.85 + RC() * 0.45));
+      m4.compose(v, q, sc); rkIM.setMatrixAt(rkk, m4);
+      c.setHSL(0.08 + (RC() - 0.5) * 0.04, 0.07 + RC() * 0.06, snowy ? 0.52 + RC() * 0.22 : 0.42 + RC() * 0.20);
+      rkIM.setColorAt(rkk, c); rkk++;
+    }
+    rkIM.count = rkk; rkIM.castShadow = true; rkIM.receiveShadow = true; world.add(rkIM);
+
+    // 3. Shoreline sedge / reed tufts hugging the riverbanks
+    const rdN = tier >= 3 ? 340 : 180;
+    const rdGeo = new THREE.ConeGeometry(0.035, 0.72, 4, 2); rdGeo.translate(0, 0.36, 0);
+    const rdMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide });
+    addInstancedSway(rdMat, 0.09, 0.72);
+    const rdIM = new THREE.InstancedMesh(rdGeo, rdMat, rdN);
+    let rdk = 0;
+    for (let i = 0; i < rdN * 12 && rdk < rdN; i++) {
+      const a = RC() * 6.283, R = islandRadius(a), rr = R + (RC() - 0.2) * islandSkirtD(a) * 0.55;
+      const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+      if (!clear(x, z, 1.4)) continue;
+      const y = groundOrShore(x, z); if (y < WATER_Y - 0.08 || y > WATER_Y + 0.45) continue;
+      const cl = 3 + ((RC() * 4) | 0);
+      for (let j = 0; j < cl && rdk < rdN; j++) {
+        const ox = (RC() - 0.5) * 0.35, oz = (RC() - 0.5) * 0.35;
+        v.set(x + ox, y - 0.04, z + oz);
+        q.setFromEuler(new THREE.Euler((RC() - 0.5) * 0.32, RC() * 6.28, (RC() - 0.5) * 0.32));
+        const sh = 0.65 + RC() * 0.75; sc.set(1, sh, 1);
+        m4.compose(v, q, sc); rdIM.setMatrixAt(rdk, m4);
+        c.set(snowy ? 0x9c8e64 : 0x5c7c3e).offsetHSL((RC() - 0.5) * 0.04, 0, (RC() - 0.5) * 0.12);
+        rdIM.setColorAt(rdk, c); rdk++;
+      }
+    }
+    rdIM.count = rdk; rdIM.receiveShadow = true; world.add(rdIM);
+  }
   { // driftwood
     const dw = [[-2.0, -18.5, 0.6], [3.5, 18.4, 2.2], [-15.5, -10, 1.2]].map(([x, z, y]) => [x * 1.45, z * 1.45, y]);
     for (const [x, z, yaw] of dw) { const y = groundOrShore(x, z); const g = new THREE.Group(); g.position.set(x, y + 0.12, z); g.rotation.y = yaw; world.add(g); add(g, new THREE.CylinderGeometry(0.13, 0.18, 2.4, 8), mat(0xb8a890), [0, 0, 0], [0, 0, Math.PI / 2 + 0.05]).userData.real = 'driftwood'; add(g, new THREE.CylinderGeometry(0.05, 0.07, 0.8, 5), mat(0xb8a890), [0.6, 0.15, 0.2], [0.6, 0, 1.0]).userData.realHide = 'driftwood'; }
@@ -651,9 +760,9 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
     const [x, y, z] = at(12.5 * SP, 1.5 * SP); const cf = new THREE.Group(); cf.position.set(x, y - 0.03, z); world.add(cf); cf.userData.realSpot = 'firepit';
     for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; add(cf, new THREE.DodecahedronGeometry(0.16, 0), mat(snowy ? 0xd8dde4 : 0x8a8580), [Math.cos(a) * 0.62, 0.08, Math.sin(a) * 0.62], [i, i * 2, 0], [1.2, 0.7, 1]).userData.realHide = 'firepit'; }
     for (let i = 0; i < 4; i++) add(cf, new THREE.CylinderGeometry(0.06, 0.07, 0.8, 6), mat(0x5a3a22), [0, 0.18, 0], [Math.PI / 2 - 0.5, i * 1.57, 0]);
-    const fm = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a1a, emissiveIntensity: 2.5, transparent: true, opacity: 0.9, depthWrite: false });
+    const fm = new THREE.MeshStandardMaterial({ color: 0xffa040, emissive: 0xff7a1a, emissiveIntensity: 2.5, transparent: true, opacity: 0.9, depthWrite: false }); fm.userData.lamp = 'fire'; cf.name = 'campfire';
     const fl = []; for (let i = 0; i < 4; i++) { const f = add(cf, new THREE.ConeGeometry(0.18 - i * 0.03, 0.6, 7), fm, [Math.cos(i * 2) * 0.08, 0.4, Math.sin(i * 2) * 0.08], [0, 0, 0], null, false); fl.push(f); }
-    const L = new THREE.PointLight(0xff8a30, 2, 9, 1.6); L.position.set(0, 0.8, 0); cf.add(L);
+    const L = new THREE.PointLight(0xff8a30, 2, 9, 1.6); L.position.set(0, 0.8, 0); L.name = 'campfireLight'; cf.add(L); cf.userData.flames = fl;
     anim.push((t) => { fl.forEach((f, i) => { f.scale.set(1, 0.8 + 0.35 * Math.abs(Math.sin(t * 9 + i * 1.7)), 1); f.rotation.y = t * (1 + i); }); L.intensity = (1.2 + 0.5 * Math.sin(t * 17) * Math.sin(t * 7)) * (1 + 3 * nightNow); });
     for (const a of [0.4, 2.3, 4.2]) { const lg = add(cf, new THREE.CylinderGeometry(0.2, 0.2, 1.3, 10), mat(0x7a5232), [Math.cos(a) * 1.7, 0.2, Math.sin(a) * 1.7], [0, -a, Math.PI / 2]); }
     // marshmallow on a stick
@@ -678,20 +787,20 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
 
   // ── fishing dock on the river side ──
   function buildDock() {
-    const dk = new THREE.Group(); dk.position.set(DOCK.x0, DOCK.y, DOCK.z0); dk.rotation.y = Math.atan2(DOCK.dx, DOCK.dz); world.add(dk);
+    const dk = new THREE.Group(); dk.name = 'dock'; dk.position.set(DOCK.x0, DOCK.y, DOCK.z0); dk.rotation.y = Math.atan2(DOCK.dx, DOCK.dz); world.add(dk);
     const pm = aiTex(new THREE.MeshStandardMaterial({ map: woodTex('#a47a50', 3, true), roughness: 0.9 }), 'fence', { rot: true, tint: 0xd0c0a8 }); const n = Math.round(DOCK.len / 0.32);
     for (let i = 0; i < n; i++) add(dk, new THREE.BoxGeometry(DOCK.w, 0.07, 0.28), pm, [0, -0.04, 0.16 + i * 0.32], [0, 0, (R0() - 0.5) * 0.03]);
     for (let i = 0; i <= 3; i++) for (const sx of [-1, 1]) add(dk, new THREE.CylinderGeometry(0.08, 0.09, 2.6, 8), mat(0x6b4a33), [sx * (DOCK.w / 2 - 0.05), -1.1 + (i === 3 ? 0.35 : 0), 0.3 + i * (DOCK.len - 0.6) / 3]);
     // lantern post at the end, bucket + rod
     add(dk, new THREE.CylinderGeometry(0.05, 0.05, 1.3, 6), mat(0x6b4a33), [0.7, 0.62, DOCK.len - 0.3]);
-    const lm = new THREE.MeshStandardMaterial({ color: 0xffd486, emissive: 0xffb04a, emissiveIntensity: 0.3 }); glow.push({ m: lm, day: 0.25, night: 1.25 }); /* night used to be 5 and bloomed into a huge glare */
+    const lm = new THREE.MeshStandardMaterial({ color: 0xffd486, emissive: 0xffb04a, emissiveIntensity: 0.3 }); lm.userData.dockLamp = true; glow.push({ m: lm, day: 0.25, night: 1.25 }); /* night used to be 5 and bloomed into a huge glare */
     /* a proper little lantern (it used to be a plain cream cube that read as a blank board): amber glass, dark cap + base, corner bars */
     { const lz = DOCK.len - 0.3, ly = 1.35, dm = mat(0x3a2a1a);
       add(dk, new THREE.BoxGeometry(0.15, 0.2, 0.15), lm, [0.7, ly, lz]);
       add(dk, new THREE.BoxGeometry(0.22, 0.035, 0.22), dm, [0.7, ly - 0.115, lz]);
       add(dk, new THREE.ConeGeometry(0.17, 0.12, 4), dm, [0.7, ly + 0.16, lz], [0, Math.PI / 4, 0]);
       add(dk, new THREE.SphereGeometry(0.025, 6, 5), dm, [0.7, ly + 0.23, lz]);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(dk, new THREE.BoxGeometry(0.018, 0.2, 0.018), dm, [0.7 + sx * 0.078, ly, lz + sz * 0.078]); } const L = new THREE.PointLight(0xffb060, 0, 4.2, 1.8); L.position.set(0.7, 1.4, DOCK.len - 0.3); dk.add(L); lights.push({ l: L, night: 0.8 });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(dk, new THREE.BoxGeometry(0.018, 0.2, 0.018), dm, [0.7 + sx * 0.078, ly, lz + sz * 0.078]); } const L = new THREE.PointLight(0xffb060, 0, 4.2, 1.8); L.name = 'dockLight'; L.position.set(0.7, 1.4, DOCK.len - 0.3); dk.add(L); lights.push({ l: L, night: 0.8 });
     add(dk, new THREE.CylinderGeometry(0.14, 0.11, 0.24, 10), mat(0x5aa0c8, { metalness: 0.5, roughness: 0.4 }), [-0.5, 0.12, DOCK.len - 0.8]);
     add(dk, new THREE.CylinderGeometry(0.012, 0.018, 2.2, 4), mat(0x3a2a1a), [-0.7, 0.95, DOCK.len - 1.8], [0, 0, -0.75], null, false).userData.decorRod = true; /* leans out over the water, clear of the walkway and the plank underside */
     // rowboat tied alongside
@@ -753,7 +862,7 @@ export function buildIsland(scene, { snowy = false, mobile = false, state, detai
   let nightNow = 0;
   function update(t, dt, night) { nightNow = night;
     for (const f of anim) f(t, dt); for (const f of sways) f(t);
-    for (const gl of glow) gl.m.emissiveIntensity = gl.day + (gl.night - gl.day) * night;
+    for (const gl of glow) { gl.m.emissiveIntensity = gl.day + (gl.night - gl.day) * night; gl.m.userData.lamp = true; }
     for (const L of lights) { const d = L.day || 0; L.l.intensity = d + (L.night - d) * night; }
   }
   return { world, update, grass, ground, pondMat, clickables, music, hangs, lights, pathD };

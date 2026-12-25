@@ -106,7 +106,7 @@ function terrainMesh(size, seg, cx, cz, snowy, hFn) {
 }
 
 export const NEAR = 170; // half-size of the high-res terrain patch around the island
-export function buildLandscape(scene, { snowy = false, mobile = false, season = 'fall', lite = false, hq = false } = {}) {
+export function buildLandscape(scene, { snowy = false, mobile = false, season = 'fall', lite = false, hq = false, tier = 2 } = {}) {
   // lite = Low-tier simpler LODs; mobile alone only cuts instance counts (flagship Medium keeps fuller meshes)
   const L = !!lite; const sparse = mobile || lite;
   const group = new THREE.Group(); scene.add(group);
@@ -124,21 +124,21 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
     const v = Math.round(THREE.MathUtils.clamp((h + 4) / 8, 0, 1) * 255); const k = (j * RES + i) * 4; data[k] = data[k + 1] = data[k + 2] = v; data[k + 3] = 255;
   }
   const depthTex = new THREE.DataTexture(data, RES, RES, THREE.RGBAFormat); depthTex.magFilter = depthTex.minFilter = THREE.LinearFilter; depthTex.needsUpdate = true;
-  const riverMat = makeRiverMaterial({ depthTex, rect: RECT, snowy, hq });
+  const riverMat = makeRiverMaterial({ depthTex, rect: RECT, snowy, hq, ultra: tier >= 3 });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(3800, 3800, 1, 1).rotateX(-Math.PI / 2), riverMat); water.position.y = WATER_Y; water.receiveShadow = false; group.add(water);
 
   const r = rng(3); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(); const pc = new THREE.Color();
   // ── foothill pines (LOD ponderosa/fir silhouette, instanced) ──
   const pineGeo = lodPineGeo(L);
   const N = sparse ? (L ? 900 : 1600) : 6500;
-  const pines = new THREE.InstancedMesh(pineGeo, new THREE.MeshStandardMaterial({ color: snowy ? 0xb9c8bd : 0xffffff, roughness: 1, vertexColors: true }), N);
+  const pines = new THREE.InstancedMesh(pineGeo, new THREE.MeshStandardMaterial({ color: snowy ? 0x86a392 : 0xffffff, roughness: 0.95, vertexColors: true }), N);
   let placed = 0, tries = 0;
   while (placed < N && tries < N * 30) {
     tries++; const x = (r() - 0.5) * 2200, z = (r() - 0.5) * 2200; const h = terrainH(x, z); const rel = h - FLOOR_Y;
     if (rel < 6 || rel > 95) continue; if (Math.abs(x - riverX(z)) < 90) continue;
     const dens = smoothstep(-0.3, 0.4, noise(x * 0.012 + 5, z * 0.012)) * (rel < 15 ? 0.4 : 1); if (r() > dens) continue;
     const sc = 2.2 + r() * 2.4; p.set(x, h - 0.5, z); q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, r() * 6.28); s.set(sc, sc * (1 + r() * 0.4), sc);
-    m4.compose(p, q, s); pines.setMatrixAt(placed, m4); const pineCols = seasonColors('pine', season, snowy); pc.set(pineCols[Math.floor(r() * pineCols.length)]); if (snowy) pc.lerp(PAL.snow, 0.35); pines.setColorAt(placed, pc); placed++;
+    m4.compose(p, q, s); pines.setMatrixAt(placed, m4); const pineCols = seasonColors('pine', season, snowy); pc.set(pineCols[Math.floor(r() * pineCols.length)]); if (snowy) pc.lerp(PAL.snow, 0.20); pines.setColorAt(placed, pc); placed++;
   }
   pines.count = placed; pines.castShadow = !sparse; pines.userData.realLand = 'pine'; group.add(pines);
 
@@ -160,7 +160,7 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
       const h = terrainH(x, z); if (h < FLOOR_Y - 0.25 || h > FLOOR_Y + 14) continue; if (Math.hypot(x, z) < clearR) continue; { const G = girlHome(); if (Math.hypot(x - G.cx, z - G.cz) < G.r) continue; }
       const sc = scale * (0.75 + r() * 0.55); p.set(x, h - 0.2, z); q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, r() * 6.28); s.set(sc, sc * (0.9 + r() * 0.35), sc); m4.compose(p, q, s);
       mesh.setMatrixAt(k, m4);
-      const hex = cols[Math.floor(r() * cols.length)]; pc.set(hex); if (snowy) pc.lerp(PAL.snow, 0.45); if (r() < 0.1) pc.set(snowy ? 0xe8ecf4 : 0x9a8a70);
+      const hex = cols[Math.floor(r() * cols.length)]; pc.set(hex); if (snowy) pc.lerp(PAL.snow, 0.26); if (r() < 0.1) pc.set(snowy ? 0xe8ecf4 : 0x9a8a70);
       mesh.setColorAt(k, pc); k++; }
     mesh.count = k; };
   placeBank(cw, NC, golds, 2, 70, 2.1, 700, 95);
@@ -174,8 +174,14 @@ export function buildLandscape(scene, { snowy = false, mobile = false, season = 
     galN.castShadow = !sparse; galN.userData.realLand = 'cotton'; group.add(galN); }
 
   // ── shoreline rocks: scattered along the waterline of both banks + the island (procedural stand-ins; the real pass swaps in scanned rocks) ──
-  if (!L) { const NR = sparse ? 220 : 640; const rg = new THREE.DodecahedronGeometry(0.5, 0); rg.translate(0, 0.25, 0);
-    const rocks = new THREE.InstancedMesh(rg, new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: 0.95, flatShading: true }), NR); let k = 0, tr = 0;
+  if (!L) { const NR = sparse ? 220 : 640;
+    const rg = new THREE.IcosahedronGeometry(0.52, tier >= 2 ? 2 : 1);
+    { const rp = rg.attributes.position; for (let i = 0; i < rp.count; i++) { const vx = rp.getX(i), vy = rp.getY(i), vz = rp.getZ(i);
+      const d = 0.84 + 0.22 * noise(vx * 4.2 + 1.3, vz * 4.2 - vy * 2.7) + 0.10 * Math.sin(vy * 9.0 + vx * 5.0);
+      rp.setXYZ(i, vx * d, vy * d * 0.82 + 0.22, vz * d); } rg.computeVertexNormals(); }
+    const rockMat = new THREE.MeshStandardMaterial({ color: snowy ? 0x9aa0a6 : 0x77736a, roughness: 0.92 });
+    rockMat.userData.pbrRock = true;
+    const rocks = new THREE.InstancedMesh(rg, rockMat, NR); let k = 0, tr = 0;
     while (k < NR && tr < NR * 60) { tr++; let x, z, h;
       if (r() < 0.3) { const th = r() * 6.283, rr = 24 + r() * 32; x = Math.cos(th) * rr; z = Math.sin(th) * rr; h = islandSurfH(x, z); }
       else { z = (r() < 0.5 ? -1 : 1) * Math.pow(r(), 1.8) * 420; const side = r() < 0.5 ? -1 : 1; x = riverX(z) + side * (riverSideW(z, side) + (r() - 0.6) * 6); h = terrainH(x, z); if (Math.hypot(x, z) < 52) continue; }

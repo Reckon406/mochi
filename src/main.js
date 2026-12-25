@@ -85,7 +85,8 @@ import { brainEnabled, fetchBrainState, createBrainLink, buildChat } from './bra
 import { createVoice } from './voice.js';
 import { createSkillDock } from './skilldock.js';
 import { createCabin } from './cabin.js'; // 🔨 Construction: buildable cabin + add-ons (local save mochi.cabin)
-import { buildChristmas } from './christmas.js'; // 🎄 December island decorations (?christmas=1 to preview)
+import { buildChristmas } from './christmas.js';
+import { createPayoffs } from './payoffs.js'; // ✨ emissive polish + visible skill payoffs // 🎄 December island decorations (?christmas=1 to preview)
 
 const params = new URLSearchParams(location.search);
 const FALLBACK = {
@@ -126,6 +127,7 @@ async function init() {
   const settings = createSettings(); const S0 = settings.get();
   const qName = params.get('quality') || S0.quality || 'auto';
   const Q = QUALITY[qName] || QUALITY.auto;
+  let qTierLive = Q.tier ?? 2; // follows the Quality setting live (shadow softness)
   const aiOn = params.get('aitex') !== '0'; // ?aitex=0 compares with the painted textures
   { const [, board] = await Promise.all([loadSignFonts(), aiOn ? loadSignBoard(Q.tier ?? 2) : null]); setSignBoard(board); }
   const lite = (Q.tier ?? 2) <= 0; setSignScale(lite ? 0.5 : 1); // Low only — flagship phones on Medium keep fuller trees
@@ -172,7 +174,7 @@ async function init() {
   const snowy = weather.snow || season === 'winter';
   if (aiOn) try { initAITex(Q.tier ?? 2, renderer); } catch (e) { console.warn('ai textures failed', e); }
   if (aiOn && (Q.tier ?? 2) >= 1) setLowMountains(true);
-  const land = buildLandscape(scene, { snowy, mobile: isMobile, season, lite, hq: (Q.tier ?? 2) >= 1 });
+  const land = buildLandscape(scene, { snowy, mobile: isMobile, season, lite, hq: (Q.tier ?? 2) >= 1, tier: Q.tier ?? 2 });
   let backdrop = null; if (aiOn) try { backdrop = buildBackdrop(scene, { tier: Q.tier ?? 2, weather }); } catch (e) { console.warn('backdrop failed', e); }
   try { land.riverMat?.userData.attachRing?.(backdrop); } catch (e) { /* optional */ }
   const island = buildIsland(scene, { cal, snowy, mobile: isMobile, state, tier: Q.tier ?? 2, detail: lite ? Math.min(S0.detail, 0.45) : S0.detail, season, lite });
@@ -216,9 +218,9 @@ async function init() {
   // sanitize HDR before bloom: one NaN/Inf pixel (e.g. a degenerate normal) otherwise gets blurred across the whole screen
   const sanitize = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bvec4 bad = bvec4(!(c.r == c.r) || c.r > 6.5e4, !(c.g == c.g) || c.g > 6.5e4, !(c.b == c.b) || c.b > 6.5e4, !(c.a == c.a)); if (any(bad)) c = vec4(0.0, 0.0, 0.0, 1.0); gl_FragColor = vec4(min(c.rgb, vec3(32.0)), c.a); }' });
-  composer.addPass(sanitize); sanitize.enabled = S0.bloom;
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.45, 0.55, 1.0);
-  composer.addPass(bloom); bloom.enabled = S0.bloom; bloom.userData = { sanitize };
+  composer.addPass(sanitize); sanitize.enabled = S0.bloom && (Q.tier ?? 2) >= 1; // Low skips bloom
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.35, 0.45, 1.0);
+  composer.addPass(bloom); bloom.enabled = S0.bloom && (Q.tier ?? 2) >= 1; bloom.userData = { sanitize };
   // photo mode depth of field (High/Ultra, desktop or phone): focus follows the orbit target (usually Mochi)
   let bokeh = null; if ((Q.tier ?? 0) >= 2) { bokeh = new BokehPass(scene, camera, { focus: 8, aperture: 0.0016, maxblur: 0.006 }); bokeh.enabled = false; composer.addPass(bokeh); }
   // High/Ultra: screen-space god rays — bright sky / sun pixels smeared radially from the sun's screen position (HDR, before tonemapping)
@@ -235,8 +237,8 @@ async function init() {
   let grade = null; if ((Q.tier ?? 0) >= 2) { grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uVig: { value: 0.22 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: `uniform sampler2D tDiffuse; uniform float uVig; varying vec2 vUv;
       void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b)); col = mix(vec3(l), col, 1.0 + 0.18 * (1.0 - (mx - mn)));
-        col = mix(col, col * col * (3.0 - 2.0 * col), 0.22); // gentle S-curve: deeper shadows, less milky mid-tones
+        float mx = max(col.r, max(col.g, col.b)), mn = min(col.r, min(col.g, col.b)); col = mix(vec3(l), col, 1.0 + 0.24 * (1.0 - (mx - mn)));
+        col = mix(col, col * col * (3.0 - 2.0 * col), 0.26); // gentle S-curve: deeper shadows, less milky mid-tones
         col += vec3(0.018, 0.008, -0.012) * smoothstep(0.45, 1.0, l) + vec3(-0.01, 0.0, 0.016) * (1.0 - smoothstep(0.0, 0.35, l));
         vec2 d = vUv - 0.5; col *= 1.0 - uVig * smoothstep(0.35, 0.85, length(d * vec2(1.15, 1.0)));
         gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a); }` }); composer.addPass(grade); }
@@ -355,12 +357,13 @@ async function init() {
     if ('quality' in patch && QUALITY[st.quality]?.ao && !ao && !isMobile) { ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.blendIntensity = 0.85; ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 }); composer.insertPass(ao, 1); }
     if ('quality' in patch && ao) ao.enabled = !!QUALITY[st.quality]?.ao;
     if ('quality' in patch) { const q = QUALITY[st.quality]; const cap = Math.min(q.pr, isMobile ? 1.5 : q.pr); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap)); renderer.setSize(innerWidth, innerHeight); composer.setPixelRatio?.(Math.min(window.devicePixelRatio || 1, cap)); composer.setSize(innerWidth, innerHeight);
-      const sz = (q.tier ?? 2) <= 0 ? Math.min(512, q.shadow) : isMobile ? Math.min(1024, q.shadow) : q.shadow; if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
+      qTierLive = q.tier ?? 2; const sz = (q.tier ?? 2) <= 0 ? Math.min(512, q.shadow) : isMobile ? Math.min(1024, q.shadow) : q.shadow; if (sun.shadow.mapSize.x !== sz) { sun.shadow.mapSize.set(sz, sz); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
     if ('mochiStyle' in patch) mochi.setStyle(st.mochiStyle);
     if ('squirrelStyle' in patch) squirrel.setStyle?.(st.squirrelStyle);
     if ('wildlifeStyle' in patch) wild.setStyle?.(st.wildlifeStyle);
     if ('shadows' in patch) sun.castShadow = st.shadows;
-    if ('bloom' in patch) { bloom.enabled = st.bloom; bloom.userData.sanitize.enabled = st.bloom; }
+    const bloomOk = () => st.bloom && ((QUALITY[st.quality] || QUALITY.auto).tier ?? 2) >= 1; // Low skips bloom
+    if ('bloom' in patch || 'quality' in patch) { bloom.enabled = bloomOk(); bloom.userData.sanitize.enabled = bloomOk(); }
     if ('master' in patch || 'music' in patch || 'sfx' in patch || 'river' in patch || 'mute' in patch) music.applyLevels();
     if ('musicOn' in patch) music.setEnabled(st.musicOn);
     if ('autoRotate' in patch && !st.autoRotate) controls.autoRotate = false;
@@ -438,6 +441,7 @@ async function init() {
   let cabin = null; try { cabin = createCabin({ scene, camera, dom: renderer.domElement, skills, features, mochi, params, say: (s, d) => say(s, d), sfx: (k) => music.sfx(k), isBusy: miniOn }); cabin.setWalk(() => walk); } catch (e) { console.warn('cabin failed', e); }
   try { createSkillDock(); } catch (e) { console.warn('skill dock failed', e); }
   let christmas = null; try { christmas = buildChristmas(scene, { groundY }); } catch (e) { console.warn('christmas failed', e); }
+  let payoffs = null; try { payoffs = createPayoffs({ scene, skills, cabin, tier: Q.tier ?? 2, mobile: isMobile }); } catch (e) { console.warn('payoffs failed', e); }
   if (params.get('mine')) setTimeout(() => mineGame?.start(params.get('mine') === '1' ? undefined : params.get('mine')), 400);
   let forage = null; try { forage = createForage({ scene, camera, dom: renderer.domElement, walk, walkH, zones: ZONES, skills, music, season, isBusy: miniOn, say: (s, d) => say(s, d), coarse: matchMedia('(pointer: coarse)').matches }); } catch (e) { console.warn('forage failed', e); } // 🫐 seasonal wild picks (forage.js)
   let letters = null; try { const hz = ZONES.find((z) => z.id === 'hut'); const [sx, sz] = hz.spot, [px, pz] = hz.pos; const dx = sx - px, dz = sz - pz, dl = Math.hypot(dx, dz) || 1; const ox = -dz / dl, oz = dx / dl; /* beside the path in front of the hut, facing the path */
@@ -619,14 +623,14 @@ async function init() {
     ENV.uRim.value = night; updateSigns(night); details.update(sky);
     if (features.lanternLight) features.lanternLight.intensity = night * 2.4; { const w = 0.4 + ENV.uWind.value * 2; if (features.sock) features.sock.rotation.y = Math.sin(t * 1.7) * 0.45 * w; if (features.flag) features.flag.rotation.y = Math.sin(t * 3.1) * 0.35 * w; if (features.pulley) features.pulley.rotation.z = Math.sin(t * 1.3) * 0.06 * w; }
     // tight shadow box that follows what you're looking at (crisper, softer-edged shadows)
-    { const c = devfly?.on ? _devC.copy(camera.getWorldDirection(_devC).multiplyScalar(18)).add(camera.position).setY(0) : walk.on ? camera.position : follow ? mochi.root.position : controls.target; const hiS = (Q.tier ?? 0) >= 2; const span = devfly?.on ? THREE.MathUtils.clamp(camera.position.y * 0.5 + 14, 14, 46) : walk.on || follow ? (hiS ? 13 : 15) : THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * (hiS ? 0.4 : 0.45), hiS ? 13 : 14, 46);
+    { const c = devfly?.on ? _devC.copy(camera.getWorldDirection(_devC).multiplyScalar(18)).add(camera.position).setY(0) : walk.on ? camera.position : follow ? mochi.root.position : controls.target; const hiS = qTierLive >= 2; const span = devfly?.on ? THREE.MathUtils.clamp(camera.position.y * 0.5 + 14, 14, 46) : walk.on || follow ? (hiS ? 13 : 15) : THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * (hiS ? 0.4 : 0.45), hiS ? 13 : 14, 46);
       const sc = sun.shadow.camera; if (sc.right !== span) { sc.left = sc.bottom = -span; sc.right = sc.top = span; sc.updateProjectionMatrix(); }
       const tex = (2 * span) / sun.shadow.mapSize.x;
       // bias + softness scale with the texel size: no acne when the box is wide, no peter-panning when it's tight; ~constant world-space penumbra
       sun.shadow.normalBias = tex * 1.6; sun.shadow.bias = -0.00025; sun.shadow.radius = THREE.MathUtils.clamp((hiS ? 0.05 : 0.07) / tex, 2, hiS ? 9 : 5); const cx = Math.round(c.x / tex) * tex, cz = Math.round(c.z / tex) * tex;
       sun.target.position.set(cx, 0, cz); sun.position.copy(sky.state.lightDir).multiplyScalar(70).add(sun.target.position); sun.target.updateMatrixWorld(); }
     land.winMat.color.setRGB(0.25 + 3.5 * night, 0.18 + 2.4 * night, 0.1 + 1.0 * night);
-    bloom.strength = 0.26 + night * 0.54; bloom.threshold = 1.0 + (1 - night) * 0.45; // day: only the sun disc / glints bloom, not the whole bright sky
+    { const ub = qTierLive >= 3 ? night : 0; bloom.strength = 0.22 + night * 0.28 + ub * 0.08; bloom.threshold = 0.96 + (1 - night) * 0.38 - ub * 0.04; bloom.radius = 0.45; } // Ultra nights: lower threshold + stronger bloom so lanterns / windows / lights glow // day: only the sun disc / glints bloom, not the whole bright sky
     if (rays) { const sd = sky.state.sunDir; const sp = _sunV.copy(sd).multiplyScalar(3000).add(camera.position).project(camera); const fwd = camera.getWorldDirection(_sunF).dot(sd);
       const on = fwd > 0.1 && sp.x > -1.4 && sp.x < 1.4 && sp.y > -1.4 && sp.y < 1.4 ? (1 - night) * THREE.MathUtils.smoothstep(sd.y, -0.02, 0.08) * (1 - (weather.cloudiness || 0) * 0.6) * (weather.fog ? 0.3 : 1) : 0;
       rays.enabled = on > 0.01; rays.uniforms.uK.value = on * (0.3 + sky.state.golden * 0.45) * THREE.MathUtils.smoothstep(1.4 - Math.max(Math.abs(sp.x), Math.abs(sp.y)), 0, 0.7); /* fade out as the sun leaves the frame */ rays.uniforms.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5); rays.uniforms.uTint.value.copy(sun.color); }
@@ -679,7 +683,8 @@ async function init() {
     mochi.update(dt, moving); extras?.update(dt); nightSky?.update(t, dt, sky.state.night || 0, camera);
     squirrel.update(dt); elk.update(dt, t); blobs?.update();
     island.update(t, dt, night); gen?.update(dt, t, night, (v) => { if (walk.on) v.copy(camera.position); else v.copy(controls.target); }); worldState.update(night); features.update(t, dt, night); features.gaming?.update(t, dt, night); features.crush?.update(t, dt, night, mochi.root.position); cabin?.update(t, dt, night); christmas?.update(t, night); features.pet?.update(t, dt, night, mochi.root.position, moving); features.plane?.update(t, dt); features.wishes?.update(t, dt, night); rhythm?.update(t, dt, night); waterFx?.update(t, dt, night, camera); adv?.update(t, dt); range?.update(t, dt, night); tempSigns?.update(t, dt); critters.update(t, dt, night, sky.state.golden || 0); wild.update(t, dt, night);
-    for (const g of glow) g.m.emissiveIntensity = g.day + (g.night - g.day) * night;
+    for (const g of glow) { g.m.emissiveIntensity = g.day + (g.night - g.day) * night; g.m.userData.lamp = true; }
+    try { payoffs?.update(t, dt, night, qTierLive); } catch (e) { if (!payoffs.warned) { payoffs.warned = 1; console.warn('payoffs failed', e); } }
     if (lifeDirty && document.querySelector('#pane-life')) { lifeDirty = 0; ui.renderLife(lifeHtml()); }
     promptT -= dt; if (promptT < 0) { promptT = 0.25; const z = walk.on && !fishGame?.walkupOn && !cookGame?.walkupOn && !skateGame?.walkupOn && !boatGame?.walkupOn && !chopGame?.walkupOn && !mineGame?.walkupOn && !letters?.walkupOn && !forage?.walkupOn ? zoneNear() : null; ui.setPrompt(z ? `E · ${life.A[life.BY_ZONE[z.id][0]]?.label || z.name}` : ''); } wx.update(t, dt, night, sun, sky.hemi, camera);
 
@@ -724,7 +729,7 @@ async function init() {
   if (params.get('walk') === '1' || (!params.has('cam') && !params.has('walk') && S0.startCam === 'walk')) walk.set(true);
   if (devfly) devfly.set(true);
   raf = requestAnimationFrame(frame);
-  window.__mochi = { cabin, offlineXp, smith, quests, badges, winter: winterX, biscuit, farm, meta, act, letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
+  window.__mochi = { payoffs, cabin, offlineXp, smith, quests, badges, winter: winterX, biscuit, farm, meta, act, letters, mineGame, forage, gen, devfly, fishGame, cookGame, skateGame, boatGame, chopGame, skills, skillsUI, trainer, rhythm, cal, walkH, terrainH, girlHome, crossingH, brainLink, chat, voice, flowers, squirrel, wildmodels: { dress: dressWild, FIT: WILD_FIT, preload: preloadWild }, AI_INFO, get backdrop() { return backdrop; }, get pbrInfo() { return pbrInfo; }, get realInfo() { return realInfo; }, get envInfo() { return envInfo; }, tempSigns, range, adv, extras, nightSky, waterFx, wild, ui, life, features, critters, season, brain, mochi, planTo, ZONES, say, controls, camera, sky, walk, island, worldState, music, settings, feel, renderer, scene, composer };
 }
 
 init().catch((e) => {
