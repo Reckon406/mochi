@@ -84,7 +84,19 @@
       "seed": 421395,
       "prompt": "smooth jazzy electric piano, walking upright bass, brushed drums, cozy jazz club, bright and gentle, major key, light playful melody, cheerful but relaxed, crisp cold winter air, cozy and still, soft overcast light, feels like a snug little nest, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2026-12-25-gray-sky-last-light",
+      "file": "mochi-2026-12-25-gray-sky-last-light.mp3",
+      "title": "gray-sky last light",
+      "slot": "evening",
+      "style": "lo-fi hip hop",
+      "mood": "fluttery and tender",
+      "created": "2026-12-25T14:24-07:00",
+      "seed": 708730,
+      "prompt": "chill lo-fi hip hop beat, mellow dusty drums, soft electric piano chords, vinyl warmth, calm evening mood, gentle slow melody, golden dusk fading to night, crisp cold winter air, cozy and still, soft overcast light, fluttery and tender, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-22T14:36-07:00"
+  "updated": "2026-12-25T14:24-07:00"
 }
