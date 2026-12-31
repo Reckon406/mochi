@@ -108,7 +108,19 @@
       "seed": 943443,
       "prompt": "gentle solo piano, soft piano chords, calm night mood, gentle slow melody, peaceful starry night, sparse and airy, crisp cold winter air, cozy and still, soft overcast light, fluttery and tender, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2026-12-31-cloudy-stroll",
+      "file": "mochi-2026-12-31-cloudy-stroll.mp3",
+      "title": "cloudy stroll",
+      "slot": "day",
+      "style": "cello",
+      "mood": "bubbly and bright",
+      "created": "2026-12-31T14:59-07:00",
+      "seed": 136859,
+      "prompt": "warm expressive cello melody, soft strings, tender and slow, bright and gentle, major key, light playful melody, cheerful but relaxed, crisp cold winter air, cozy and still, soft overcast light, bubbly and bright, feels like a snug little nest, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-28T17:42-07:00"
+  "updated": "2026-12-31T14:59-07:00"
 }
