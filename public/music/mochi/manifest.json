@@ -120,7 +120,19 @@
       "seed": 136859,
       "prompt": "warm expressive cello melody, soft strings, tender and slow, bright and gentle, major key, light playful melody, cheerful but relaxed, crisp cold winter air, cozy and still, soft overcast light, bubbly and bright, feels like a snug little nest, instrumental, no vocals",
       "dur": 60.0
+    },
+    {
+      "id": "mochi-2027-01-01-overcast-last-light",
+      "file": "mochi-2027-01-01-overcast-last-light.mp3",
+      "title": "overcast last light",
+      "slot": "evening",
+      "style": "fiddle bluegrass",
+      "mood": "chill",
+      "created": "2027-01-01T15:22-07:00",
+      "seed": 940001,
+      "prompt": "happy Montana bluegrass, bouncy fiddle lead, acoustic guitar, upright bass, calm evening mood, gentle slow melody, golden dusk fading to night, crisp cold winter air, cozy and still, soft overcast light, feels like a snug little nest, instrumental, no vocals",
+      "dur": 60.0
     }
   ],
-  "updated": "2026-12-31T14:59-07:00"
+  "updated": "2027-01-01T15:22-07:00"
 }
